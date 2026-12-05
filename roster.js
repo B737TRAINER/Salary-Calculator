@@ -170,6 +170,43 @@ async function load(file){
     finish(lines, "file");
   } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
 }
+// Calendar subscription link (from Crew Access "Apple Calendar" or another roster app).
+// The link is kept on this device only.
+const LINK_KEY = "srcdr-callink";
+const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } catch(e){ return ""; } };
+function showLink(){
+  const l = getLink();
+  $("rsync").hidden = !l;
+  $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
+  $("rlinkdel").hidden = !l;
+}
+function monthDefaults(){
+  if ($("rfrom").value && $("rto").value) return;
+  const n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), b = new Date(n.getFullYear(), n.getMonth() + 1, 0);
+  $("rfrom").value = ymd(a); $("rto").value = ymd(b);
+}
+async function sync(){
+  const link = getLink(); if (!link) return;
+  $("rmsg").textContent = "Fetching your roster…";
+  let text;
+  try {
+    const r = await fetch(link.replace(/^webcals?:\/\//i, "https://"), {cache: "no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    text = await r.text();
+  } catch(err){
+    $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
+      : "The app couldn't read this calendar link. The roster system doesn't allow other websites to read it directly. Use Paste roster or Choose file instead.";
+    return;
+  }
+  if (!/BEGIN:VCALENDAR/.test(text)){ $("rmsg").textContent = "That link didn't return a calendar. Check it's the calendar subscription link, not a web page."; return; }
+  events = rules(parseICS(text));
+  if (!events.length){ $("rmsg").textContent = "The calendar has no flights, simulator duties or hotels."; render(); return; }
+  monthDefaults();
+  const n = inRange().length;
+  $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.`;
+  render();
+}
+
 // Text copied from the Crew Access Schedule Summary page (or a whole .ics file's text).
 function loadText(text){
   text = String(text || "");
@@ -198,5 +235,14 @@ $("rpaste").addEventListener("click", async () => {
   $("rmsg").textContent = "Paste your roster into the box below, then tap Read pasted roster.";
 });
 $("rread").addEventListener("click", () => loadText($("rtext").value));
+$("rsync").addEventListener("click", sync);
+$("rlinksave").addEventListener("click", () => {
+  const v = $("rlink").value.trim();
+  if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ $("rmsg").textContent = "That doesn't look like a link. It should start with webcal:// or https://"; return; }
+  try { localStorage.setItem(LINK_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the link."; return; }
+  $("rlink").value = ""; showLink(); sync();
+});
+$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
+showLink();
 window.__roster = {parse, parseICS, loadText}; // for testing
 })();

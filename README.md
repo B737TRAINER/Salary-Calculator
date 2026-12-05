@@ -6,4 +6,6 @@ Enter block hours (decimal or hh:mm), SOD hours, domestic layovers, training hou
 
 **Import from CAE roster:** copy the Schedule Summary in Crew Access and tap Paste roster, or download your Schedule Summary PDF or calendar (.ics) file from Crew Access, choose it in the app and set the dates. Rules: flights (including OB) and simulator duties count towards block hours; deadhead (DHP) counts towards SOD hours; instructor flights and instructor simulator duties also count towards the ₹1,950/hr training allowance; hotels away from base count as layovers. Each item can be ticked or unticked before applying. The file is read on the phone only.
 
+**Calendar link:** if a roster system gives a calendar subscription link, it can be saved in the app (on the device only). Update from calendar then fetches the latest roster in one tap, if the roster system allows other websites to read the link.
+
 Results are estimates. Tax is a flat percentage you can change.

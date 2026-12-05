@@ -70,8 +70,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
 button.filebtn{font:inherit;font-weight:600;border:0;flex:1}
 .filebtn.alt{background:var(--field);color:var(--ink);border:1px solid var(--line);flex:1}
-.improw .btns{flex-wrap:nowrap}
-#rpbox{border-top:0;padding-top:4px}#rpbox summary{color:var(--sky)}
+.improw .btns{flex-wrap:wrap}.improw .btns>*{min-width:8.5em}
+#rpbox,#rlinkbox{border-top:0;padding-top:4px}#rpbox summary,#rlinkbox summary{color:var(--sky)}
 textarea{font:inherit;font-size:16px;width:100%;border-radius:10px;padding:10px;margin:8px 0;background:var(--field);color:var(--ink);border:1px solid var(--line)}
 textarea:focus{outline:3px solid var(--pink);outline-offset:1px}
 .tots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
@@ -145,13 +145,19 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
   <h2>Import from CAE roster</h2>
   <p class="note" style="margin-top:-6px">Quickest: open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. Then set the dates, check each item and tap the button. Your roster is read on your phone only and is never uploaded or saved.</p>
   <div class="improw">
-   <div class="btns"><button type="button" class="filebtn" id="rpaste">Paste roster</button><label class="filebtn alt">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label></div>
+   <div class="btns"><button type="button" class="filebtn" id="rsync" hidden>Update from calendar</button><button type="button" class="filebtn" id="rpaste">Paste roster</button><label class="filebtn alt">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label></div>
    <div><label for="rfrom">From</label><input type="date" id="rfrom"></div>
    <div><label for="rto">To</label><input type="date" id="rto"></div>
   </div>
   <details id="rpbox"><summary>Paste box</summary>
    <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
    <button type="button" class="btn" id="rread">Read pasted roster</button>
+  </details>
+  <details id="rlinkbox"><summary>Calendar link</summary>
+   <p class="note">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. After that, set the dates and tap Update from calendar.</p>
+   <p class="note" id="rlinkstate"></p>
+   <input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…">
+   <div class="btns" style="margin-top:8px"><button type="button" class="btn" id="rlinksave">Save link</button><button type="button" class="btn" id="rlinkdel" hidden>Remove saved link</button></div>
   </details>
   <div id="rmsg" class="note" aria-live="polite"></div>
   <div id="rout" hidden>
