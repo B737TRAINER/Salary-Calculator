@@ -153,6 +153,13 @@ function render(){
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
+function finish(lines, what){
+    if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
+    if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
+    $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
+    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.`;
+  render();
+}
 async function load(file){
   $("rmsg").textContent = "Reading your roster…";
   try{
@@ -160,12 +167,16 @@ async function load(file){
     let lines = [];
     if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(parseICS(await file.text()));
     else { lines = await pdfLines(await file.arrayBuffer()); events = rules(parse(lines)); }
-    if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
-    if (!events.length){ $("rmsg").textContent = "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
-    $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
-    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.`;
-  } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); }
-  render();
+    finish(lines, "file");
+  } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
+}
+// Text copied from the Crew Access Schedule Summary page (or a whole .ics file's text).
+function loadText(text){
+  text = String(text || "");
+  if (!text.trim()){ $("rmsg").textContent = "Nothing to read yet. Copy your roster in Crew Access first."; return; }
+  if (/BEGIN:VCALENDAR/.test(text)){ events = rules(parseICS(text)); finish([], "paste"); return; }
+  const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
+  events = rules(parse(lines)); finish(lines, "paste");
 }
 
 function apply(){
@@ -181,5 +192,11 @@ $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ events[+id].f[e.target.dataset.k] = e.target.checked; render(); } });
 $("rapply").addEventListener("click", apply);
-window.__roster = {parse, parseICS}; // for testing
+$("rpaste").addEventListener("click", async () => {
+  try { const t = await navigator.clipboard.readText(); if (t && t.trim()){ $("rtext").value = ""; loadText(t); return; } } catch(e){}
+  $("rpbox").open = true; $("rtext").focus();
+  $("rmsg").textContent = "Paste your roster into the box below, then tap Read pasted roster.";
+});
+$("rread").addEventListener("click", () => loadText($("rtext").value));
+window.__roster = {parse, parseICS, loadText}; // for testing
 })();

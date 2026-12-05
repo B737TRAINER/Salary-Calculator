@@ -68,6 +68,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .filebtn{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:10px;background:var(--pink);color:#fff;font-weight:600;cursor:pointer;margin:0;text-align:center;padding:8px 14px}
 .filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+button.filebtn{font:inherit;font-weight:600;border:0;flex:1}
+.filebtn.alt{background:var(--field);color:var(--ink);border:1px solid var(--line);flex:1}
+.improw .btns{flex-wrap:nowrap}
+#rpbox{border-top:0;padding-top:4px}#rpbox summary{color:var(--sky)}
+textarea{font:inherit;font-size:16px;width:100%;border-radius:10px;padding:10px;margin:8px 0;background:var(--field);color:var(--ink);border:1px solid var(--line)}
+textarea:focus{outline:3px solid var(--pink);outline-offset:1px}
 .tots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
 .tots div{background:var(--field);border-radius:10px;padding:10px 12px}
 .tots span{display:block;font-size:13px;color:var(--mute)}
@@ -137,12 +143,16 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <section class="band lt" id="imp">
  <div class="wrap card">
   <h2>Import from CAE roster</h2>
-  <p class="note" style="margin-top:-6px">In Crew Access, download your schedule as a PDF or as a calendar (.ics) file. Choose it here, set the dates, check each item, then tap the button. The file is read on your phone only and is never uploaded or saved.</p>
+  <p class="note" style="margin-top:-6px">Quickest: open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. Then set the dates, check each item and tap the button. Your roster is read on your phone only and is never uploaded or saved.</p>
   <div class="improw">
-   <label class="filebtn">Choose roster file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label>
+   <div class="btns"><button type="button" class="filebtn" id="rpaste">Paste roster</button><label class="filebtn alt">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label></div>
    <div><label for="rfrom">From</label><input type="date" id="rfrom"></div>
    <div><label for="rto">To</label><input type="date" id="rto"></div>
   </div>
+  <details id="rpbox"><summary>Paste box</summary>
+   <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
+   <button type="button" class="btn" id="rread">Read pasted roster</button>
+  </details>
   <div id="rmsg" class="note" aria-live="polite"></div>
   <div id="rout" hidden>
    <div class="tots" id="rtot"></div>
