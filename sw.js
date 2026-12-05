@@ -1,12 +1,12 @@
-const V='salary-sr-cmdr-v1';
-const FILES=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const V='salary-sr-cmdr-v2';
+const FILES=['./','./index.html','./roster.js','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('salary-sr-cmdr')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
-  const r=e.request;if(r.method!=='GET')return;
-  if(r.mode==='navigate'){ // online: newest version; offline: saved copy
-    e.respondWith(fetch(r,{cache:'no-cache'}).then(res=>{const c=res.clone();caches.open(V).then(x=>x.put('./index.html',c));return res;}).catch(()=>caches.match('./index.html')));
-    return;
-  }
-  e.respondWith(caches.match(r,{ignoreSearch:true}).then(h=>h||fetch(r)));
+  const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+  // The PDF reader never changes at this path: use the saved copy.
+  if(r.url.includes('/lib/')){e.respondWith(caches.match(r).then(h=>h||fetch(r)));return;}
+  // Everything else: newest version when online, saved copy when offline.
+  const key=r.mode==='navigate'?'./index.html':r;
+  e.respondWith(fetch(r,{cache:'no-cache'}).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(x=>x.put(key,c));}return res;}).catch(()=>caches.match(key,{ignoreSearch:true})));
 });

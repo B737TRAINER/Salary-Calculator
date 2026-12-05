@@ -59,6 +59,21 @@ summary{cursor:pointer;color:#8fd3ff;min-height:32px}
 .slab{font-size:14px;color:#a9c3dc}
 .btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #2d5986;background:transparent;color:#fff;cursor:pointer}
 .btn:focus-visible{outline:3px solid var(--pink)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.lt input,.lt select{background:var(--field);color:var(--ink);border:1px solid var(--line)}
+.lt select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;width:100%}
+.lt select:focus{outline:3px solid var(--pink);outline-offset:1px}
+.improw{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:14px;align-items:end;margin:14px 0 6px}
+.filebtn{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:10px;background:var(--pink);color:#fff;font-weight:600;cursor:pointer;margin:0;text-align:center;padding:8px 14px}
+.filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.tots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.tots div{background:var(--field);border-radius:10px;padding:10px 12px}
+.tots span{display:block;font-size:13px;color:var(--mute)}
+.tots b{font-size:22px;font-variant-numeric:tabular-nums}
+.pri{background:var(--pink);color:#fff;border-color:transparent;font-weight:600;margin-top:14px}
+#rtb td:last-child{width:11em}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -68,7 +83,8 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 @media(max-width:860px){.grid,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
-@media(max-width:600px){table{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.two,.improw{grid-template-columns:minmax(0,1fr)}.tots{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}#rtb td:last-child{width:auto}}
 @media(prefers-reduced-motion:reduce){.bar span{transition:none}}
 </style>
 </head>
@@ -99,7 +115,7 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
       <div class="f"><label for="tax">Tax cut <span class="hint">Sheet assumes 33%</span></label><div class="row"><input id="tax" inputmode="decimal" value="33"><span class="unit">%</span></div></div>
      </div>
     </details>
-    <button type="button" class="btn" id="rst">Reset to sheet defaults</button>
+    <div class="btns"><a class="btn" href="#imp">Import from CAE roster</a><button type="button" class="btn" id="rst">Reset to sheet defaults</button></div>
    </form>
    <div class="card res" aria-live="polite">
     <div><div class="lbl">Post-tax salary (in hand, approx.)</div><div class="big" id="net">₹0</div></div>
@@ -111,6 +127,25 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
     <div class="legend" id="leg"></div>
     <div class="slab" id="slab"></div>
    </div>
+  </div>
+ </div>
+</section>
+
+<section class="band lt" id="imp">
+ <div class="wrap card">
+  <h2>Import from CAE roster</h2>
+  <p class="note" style="margin-top:-6px">In Crew Access, download your schedule as a PDF. Choose it here, set the dates, check each item, then tap the button. The file is read on your phone only and is never uploaded or saved.</p>
+  <div class="improw">
+   <label class="filebtn">Choose roster PDF<input type="file" id="rf" accept="application/pdf,.pdf"></label>
+   <div><label for="rfrom">From</label><input type="date" id="rfrom"></div>
+   <div><label for="rto">To</label><input type="date" id="rto"></div>
+  </div>
+  <div id="rmsg" class="note" aria-live="polite"></div>
+  <div id="rout" hidden>
+   <div class="tots" id="rtot"></div>
+   <button type="button" class="btn pri" style="margin:0 0 14px" id="rapply">Use these in the calculator</button>
+   <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Duty</th><th class="n">Time</th><th>Counts as</th></tr></thead><tbody id="rtb"></tbody></table></div>
+   <p class="note">Flights count their Flight Time as block hours. Simulator duties marked instructor count as training hours. Hotels away from base count as layovers. Change any item if your pay rules differ.</p>
   </div>
  </div>
 </section>
@@ -197,6 +232,8 @@ $("rst").addEventListener("click",()=>{ids.forEach(k=>$(k).value=DEF[k]);calc()}
 calc();
 }
 </script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="roster.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>
