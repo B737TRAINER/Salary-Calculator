@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0a2540">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salary Sr Cmdr">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salary Calculator Sr Cmdr</title>
+<style>
+/* VOICE: a precise money tool, calm and exact, like a pay slip printed on a flight deck.
+   IDEA: an instrument panel — inputs on the left, one big readout of take-home pay on the right.
+   PICTURE: the live readout plus a stacked bar showing what each allowance adds.
+   COLOUR and TYPE: deep sea ground, sky ink, white, signal pink accent; Hanken Grotesk 300 for the big figure.
+   LAYOUT: three strips on one axis — calculator (tallest), breakdown, rate tables. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f8fc,#0a2540);--panel:light-dark(#ffffff,#0f2f52);--ink:light-dark(#0a2540,#ffffff);
+  --mute:light-dark(#4b6280,#a9c3dc);--line:light-dark(#d6e2ee,#21466e);--sky:light-dark(#1f7fc4,#8fd3ff);
+  --pink:#ff5c8a;--deep:#0a2540;--field:light-dark(#eef4fa,#0b2848)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.top{padding-top:max(clamp(24px,4vw,56px),env(safe-area-inset-top))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:22px;margin:0 0 14px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 24px}
+.top{background:var(--deep);color:#fff}
+.top .sub{color:#a9c3dc}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(18px,3vw,40px);align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px)}
+.top .card{background:#0f2f52;border-color:#21466e;color:#fff}
+label{display:block;font-weight:600;margin-bottom:4px}
+.hint{display:block;font-size:13px;color:#a9c3dc;font-weight:400}
+.f{margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center}
+input{font:inherit;font-size:18px;width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid #2d5986;background:#0b2848;color:#fff}
+input:focus{outline:3px solid var(--pink);outline-offset:1px;border-color:transparent}
+.unit{white-space:nowrap;color:#a9c3dc;font-size:14px}
+.conv{font-size:13px;color:#8fd3ff;min-height:18px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+details{margin-top:4px;border-top:1px solid #21466e;padding-top:12px}
+summary{cursor:pointer;color:#8fd3ff;min-height:32px}
+.res{display:flex;flex-direction:column;gap:18px}
+.big{font-weight:300;font-size:clamp(44px,7vw,84px);line-height:1;white-space:nowrap;letter-spacing:-.01em}
+.lbl{color:#a9c3dc;font-size:15px}
+.gross{font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
+.pair{display:flex;gap:32px;flex-wrap:wrap}
+.bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#0b2848}
+.bar span{display:block;height:100%;transition:width .35s ease}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#d8e6f3}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.slab{font-size:14px;color:#a9c3dc}
+.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #2d5986;background:transparent;color:#fff;cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--pink)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
+.neg{color:var(--pink)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:860px){.grid,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+@media(max-width:600px){table{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar span{transition:none}}
+</style>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap">
+  <h1>Senior Commander salary calculator</h1>
+  <p class="sub">AIX pay rules from your Numbers sheet. Enter this month's hours; everything else is worked out.</p>
+  <div class="grid">
+   <form class="card" id="frm" autocomplete="off">
+    <div class="f"><label for="bh">Block hours <span class="hint">40 hours is the minimum guarantee. Type 85.5 or 85:30</span></label>
+     <div class="row"><input id="bh" inputmode="decimal" value="70"><span class="unit">hrs</span></div><div class="conv" id="bhc"></div></div>
+    <div class="two">
+     <div class="f"><label for="sod">SOD hours <span class="hint">₹5,070 per hour</span></label>
+      <input id="sod" inputmode="decimal" value="0"><div class="conv" id="sodc"></div></div>
+     <div class="f"><label for="lay">Domestic layovers <span class="hint">₹2,200 each</span></label>
+      <input id="lay" inputmode="numeric" value="0"><div class="conv"></div></div>
+     <div class="f"><label for="trh">Training hours <span class="hint">Instructor: ₹1,950 per hour</span></label>
+      <input id="trh" inputmode="decimal" value="0"><div class="conv" id="trhc"></div></div>
+     <div class="f"><label for="ta">Trainer allowance <span class="hint">Monthly ₹, e.g. 1,00,000 for LTC/TRI/DE</span></label>
+      <input id="ta" inputmode="numeric" value="0"><div class="conv"></div></div>
+    </div>
+    <details>
+     <summary>Adjustments and tax</summary>
+     <div class="two" style="margin-top:10px">
+      <div class="f"><label for="ded">− (PF + Gratuity) <span class="hint">Employer PF ₹19,189 + Gratuity ₹7,692</span></label><input id="ded" inputmode="numeric" value="26881"></div>
+      <div class="f"><label for="add">Variable Pay <span class="hint">Annual bonus ₹1,80,000 ÷ 12</span></label><input id="add" inputmode="numeric" value="0"></div>
+      <div class="f"><label for="tax">Tax cut <span class="hint">Sheet assumes 33%</span></label><div class="row"><input id="tax" inputmode="decimal" value="33"><span class="unit">%</span></div></div>
+     </div>
+    </details>
+    <button type="button" class="btn" id="rst">Reset to sheet defaults</button>
+   </form>
+   <div class="card res" aria-live="polite">
+    <div><div class="lbl">Post-tax salary (in hand, approx.)</div><div class="big" id="net">₹0</div></div>
+    <div class="pair">
+     <div><div class="lbl">Gross (pre-tax)</div><div class="gross" id="gross">₹0</div></div>
+     <div><div class="lbl">Tax</div><div class="gross" id="taxv" style="color:var(--pink)">₹0</div></div>
+    </div>
+    <div class="bar" id="bar"></div>
+    <div class="legend" id="leg"></div>
+    <div class="slab" id="slab"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap cols">
+  <div class="card">
+   <h2>Breakdown</h2>
+   <table><thead><tr><th>Item</th><th>Working</th><th class="n">Amount</th></tr></thead><tbody id="bd"></tbody></table>
+  </div>
+  <div class="card">
+   <h2>Flying pay slabs</h2>
+   <table><thead><tr><th>Block hours</th><th class="n">Rate per hour</th></tr></thead><tbody>
+    <tr><td>Up to 40 (minimum)</td><td class="n">₹7,31,042 fixed</td></tr>
+    <tr><td>40 – 70</td><td class="n">₹8,200</td></tr>
+    <tr><td>70 – 80</td><td class="n">₹8,300</td></tr>
+    <tr><td>80 – 90</td><td class="n">₹8,875</td></tr>
+    <tr><td>Above 90</td><td class="n">₹9,230</td></tr>
+   </tbody></table>
+   <p class="note">Basic + flying allowance = ₹7,31,042 + hours in each slab × that slab's rate.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap card">
+  <h2>Sr Commander salary matrix</h2>
+  <p class="note" style="margin:-6px 0 12px">Basic + flying allowance only, from the top table of your sheet. Your current hours are highlighted.</p>
+  <div class="scroll"><table><thead><tr><th>Hours</th><th class="n">Basic + flying</th></tr></thead><tbody id="mx"></tbody></table></div>
+ </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const BASE=731042, SOD=5070, LAY=2200, TRG=1950;
+const MATRIX=[[40,731042],[50,813042],[60,895042],[65,936042],[70,977042],[75,1018542],[80,1060042],[85,1104417],[90,1148792],[95,1194942],[100,1241092],[105,1287242]];
+const DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",ded:"26881",add:"0",tax:"33"};
+const ids=Object.keys(DEF);
+const inr=n=>(n<0?"−":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
+const num=n=>Number(n.toFixed(2)).toLocaleString("en-IN");
+// Accept "85.5", "85:30" (hh:mm). Returns decimal hours.
+function hrs(s){s=String(s).trim();if(!s)return 0;
+  const m=s.match(/^(\d+)[:h ](\d{1,2})$/);if(m)return +m[1]+ +m[2]/60;
+  const v=parseFloat(s.replace(/,/g,""));return isFinite(v)&&v>0?v:0}
+const amt=s=>{const v=parseFloat(String(s).replace(/,/g,""));return isFinite(v)?v:0};
+function flying(h){
+  const s=[["40–70",Math.min(Math.max(h-40,0),30),8200],["70–80",Math.min(Math.max(h-70,0),10),8300],
+           ["80–90",Math.min(Math.max(h-80,0),10),8875],["90+",Math.max(h-90,0),9230]];
+  return {total:BASE+s.reduce((a,x)=>a+x[1]*x[2],0),slabs:s};
+}
+const COL={fly:"#8fd3ff",sod:"#4fb3e8",lay:"#c6e7ff",trg:"#ff9db8",ta:"#ff5c8a",adj:"#6c8aa8"};
+function calc(){
+  const v={};ids.forEach(k=>v[k]=$(k).value);
+  try{localStorage.setItem("srcdr3",JSON.stringify(v))}catch(e){}
+  const bh=hrs(v.bh),sodh=hrs(v.sod),trh=hrs(v.trh),lay=Math.max(0,Math.floor(amt(v.lay)));
+  const ta=amt(v.ta),ded=amt(v.ded),add=amt(v.add),tax=Math.min(Math.max(amt(v.tax),0),100);
+  [["bh",bh],["sod",sodh],["trh",trh]].forEach(([k,h])=>{$(k+"c").textContent=/:|h| /.test(v[k].trim())&&h?`= ${num(h)} hrs decimal`:""});
+  const f=flying(bh),sodA=sodh*SOD,layA=lay*LAY,trgA=trh*TRG;
+  const gross=f.total+sodA+layA+trgA+ta-ded+add,taxA=gross*tax/100,net=gross-taxA;
+  $("net").textContent=inr(net);$("gross").textContent=inr(gross);$("taxv").textContent=inr(taxA)+` (${num(tax)}%)`;
+  const parts=[["Basic + flying",f.total,COL.fly],["SOD",sodA,COL.sod],["Layover",layA,COL.lay],["Training",trgA,COL.trg],["Trainer",ta,COL.ta],["Net adj.",add-ded,COL.adj]].filter(p=>p[1]>0);
+  const pos=parts.reduce((a,p)=>a+p[1],0)||1;
+  $("bar").innerHTML=parts.map(p=>`<span style="width:${p[1]/pos*100}%;background:${p[2]}" title="${p[0]}"></span>`).join("");
+  $("leg").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${inr(p[1])}</span>`).join("");
+  $("slab").textContent=bh<40?"Below 40 hours: the 40-hour minimum pay still applies.":
+    "Flying slabs used: "+(f.slabs.filter(s=>s[1]>0).map(s=>`${s[0]}: ${num(s[1])} h`).join(" · ")||"none");
+  const rows=[["Basic + flying allowance",`${num(bh)} block hrs`,f.total],
+    ...f.slabs.filter(s=>s[1]>0).map(s=>["&nbsp;&nbsp;↳ slab "+s[0],`${num(s[1])} × ₹${s[2].toLocaleString("en-IN")}`,s[1]*s[2]]),
+    ["SOD allowance",`${num(sodh)} × ₹5,070`,sodA],["Domestic layover",`${lay} × ₹2,200`,layA],
+    ["Training allowance",`${num(trh)} × ₹1,950`,trgA],["Trainer allowance","fixed",ta],
+    ["− (PF + Gratuity)","",-ded],["Variable Pay","",add]];
+  $("bd").innerHTML=rows.map((r,i)=>`<tr${r[0].startsWith("&")?' style="color:var(--mute);font-size:.92em"':""}><td>${r[0]}</td><td>${r[1]}</td><td class="n${r[2]<0?" neg":""}">${inr(r[2])}</td></tr>`).join("")+
+    `<tr class="tot"><td>Gross salary</td><td></td><td class="n">${inr(gross)}</td></tr>`+
+    `<tr><td>Tax</td><td>${num(tax)}%</td><td class="n neg">${inr(-taxA)}</td></tr>`+
+    `<tr class="tot"><td>Post-tax salary</td><td></td><td class="n">${inr(net)}</td></tr>`;
+  let near=MATRIX.reduce((b,m)=>Math.abs(m[0]-bh)<Math.abs(b[0]-bh)?m:b);
+  $("mx").innerHTML=MATRIX.map(m=>`<tr${m===near?' class="hit"':""}><td>${m[0]}${m[0]===40?" (minimum)":m[0]===70?" (standard)":""}</td><td class="n">${inr(m[1])}</td></tr>`).join("");
+}
+try{const s=JSON.parse(localStorage.getItem("srcdr3")||"null");if(s)ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+ids.forEach(k=>$(k).addEventListener("input",calc));
+$("frm").addEventListener("submit",e=>e.preventDefault());
+$("rst").addEventListener("click",()=>{ids.forEach(k=>$(k).value=DEF[k]);calc()});
+calc();
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
