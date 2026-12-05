@@ -5,7 +5,19 @@ const $ = id => document.getElementById(id);
 const MON = {January:0,February:1,March:2,April:3,May:4,June:5,July:6,August:7,September:8,October:9,November:10,December:11};
 const DATE = /\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/;
 const TIME = /(\d{1,2})\s*:\s*(\d{2})\s*-\s*(\d{1,2})\s*:\s*(\d{2})(\s*\+\s*1)?/;
-const CATS = {block:"Block hours", sod:"SOD hours", trg:"Training hours", lay:"Layover", none:"Not counted"};
+const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover"};
+// AIX pay rules: flights (including OB) and simulator duties count as block hours;
+// deadhead (DHP/DH) counts as SOD hours; instructor flights and instructor simulator
+// duties also count towards the training allowance; hotels away from base are layovers.
+function rules(ev){
+  for (const e of ev){
+    const dh = /^DH/.test(e.role || ""), sim = /SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c));
+    if (e.kind === "hotel") e.f = {lay: e.cat === "lay"};
+    else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: e.instr && !dh};
+    else e.f = {block: sim, trg: e.instr};
+  }
+  return ev;
+}
 let events = [];
 
 function loadReader(){
@@ -57,7 +69,7 @@ function parse(lines){
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
     const role = route ? ((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,3})\b/) || [])[1] || "") : "";
     const e = {date, name, stn, instr, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
-    if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = role === "DH" ? "sod" : "block"; }
+    if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = "block"; }
     else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
     else continue;
@@ -96,7 +108,7 @@ function parseICS(text){
       last = null;
       if (/^\d{2,4}[A-Z]?$/.test(t[1]) && route){
         last = {start, kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: route[3] || "", mins, instr:false, codes:[], stn: route[1]};
-        last.cat = last.role === "DH" ? "sod" : "block";
+        last.cat = "block";
       } else if (/^Ground$/i.test(t[1])){
         last = {start, kind:"ground", name:"Ground (" + (((rest.match(/\b([A-Z][A-Z0-9_]*DUTY|[A-Z][A-Z0-9_]{2,})\s*$/) || [])[1]) || "GROUND") + ")", route:"", role:"", mins, instr:false, codes:[], stn:(rest.match(/^[A-Z]{3}/) || [""])[0]};
       } else if (/^Hotel$/i.test(t[1])){
@@ -121,7 +133,7 @@ function inRange(){
 }
 function totals(list){
   const s = {block:0, sod:0, trg:0, lay:0};
-  for (const e of list){ if (e.cat === "lay") s.lay++; else if (s[e.cat] !== undefined) s[e.cat] += e.mins; }
+  for (const e of list){ if (e.f.lay) s.lay++; for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += e.mins; }
   return s;
 }
 function render(){
@@ -135,9 +147,9 @@ function render(){
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : ""}`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? " · instructor" : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
-    const opts = (e.kind === "hotel" ? ["lay", "none"] : ["block", "sod", "trg", "none"])
-      .map(c => `<option value="${c}"${c === e.cat ? " selected" : ""}>${CATS[c]}</option>`).join("");
-    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "hotel" ? "1 night" : hm(e.mins)}</td><td><select data-id="${e.id}" aria-label="Counts as">${opts}</select></td></tr>`;
+    const opts = (e.kind === "hotel" ? ["lay"] : ["block", "sod", "trg"])
+      .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
+    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "hotel" ? "1 night" : hm(e.mins)}</td><td><div class="chks">${opts}</div></td></tr>`;
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
@@ -146,8 +158,8 @@ async function load(file){
   try{
     const head = await file.slice(0, 64).text();
     let lines = [];
-    if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = parseICS(await file.text());
-    else { lines = await pdfLines(await file.arrayBuffer()); events = parse(lines); }
+    if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(parseICS(await file.text()));
+    else { lines = await pdfLines(await file.arrayBuffer()); events = rules(parse(lines)); }
     if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
@@ -167,7 +179,7 @@ function apply(){
 $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) load(f); e.target.value = ""; });
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
-$("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ events[+id].cat = e.target.value; render(); } });
+$("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ events[+id].f[e.target.dataset.k] = e.target.checked; render(); } });
 $("rapply").addEventListener("click", apply);
 window.__roster = {parse, parseICS}; // for testing
 })();
