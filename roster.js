@@ -56,7 +56,7 @@ function parse(lines){
     const instr = /\binstructor\b/i.test(rest);
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
     const role = route ? ((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,3})\b/) || [])[1] || "") : "";
-    const e = {date, name, stn, instr, role, route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
+    const e = {date, name, stn, instr, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
     if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = role === "DH" ? "sod" : "block"; }
     else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
@@ -65,6 +65,48 @@ function parse(lines){
   }
   const base = Object.entries(bases).sort((a, b) => b[1] - a[1])[0]?.[0];
   for (const e of ev) if (e.kind === "hotel" && e.stn === base) e.cat = "none";
+  return ev;
+}
+
+// Crew Access calendar export (.ics). Times inside are UTC; dates shown are local.
+const MON3 = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+function parseICS(text){
+  const unfolded = text.replace(/\r?\n[ \t]/g, "");
+  const ev = [];
+  for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
+    const sum = ((block.match(/^SUMMARY:(.*)$/m) || [])[1] || "").trim();
+    const desc = ((block.match(/^DESCRIPTION:(.*)$/m) || [])[1] || "")
+      .replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
+    let day = null, last = null;
+    const at = (h, m) => new Date(Date.UTC(day[0], day[1], day[2], h, m));
+    for (const raw of desc.split("\n")){
+      const l = raw.trim();
+      const d = l.match(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+(\d{1,2})\s+([A-Z][a-z]{2})\s+(\d{4})$/);
+      if (d){ day = [+d[3], MON3[d[2]], +d[1]]; continue; }
+      if (!day) continue;
+      const tr = l.match(/^trainings:\s*(?:\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+)?([A-Z0-9_\-]+)\s+(instructor)?/i);
+      const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)\s+(instructor)/i);
+      if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
+      const t = l.match(/^(\S+)\s+(\d{1,2}):(\d{2})\s+(\d{1,2}):(\d{2})(?:\/\+(\d))?\s*(.*)$/);
+      if (!t) continue;
+      const start = at(+t[2], +t[3]);
+      let mins = (+t[4]*60 + +t[5]) - (+t[2]*60 + +t[3]) + (t[6] ? 1440 * +t[6] : 0);
+      if (mins < 0) mins += 1440;
+      const rest = t[7], route = rest.match(/^([A-Z]{3})\s*-\s*([A-Z]{3})\s*([A-Z]{2,3})?/);
+      last = null;
+      if (/^\d{2,4}[A-Z]?$/.test(t[1]) && route){
+        last = {start, kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: route[3] || "", mins, instr:false, codes:[], stn: route[1]};
+        last.cat = last.role === "DH" ? "sod" : "block";
+      } else if (/^Ground$/i.test(t[1])){
+        last = {start, kind:"ground", name:"Ground (" + (((rest.match(/\b([A-Z][A-Z0-9_]*DUTY|[A-Z][A-Z0-9_]{2,})\s*$/) || [])[1]) || "GROUND") + ")", route:"", role:"", mins, instr:false, codes:[], stn:(rest.match(/^[A-Z]{3}/) || [""])[0]};
+      } else if (/^Hotel$/i.test(t[1])){
+        last = {start, kind:"hotel", name:"Hotel", route:"", role:"", mins:0, instr:false, codes:[], stn:(sum.match(/\(([A-Z]{3})\)/) || [, ""])[1], cat:"lay"};
+      }
+      if (last) ev.push(last);
+    }
+  }
+  ev.sort((a, b) => a.start - b.start);
+  ev.forEach((e, i) => { e.id = i; e.date = new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()); if (e.kind === "ground") e.cat = e.instr ? "trg" : "none"; });
   return ev;
 }
 
@@ -92,17 +134,19 @@ function render(){
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : ""}`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? " · instructor" : ""}`;
+    const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" ? ["lay", "none"] : ["block", "sod", "trg", "none"])
       .map(c => `<option value="${c}"${c === e.cat ? " selected" : ""}>${CATS[c]}</option>`).join("");
-    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}</td><td class="n">${e.kind === "hotel" ? "1 night" : hm(e.mins)}</td><td><select data-id="${e.id}" aria-label="Counts as">${opts}</select></td></tr>`;
+    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "hotel" ? "1 night" : hm(e.mins)}</td><td><select data-id="${e.id}" aria-label="Counts as">${opts}</select></td></tr>`;
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
 async function load(file){
   $("rmsg").textContent = "Reading your roster…";
   try{
-    events = parse(await pdfLines(await file.arrayBuffer()));
-    if (!events.length){ $("rmsg").textContent = "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF from Crew Access?"; render(); return; }
+    const head = await file.slice(0, 64).text();
+    events = /BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name) ? parseICS(await file.text()) : parse(await pdfLines(await file.arrayBuffer()));
+    if (!events.length){ $("rmsg").textContent = "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
     $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.`;
   } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); }
@@ -122,5 +166,5 @@ $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ events[+id].cat = e.target.value; render(); } });
 $("rapply").addEventListener("click", apply);
-window.__roster = {parse}; // for testing
+window.__roster = {parse, parseICS}; // for testing
 })();
