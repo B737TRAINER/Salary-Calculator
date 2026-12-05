@@ -145,7 +145,10 @@ async function load(file){
   $("rmsg").textContent = "Reading your roster…";
   try{
     const head = await file.slice(0, 64).text();
-    events = /BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name) ? parseICS(await file.text()) : parse(await pdfLines(await file.arrayBuffer()));
+    let lines = [];
+    if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = parseICS(await file.text());
+    else { lines = await pdfLines(await file.arrayBuffer()); events = parse(lines); }
+    if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
     $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.`;
