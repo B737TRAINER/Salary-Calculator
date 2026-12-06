@@ -122,6 +122,38 @@ function parseICS(text){
   return ev;
 }
 
+// AirRoster roster PDF (an unofficial reader of CAE Crew Access). Times are local (LT).
+// It doesn't say which duties were instructed, so simulator duties are assumed to be instructor duties.
+function parseAR(lines){
+  const ev = []; let day = null, dutyStart = null, last = null;
+  for (const l of lines){
+    const h = l.match(/^([A-Z][A-Z ]*?)\s*·\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2})\s+([A-Z][a-z]{2})\s+(\d{4})\s+(\d{1,2}):(\d{2})/);
+    if (h){ day = [+h[4], MON3[h[3]], +h[2]]; dutyStart = +h[5]*60 + +h[6]; last = null; continue; }
+    if (!day) continue;
+    const c = l.match(/^◦\s*(.+?)(?:\s+—\s+Venue.*)?$/);
+    if (c && last && last.kind === "ground"){ const n = c[1].trim(); if (n && !last.codes.includes(n)) last.codes.push(n); continue; }
+    const t = l.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})\s+LT\s+(.*)$/);
+    if (!t) continue;
+    const s0 = +t[1]*60 + +t[2]; let mins = (+t[3]*60 + +t[4]) - s0; if (mins < 0) mins += 1440;
+    const date = new Date(day[0], day[1], day[2] + (s0 < dutyStart ? 1 : 0));
+    const rest = t[5]; last = null;
+    const f = rest.match(/^([A-Z0-9]{2}\d{1,4}[A-Z]?)\b.*?([A-Z]{3})\s*→\s*([A-Z]{3})\b(.*?)(\d{1,2}):(\d{2}):\d{2}\s*$/);
+    if (f){
+      const dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(rest);
+      last = {date, kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: +f[5]*60 + +f[6], instr:false, codes:[], stn:f[2], cat:"block"};
+    } else if (/^TRAINING\b/i.test(rest)){
+      const code = (rest.match(/·\s*([A-Z][A-Z0-9_]+)\s*·/) || [, "TRAINING"])[1];
+      last = {date, kind:"ground", name:"Ground (" + code + ")", route:"", role:"", mins, instr: /SIM/i.test(code), assumed:true, codes:[], stn:""};
+    } else if (/^HOTEL\b/i.test(rest)){
+      last = {date, kind:"hotel", name:"Hotel", route:"", role:"", mins:0, instr:false, codes:[], stn:"", cat:"lay"};
+    }
+    if (last) ev.push(last);
+  }
+  ev.forEach((e, i) => e.id = i);
+  ev.source = "airroster";
+  return ev;
+}
+
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const hm = m => `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,"0")}`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -145,7 +177,7 @@ function render(){
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : ""}`
-      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? " · instructor" : ""}`;
+      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" ? ["lay"] : ["block", "sod", "trg"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
@@ -157,7 +189,8 @@ function finish(lines, what){
     if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
-    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.`;
+    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` +
+      (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on your instructor flights." : "");
   render();
 }
 async function load(file){
@@ -166,7 +199,7 @@ async function load(file){
     const head = await file.slice(0, 64).text();
     let lines = [];
     if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(parseICS(await file.text()));
-    else { lines = await pdfLines(await file.arrayBuffer()); events = rules(parse(lines)); }
+    else { lines = await pdfLines(await file.arrayBuffer()); events = rules(/AirRoster/.test(lines.join(" ")) ? parseAR(lines) : parse(lines)); }
     finish(lines, "file");
   } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
 }
@@ -213,7 +246,7 @@ function loadText(text){
   if (!text.trim()){ $("rmsg").textContent = "Nothing to read yet. Copy your roster in Crew Access first."; return; }
   if (/BEGIN:VCALENDAR/.test(text)){ events = rules(parseICS(text)); finish([], "paste"); return; }
   const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
-  events = rules(parse(lines)); finish(lines, "paste");
+  events = rules(/AirRoster/.test(text) ? parseAR(lines) : parse(lines)); finish(lines, "paste");
 }
 
 function apply(){
@@ -244,5 +277,5 @@ $("rlinksave").addEventListener("click", () => {
 });
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
-window.__roster = {parse, parseICS, loadText}; // for testing
+window.__roster = {parse, parseICS, parseAR, loadText}; // for testing
 })();
