@@ -5,13 +5,13 @@
 <meta name="theme-color" content="#0a2540">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="AIX Salary">
+<meta name="apple-mobile-web-app-title" content="AIX/AI Salary">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AIX Salary Calculator</title>
+<title>AIX/AI Salary Calculator</title>
 <style>
 /* VOICE: a precise money tool, calm and exact, like a pay slip printed on a flight deck.
    IDEA: an instrument panel — inputs on the left, one big readout of take-home pay on the right.
@@ -108,10 +108,10 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <body>
 <section class="band top">
  <div class="wrap">
-  <h1>AIX Salary Calculator</h1>
+  <h1>AIX/AI Salary Calculator</h1>
   <nav class="ranks" role="tablist" aria-label="Rank" id="ranks"></nav>
   <p class="soonmsg" id="rksoon" role="status" hidden></p>
-  <p class="sub"><span id="rkname">AIX Senior Commander pay rules.</span> Enter this month's hours; everything else is worked out.</p>
+  <p class="sub"><span id="rkname">Senior Commander pay rules.</span> Enter this month's hours; everything else is worked out.</p>
   <div class="grid">
    <form class="card" id="frm" autocomplete="off">
     <div class="f"><label for="bh">Block hours <span class="hint">40 hours is the minimum guarantee. Type 85.5 or 85:30</span></label>
@@ -265,7 +265,7 @@ function setRank(k){
   const ded=Math.round(RK.pfm)+Math.round(RK.grm);
   DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",ded:String(ded),add:"0",tax:"33"};
   $("ranks").innerHTML=Object.entries(RANKS).map(([id,x])=>`<button type="button" role="tab" data-k="${id}" aria-selected="${x===RK}"${x===RK?' class="on"':x.soon?' class="soon"':""}>${x.name}${x.soon?" <small>soon</small>":""}</button>`).join("");
-  $("rkname").textContent=`AIX ${RK.name} pay rules.`;$("rksoon").hidden=true;
+  $("rkname").textContent=`${RK.name} pay rules.`;$("rksoon").hidden=true;
   $("h-sod").textContent=`${inr(SOD)} per hour (65% of the ${inr(R[0])} rate)`;
   $("h-lay").textContent=`${inr(LAY)} each`;
   $("h-ded").textContent=`Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)}`;

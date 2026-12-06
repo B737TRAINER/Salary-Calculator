@@ -1,6 +1,6 @@
 {
- "name": "AIX Salary Calculator",
- "short_name": "AIX Salary",
+ "name": "AIX/AI Salary Calculator",
+ "short_name": "AIX/AI Salary",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
