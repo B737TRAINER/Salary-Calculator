@@ -364,7 +364,8 @@ function loadText(text){
 function apply(){
   const s = totals(inRange());
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", {bubbles:true})); };
-  set("bh", +(s.block/60).toFixed(2)); set("sod", +(s.sod/60).toFixed(2)); set("trh", +(s.trg/60).toFixed(2)); set("lay", s.lay);
+  const t = m => m ? hm(m) : "0"; // hours:minutes, exactly as on the roster
+  set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(s.trg)); set("lay", s.lay);
   $("rmsg").textContent = "Done. The calculator now uses these hours.";
   $("bh").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"});
 }

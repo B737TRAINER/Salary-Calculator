@@ -81,22 +81,22 @@
   <h2 class="group-h"><span class="step">2</span>This month</h2>
   <div class="list fields">
    <div class="field" data-f="bh"><label for="bh">Block hours</label>
-    <div class="ctl"><input id="bh" inputmode="decimal" enterkeyhint="next" aria-describedby="bh-msg bh-hint"><span class="unit">hrs</span></div>
+    <div class="ctl"><input id="bh" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-describedby="bh-msg bh-hint"><span class="unit">hrs</span></div>
     <div class="fmsg" id="bh-msg" aria-live="polite"></div></div>
    <div class="field" data-f="sod"><label for="sod">SOD hours</label>
-    <div class="ctl"><input id="sod" inputmode="decimal" enterkeyhint="next" aria-describedby="sod-msg"><span class="unit">hrs</span></div>
+    <div class="ctl"><input id="sod" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-describedby="sod-msg"><span class="unit">hrs</span></div>
     <div class="fmsg" id="sod-msg" aria-live="polite"></div></div>
    <div class="field" data-f="lay"><label for="lay">Domestic layovers</label>
     <div class="ctl stepper"><button type="button" class="stp" data-step="-1" aria-label="One fewer layover">−</button><input id="lay" inputmode="numeric" enterkeyhint="next" aria-describedby="lay-msg"><button type="button" class="stp" data-step="1" aria-label="One more layover">+</button></div>
     <div class="fmsg" id="lay-msg" aria-live="polite"></div></div>
   </div>
-  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type 85.5 or 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> each.</p>
+  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type hours and minutes, like 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> each.</p>
 
   <div id="g-trainer" hidden>
    <h2 class="group-h">Training</h2>
    <div class="list fields">
     <div class="field" data-f="trh"><label for="trh">Training hours</label>
-     <div class="ctl"><input id="trh" inputmode="decimal" aria-describedby="trh-msg"><span class="unit">hrs</span></div>
+     <div class="ctl"><input id="trh" inputmode="text" autocomplete="off" spellcheck="false" aria-describedby="trh-msg"><span class="unit">hrs</span></div>
      <div class="fmsg" id="trh-msg" aria-live="polite"></div></div>
     <div class="field" data-f="ta"><label for="ta">Trainer allowance</label>
      <div class="ctl"><span class="unit pre">₹</span><input id="ta" inputmode="numeric" aria-describedby="ta-msg"><span class="unit">/ month</span></div>

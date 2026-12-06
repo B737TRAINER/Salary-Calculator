@@ -19,6 +19,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const inr = n => (n < 0 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
 const num = n => Number(n.toFixed(2)).toLocaleString("en-IN");
 const signed = n => Math.round(n) === 0 ? "₹0" : (n > 0 ? "+" : "−") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
+// Hours are shown as hours:minutes (68:50), the way rosters and payslips show them.
+const hhmm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 const fmtDate = ts => new Date(ts).toLocaleDateString("en-IN", {day:"numeric", month:"short", year:"numeric"});
 const LIVE = Object.keys(RANKS).filter(k => !RANKS[k].soon);
 
@@ -118,7 +120,7 @@ function showChecks(chk){
     let msg = "", cls = "";
     if (chk.errors[k] && (show || k !== "bh")){ msg = chk.errors[k]; cls = "err"; }
     else if (chk.warnings[k]){ msg = chk.warnings[k]; cls = "warn"; }
-    else if (["bh","sod","trh"].includes(k) && /\d[:h ]\d/.test(vals[rank][k] || "")) msg = `= ${num(E.hrs(vals[rank][k]))} hours`;
+    else if (["bh","sod","trh"].includes(k) && /^\s*\d*\.\d+\s*$/.test(vals[rank][k] || "")) msg = `= ${hhmm(E.hrs(vals[rank][k]))} hrs`;
     f.classList.toggle("err", cls === "err"); f.classList.toggle("warn", cls === "warn");
     $(k).setAttribute("aria-invalid", cls === "err");
     $(k + "-msg").textContent = msg;
@@ -143,16 +145,16 @@ const COLORS = ["var(--bar1)","var(--bar2)","var(--bar3)","var(--bar4)","var(--b
 function renderBreakdown(){
   const RK = RANKS[rank], {r, chk} = calcFor(rank, vals[rank], sub), R = RK.rates, use = useOf(rank, sub);
   $("bd-error").hidden = chk.ok; $("bd-body").hidden = !chk.ok; $("save-btn").disabled = !chk.ok;
-  $("bd-ctx").textContent = `${label(rank, sub)} · ${num(r.bh)} block hours${r.sodh ? ` · ${num(r.sodh)} SOD hours` : ""}${r.lay ? ` · ${r.lay} layover${r.lay > 1 ? "s" : ""}` : ""}`;
+  $("bd-ctx").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours${r.sodh ? ` · ${hhmm(r.sodh)} SOD hours` : ""}${r.lay ? ` · ${r.lay} layover${r.lay > 1 ? "s" : ""}` : ""}`;
   if (!chk.ok) return;
   setNum($("b-net"), r.net); setNum($("b-gross"), r.gross); setNum($("b-tax"), -r.taxA);
 
   const varItems = [];
-  r.slabs.filter(s => s[1] > 0).forEach(s => varItems.push([`Flying ${s[0]} hrs`, `${num(s[1])} hrs × ${inr(s[2])}`, s[1] * s[2]]));
+  r.slabs.filter(s => s[1] > 0).forEach(s => varItems.push([`Flying ${s[0]} hrs`, `${hhmm(s[1])} hrs × ${inr(s[2])}`, s[1] * s[2]]));
   if (!varItems.length) varItems.push(["Flying above 40 hours", r.bh < 40 ? "Below 40 hours: the 40-hour minimum still applies" : "No hours above 40", 0]);
-  varItems.push(["SOD allowance", `${num(r.sodh)} hrs × ${inr(r.sodRate)}`, r.sodA]);
+  varItems.push(["SOD allowance", `${hhmm(r.sodh)} hrs × ${inr(r.sodRate)}`, r.sodA]);
   varItems.push(["Domestic layovers", `${r.lay} × ${inr(r.layRate)}`, r.layA]);
-  if (use.trainer){ varItems.push(["Training allowance", `${num(r.trh)} hrs × ${inr(r.trgRate)}`, r.trgA]); varItems.push(["Trainer allowance", "Monthly, as entered", r.taA]); }
+  if (use.trainer){ varItems.push(["Training allowance", `${hhmm(r.trh)} hrs × ${inr(r.trgRate)}`, r.trgA]); varItems.push(["Trainer allowance", "Monthly, as entered", r.taA]); }
   if (RK.sr) varItems.push(["Service Reward", "As entered", r.srA]);
   varItems.push(["Variable Pay", "As entered", r.add]);
   const varTotal = varItems.reduce((a, x) => a + x[2], 0), earnTotal = r.fixed + varTotal;
@@ -190,7 +192,7 @@ function renderHome(){
   $("h-rank").textContent = RANKS[rank].name;
   $("h-ranksub").textContent = rank === "sc" ? (sub === "trainer" ? "Trainer" : "Line Captain") : `${inr(RANKS[rank].rates[0])} an hour up to 40`;
   if (chk.ok){ setNum($("h-net"), r.net);
-    $("h-meta").textContent = `${label(rank, sub)} · ${num(r.bh)} block hours · gross ${inr(r.gross)}` + (last && last.rank === rank ? ` · calculated ${fmtDate(last.ts)}` : "");
+    $("h-meta").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours · gross ${inr(r.gross)}` + (last && last.rank === rank ? ` · calculated ${fmtDate(last.ts)}` : "");
   } else { $("h-net")._v = null; $("h-net").textContent = "—"; $("h-meta").textContent = "Some entries need fixing in the Calculator."; }
   const recent = saved.slice(0, 3);
   $("h-recent-wrap").hidden = !recent.length;
@@ -200,7 +202,6 @@ function renderHome(){
 
 // ---------- Planner ----------
 // Only block hours change; every other entry is the Calculator's. Figures come from the engine.
-const hhmm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 const atHours = h => { const v = Object.assign({}, vals[rank], {bh: String(h)}); return E.compute(rank, engineInputs(rank, v, sub)); };
 const SLABS = [[40, 70, 1, "40–70"], [70, 80, 2, "70–80"], [80, 90, 3, "80–90"], [90, Infinity, 4, "90+"]];
 function renderPlanner(){
@@ -210,18 +211,18 @@ function renderPlanner(){
   const curOk = E.validate(rank, vals[rank], useOf(rank, sub)).ok, curH = E.hrs(vals[rank].bh);
   if (planH == null) planH = Math.min(110, Math.max(40, Math.round((curOk ? curH : 70) * 2) / 2));
   const sl = $("p-slider"); if (+sl.value !== planH) sl.value = planH;
-  sl.setAttribute("aria-valuetext", `${num(planH)} block hours`);
+  sl.setAttribute("aria-valuetext", `${hhmm(planH)} block hours`);
   const r = atHours(planH), cur = curOk ? atHours(curH) : null;
-  $("p-h").textContent = Number.isInteger(planH * 2) ? num(planH) : hhmm(planH); setNum($("p-net"), r.net);
+  $("p-h").textContent = hhmm(planH); setNum($("p-net"), r.net);
   $("p-diff").textContent = cur ? (Math.abs(planH - curH) < 1e-9 ? `Your current hours · gross ${inr(r.gross)}` :
-    `${signed(r.net - cur.net)} take-home vs your ${num(curH)} hours · gross ${inr(r.gross)}`) : `Gross ${inr(r.gross)}`;
+    `${signed(r.net - cur.net)} take-home vs your ${hhmm(curH)} hours · gross ${inr(r.gross)}`) : `Gross ${inr(r.gross)}`;
   $("p-use").disabled = cur && Math.abs(planH - curH) < 1e-9;
   // Facts at these hours
   const one = atHours(planH + 1), R = RK.rates, slab = SLABS.find(x => planH >= x[0] && planH < x[1]);
   const next = SLABS.find(x => x[0] > planH);
   const rows = [];
   rows.push(line("Next hour adds", planH < 40 ? "₹0" : signed(one.net - r.net), {small: planH < 40 ? "Hours up to 40 are covered by fixed pay" : `${inr(one.gross - r.gross)} before tax, in the ${slab[3]} hour slab`}));
-  rows.push(line(next ? `From ${next[0]} hours` : "Top slab", next ? `${inr(R[next[2]])} / hr` : `${inr(R[4])} / hr`, {small: next ? `${num(next[0] - planH)} hours from here. Now ${inr(R[slab[2]])} / hr.` : "Every hour above 90 is paid at the highest rate"}));
+  rows.push(line(next ? `From ${next[0]} hours` : "Top slab", next ? `${inr(R[next[2]])} / hr` : `${inr(R[4])} / hr`, {small: next ? `${hhmm(next[0] - planH)} hours from here. Now ${inr(R[slab[2]])} / hr.` : "Every hour above 90 is paid at the highest rate"}));
   rows.push(line("Take-home, yearly", inr(r.net * 12), {small: "If every month were the same"}));
   $("p-facts").innerHTML = rows.join("");
   drawPlan(cur ? curH : null);
@@ -251,14 +252,14 @@ function renderTarget(){
   if (!/^\d[\d,]*(\.\d+)?$/.test(s) || t <= 0){ f.classList.add("err"); msg.textContent = "Enter the take-home you want as a number, like 700000."; return; }
   const floor = atHours(40).net, ceil = atHours(300).net;
   let html;
-  if (t <= floor) html = line("Already covered", `${num(40)} hrs`, {small: `The 40-hour minimum already pays ${inr(floor)} take-home.`, cls: "total grand"});
+  if (t <= floor) html = line("Already covered", "40:00 hrs", {small: `The 40-hour minimum already pays ${inr(floor)} take-home.`, cls: "total grand"});
   else if (t > ceil) html = line("Out of reach", "—", {small: `Even 300 hours would pay ${inr(ceil)} take-home.`, cls: "total"});
   else {
     let a = 2400, b = 18000; // minutes: 40 to 300 hours
     while (a < b){ const m = (a + b) >> 1; if (atHours(m / 60).net >= t) b = m; else a = m + 1; }
     const h = a / 60, r = atHours(h), curH = E.hrs(vals[rank].bh), dh = h - curH;
-    html = line("Block hours needed", `${hhmm(h)} hrs`, {small: `${num(h)} decimal hours · take-home ${inr(r.net)}`, cls: "total grand"}) +
-      line(dh > 0 ? "More than now" : "Less than now", `${hhmm(Math.abs(dh))} hrs`, {small: `You have ${num(curH)} hours in the Calculator`}) +
+    html = line("Block hours needed", `${hhmm(h)} hrs`, {small: `Take-home ${inr(r.net)}`, cls: "total grand"}) +
+      line(dh > 0 ? "More than now" : "Less than now", `${hhmm(Math.abs(dh))} hrs`, {small: `You have ${hhmm(curH)} hours in the Calculator`}) +
       `<button type="button" class="row link" id="p-tgo"><span class="row-main">Show ${hhmm(h)} hours on the slider</span><span class="chev" aria-hidden="true"></span></button>`;
     out.dataset.h = h;
   }
@@ -282,7 +283,7 @@ function renderHistory(){
   if (rows.length){
     const sum = k => rows.reduce((a, h) => a + (k === "bh" ? h[k] : Math.round(h[k])), 0); // add the figures as shown
     $("hist-tiles").innerHTML = [["Take-home", inr(sum("net")), "big"], ["Gross", inr(sum("gross"))], ["Tax (estimate)", inr(-sum("taxA")), "ded"],
-      ["Average a month", inr(sum("net") / rows.length)], ["Block hours", num(sum("bh"))], ["Months added", `${rows.length} of 12`]]
+      ["Average a month", inr(sum("net") / rows.length)], ["Block hours", hhmm(sum("bh"))], ["Months added", `${rows.length} of 12`]]
       .map(t => `<div class="${t[2] || ""}"><span>${t[0]}</span><b>${t[1]}</b></div>`).join("");
     const max = Math.max(...rows.map(h => h.net), 1), cur = ym(new Date());
     const cols = Array.from({length: 12}, (_, i) => { const n = (i + 3) % 12, y = histFY + (n < 3 ? 1 : 0), m = `${y}-${String(n + 1).padStart(2, "0")}`;
@@ -290,7 +291,7 @@ function renderHistory(){
       return `<div class="c${h ? "" : " none"}${m === cur ? " cur" : ""}" title="${esc(mName(m))}: ${h ? inr(h.net) : "not added"}"><div class="b" style="height:${h ? Math.max(4, h.net / max * 100) : 2}%"></div><span class="m" aria-hidden="true">${MONTHS[n][0]}</span></div>`; });
     $("hist-bars").innerHTML = cols.join("");
     $("hist-bars").setAttribute("aria-label", "Take-home by month: " + rows.slice().reverse().map(h => `${mName(h.m)} ${inr(h.net)}`).join(", "));
-    $("hist-list").innerHTML = rows.map(h => `<div class="hist-row"><span class="row-main" role="button" tabindex="0" data-hopen="${h.m}"><b>${mName(h.m)}</b><small>${esc(label(h.rank, h.sub))} · ${num(h.bh)} hrs · gross ${inr(h.gross)}</small></span>
+    $("hist-list").innerHTML = rows.map(h => `<div class="hist-row"><span class="row-main" role="button" tabindex="0" data-hopen="${h.m}"><b>${mName(h.m)}</b><small>${esc(label(h.rank, h.sub))} · ${hhmm(h.bh)} hrs · gross ${inr(h.gross)}</small></span>
       <span class="side"><span class="amt num">${inr(h.net)}</span>
       <button type="button" class="mini danger" data-hdel="${h.m}" aria-label="Remove ${mName(h.m)}">Remove</button></span></div>`).join("");
   }
@@ -299,7 +300,7 @@ async function addToHistory(){
   const {r, chk} = calcFor(rank, vals[rank], sub);
   if (!chk.ok){ toast("Fix the highlighted entries first"); go("calc"); return; }
   const now = new Date(), cm = ym(now), pm = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-  const m = await dialog({title: "Add to History", text: `${label(rank, sub)} · ${num(r.bh)} hrs · take-home ${inr(r.net)}. Which month is this for?`,
+  const m = await dialog({title: "Add to History", text: `${label(rank, sub)} · ${hhmm(r.bh)} hrs · take-home ${inr(r.net)}. Which month is this for?`,
     buttons: [{label: mName(cm), value: cm, cls: "pri"}, {label: mName(pm), value: pm}, {label: "Cancel", value: null}]});
   if (!m) return;
   const ex = hist.find(h => h.m === m);
@@ -328,7 +329,7 @@ async function removeHistory(m){
 function renderSaved(){
   $("saved-empty").hidden = saved.length > 0;
   $("saved-list").innerHTML = saved.map(s => { const {r, chk} = calcFor(s.rank, s.v, s.sub);
-    return `<div class="saved-row"><span class="row-main" role="button" tabindex="0" data-open="${s.id}"><b>${esc(s.name)}</b><small>${esc(label(s.rank, s.sub))} · ${num(E.hrs(s.v.bh))} hrs · ${fmtDate(s.ts)}${s.id === editingId ? " · open" : ""}</small></span>
+    return `<div class="saved-row"><span class="row-main" role="button" tabindex="0" data-open="${s.id}"><b>${esc(s.name)}</b><small>${esc(label(s.rank, s.sub))} · ${hhmm(E.hrs(s.v.bh))} hrs · ${fmtDate(s.ts)}${s.id === editingId ? " · open" : ""}</small></span>
       <span class="amt num">${chk.ok ? inr(r.net) : "—"}</span>
       <button type="button" class="mini danger" data-del="${s.id}" aria-label="Delete ${esc(s.name)}">Delete</button></div>`; }).join("");
 }
@@ -351,7 +352,7 @@ async function saveScenario(){
     if (!c) return;
     if (c === "update"){ Object.assign(ex, {rank, sub, v: Object.assign({}, vals[rank]), ts: Date.now()}); store.set("aix-saved", saved); toast(`Updated “${ex.name}”`); render(); return; }
   }
-  const dflt = `${RANKS[rank].short || RANKS[rank].name} · ${num(r.bh)} hrs · ${new Date().toLocaleDateString("en-IN", {month: "short", year: "numeric"})}`;
+  const dflt = `${RANKS[rank].short || RANKS[rank].name} · ${hhmm(r.bh)} hrs · ${new Date().toLocaleDateString("en-IN", {month: "short", year: "numeric"})}`;
   const name = await dialog({title: "Save scenario", text: "Give this calculation a name.", input: dflt, buttons: [{label: "Save", value: "input", cls: "pri"}, {label: "Cancel", value: null}]});
   if (name == null) return;
   const s = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || dflt, rank, sub, v: Object.assign({}, vals[rank]), ts: Date.now()};
@@ -417,6 +418,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => ap
 $("frm").addEventListener("input", e => {
   const k = e.target.id; if (!FIELDS.includes(k)) return;
   vals[rank][k] = e.target.value; persist();
+  if (k === "bh") planH = null; // the Planner starts from the Calculator's hours
   // Roster import fills training hours: a Senior Commander with training hours is a trainer.
   if (!e.isTrusted && k === "trh" && rank === "sc" && sub === "line" && E.hrs(e.target.value) > 0){
     sub = "trainer"; store.rawSet("aix-sc-sub", sub); renderRanks(); loadInputs(); toast("Switched to Trainer: your roster has training hours");
@@ -446,7 +448,7 @@ $("save-btn").addEventListener("click", saveScenario);
 const setPlan = (h, exact) => { planH = Math.min(110, Math.max(40, exact ? h : Math.round(h * 2) / 2)); renderPlanner(); };
 $("p-slider").addEventListener("input", e => { const h = +e.target.value; if (Math.floor(h) !== Math.floor(planH)) haptic(); planH = h; renderPlanner(); });
 qa(".stp[data-p]").forEach(b => b.addEventListener("click", () => { haptic(); setPlan(planH + +b.dataset.p); }));
-$("p-use").addEventListener("click", () => { vals[rank].bh = String(planH); persist(); loadInputs(); haptic(); render(); toast(`Calculator set to ${num(planH)} block hours`, {label: "Open", run: () => go("calc")}); });
+$("p-use").addEventListener("click", () => { vals[rank].bh = hhmm(planH); persist(); loadInputs(); haptic(); render(); toast(`Calculator set to ${hhmm(planH)} block hours`, {label: "Open", run: () => go("calc")}); });
 $("p-target").addEventListener("input", () => { store.rawSet("aix-target", $("p-target").value); renderTarget(); });
 new ResizeObserver(() => { if (!$("p-body").hidden) renderPlanner(); }).observe($("p-chart"));
 // History
