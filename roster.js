@@ -84,8 +84,11 @@ function parse(lines){
 const MON3 = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 function parseICS(text){
   const unfolded = text.replace(/\r?\n[ \t]/g, "");
-  const ev = [];
+  const ev = [], unread = [];
+  // A flight line: optional airline code, number, times (with optional A/E marks or +days), route, role.
+  const FL = /^(?:([A-Z]{2})\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
   for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
+    const before = ev.length;
     const sum = ((block.match(/^SUMMARY:(.*)$/m) || [])[1] || "").trim();
     const desc = ((block.match(/^DESCRIPTION:(.*)$/m) || [])[1] || "")
       .replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
@@ -99,6 +102,13 @@ function parseICS(text){
       const tr = l.match(/^trainings:\s*(?:\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+)?([A-Z0-9_\-]+)\s+(instructor)?/i);
       const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)\s+(instructor)/i);
       if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
+      const f = l.match(FL);
+      if (f){
+        let mins = (+f[5]*60 + +f[6]) - (+f[3]*60 + +f[4]) + (f[7] ? 1440 * +f[7] : 0);
+        if (mins < 0) mins += 1440;
+        last = {start: at(+f[3], +f[4]), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: f[10] || "", mins, instr:false, codes:[], stn: f[8], cat:"block"};
+        ev.push(last); continue;
+      }
       const t = l.match(/^(\S+)\s+(\d{1,2}):(\d{2})\s+(\d{1,2}):(\d{2})(?:\/\+(\d))?\s*(.*)$/);
       if (!t) continue;
       const start = at(+t[2], +t[3]);
@@ -116,8 +126,11 @@ function parseICS(text){
       }
       if (last) ev.push(last);
     }
+    // A flying duty where no flight could be read: keep its text so the pilot can send it for support.
+    if (/^FLY\b/i.test(sum) && !ev.slice(before).some(e => e.kind === "flight")) unread.push(sum + "\n" + desc.trim());
   }
   ev.sort((a, b) => a.start - b.start);
+  ev.unread = unread;
   ev.forEach((e, i) => { e.id = i; e.date = new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()); if (e.kind === "ground") e.cat = e.instr ? "trg" : "none"; });
   return ev;
 }
@@ -192,6 +205,15 @@ const hm = m => `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,"0")}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD = d => d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short"});
 
+// If some flying duties couldn't be read, offer to copy their text for support.
+function diag(){
+  const u = (events && events.unread) || [];
+  $("rdiag").hidden = !u.length;
+  if (u.length){
+    $("rdiagmsg").textContent = `${u.length} flying ${u.length === 1 ? "duty" : "duties"} couldn't be read, so ${u.length === 1 ? "its" : "their"} flights are missing above. Tap Copy details and send them to Claude to fix it.`;
+    $("rdiagtext").value = u.join("\n\n----\n\n");
+  }
+}
 function inRange(){
   const f = $("rfrom").value, t = $("rto").value;
   return events.filter(e => { const k = ymd(e.date); return (!f || k >= f) && (!t || k <= t); });
@@ -224,7 +246,7 @@ function finish(lines, what){
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
     $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` +
       (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on your instructor flights." : "");
-  render();
+  render(); diag();
 }
 async function load(file){
   $("rmsg").textContent = "Reading your roster…";
@@ -278,7 +300,7 @@ async function sync(){
   monthDefaults();
   const n = inRange().length;
   $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.`;
-  render();
+  render(); diag();
 }
 
 // Text copied from the Crew Access Schedule Summary page (or a whole .ics file's text).
@@ -310,6 +332,10 @@ $("rpaste").addEventListener("click", async () => {
 });
 $("rread").addEventListener("click", () => loadText($("rtext").value));
 $("rsync").addEventListener("click", sync);
+$("rdiagcopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("rdiagtext").value); $("rdiagcopy").textContent = "Copied"; }
+  catch(e){ $("rdiagtext").hidden = false; $("rdiagtext").select(); $("rdiagmsg").textContent = "Select the text below and copy it."; }
+});
 $("rlinksave").addEventListener("click", () => {
   const v = $("rlink").value.trim();
   if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ $("rmsg").textContent = "That doesn't look like a link. It should start with webcal:// or https://"; return; }
