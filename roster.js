@@ -128,6 +128,16 @@ function parseICS(text){
       if (last) ev.push(last);
     }
     // A flying duty where no flight could be read: keep its text so the pilot can send it for support.
+    // An entry the CAE reader didn't understand (for example a flight written as its own event):
+    // read it with the general calendar reader instead.
+    if (ev.length === before && !/^(OFF|LEAVE|STANDBY|SBY|RESERVE)\b/i.test(sum)){
+      const g = parseGenericICS("BEGIN:VEVENT" + block);
+      for (const e of g) ev.push(e);
+      const dt = ((block.match(/^DTSTART[^:]*:(.*)$/m) || [])[1] || "") + " to " + ((block.match(/^DTEND[^:]*:(.*)$/m) || [])[1] || "");
+      raw.push((g.length ? "[read] " : "[NOT READ] ") + sum + " | " + dt + "\n" + desc.trim());
+      if (!g.length) unread.push(sum + " | " + dt);
+      continue;
+    }
     if (/^FLY\b/i.test(sum)){
       raw.push(sum + "\n" + desc.trim());
       if (!ev.slice(before).some(e => e.kind === "flight") && !unread.some(u => u.startsWith(sum + " | "))) unread.push(sum + "\n" + desc.trim());
@@ -216,7 +226,7 @@ function diag(){
   $("rdiagmsg").style.color = u.length ? "var(--pink)" : "";
   $("rdiagmsg").textContent = u.length
     ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights are missing above. Tap Copy details and send them to Claude to fix it.`
-    : "If any flights look wrong, tap Copy details and send them to Claude. It copies your flying duties only, not your calendar link.";
+    : "If any flights look wrong, tap Copy details and send them to Claude. It copies the roster entries, not your calendar link.";
   $("rdiagtext").value = "UNREAD\n" + (u.join("\n") || "none") + "\n\n====\n\n" + r.join("\n\n----\n\n");
   $("rdiagcopy").textContent = "Copy details";
 }
