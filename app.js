@@ -30,6 +30,8 @@ let sub = store.raw("aix-sc-sub");
 if (sub !== "line" && sub !== "trainer") sub = (E.amt(vals.sc.ta) > 0 || E.hrs(vals.sc.trh) > 0) ? "trainer" : "line";
 let saved = store.get("aix-saved", []); if (!Array.isArray(saved)) saved = [];
 let editingId = null;
+let hist = store.get("aix-history", []); if (!Array.isArray(hist)) hist = [];
+let histTab = "months", histFY = null, planH = null;
 const touched = new Set(); let forceShow = false;
 
 const useOf = (k, s) => ({trainer: k === "sc" && s === "trainer"});
@@ -74,12 +76,16 @@ function dialog({title, text = "", input = null, buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","compare","saved","settings"];
+const VIEWS = ["home","calc","breakdown","planner","history","settings"];
+const ALIAS = {compare: "planner", saved: "history"}; // addresses used by the earlier preview
 function route(){
-  let v = location.hash.slice(1); if (!VIEWS.includes(v)) v = "home";
+  let v = location.hash.slice(1);
+  if (v === "saved") histTab = "saved";
+  if (ALIAS[v]){ history.replaceState(null, "", "#" + ALIAS[v]); v = ALIAS[v]; }
+  if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = v === "home" ? "Salary Calculator" : $(`t-${{calc:"calc",breakdown:"bd",compare:"cmp",saved:"saved",settings:"set"}[v]}`).textContent + " · Salary Calculator";
+  document.title = v === "home" ? "Salary Calculator" : $(`t-${{calc:"calc",breakdown:"bd",planner:"plan",history:"hist",settings:"set"}[v]}`).textContent + " · Salary Calculator";
   window.scrollTo(0, 0); render();
 }
 addEventListener("hashchange", route);
@@ -192,47 +198,130 @@ function renderHome(){
     return `<button type="button" class="row link" data-open="${s.id}"><span class="row-main">${esc(s.name)}<small>${esc(label(s.rank, s.sub))} · ${fmtDate(s.ts)}</small></span><span class="num">${c.ok ? inr(x.net) : "—"}</span><span class="chev" aria-hidden="true"></span></button>`; }).join("");
 }
 
-// ---------- Compare ----------
-function cmpOptions(){
-  const o = [["p:sc:line","Senior Commander · Line Captain"],["p:sc:trainer","Senior Commander · Trainer"],["p:sfo","Senior First Officer"],["p:fo","First Officer"],["cur","Your current calculation"]];
-  saved.forEach(s => o.push(["s:" + s.id, "Saved: " + s.name]));
-  return o;
+// ---------- Planner ----------
+// Only block hours change; every other entry is the Calculator's. Figures come from the engine.
+const hhmm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+const atHours = h => { const v = Object.assign({}, vals[rank], {bh: String(h)}); return E.compute(rank, engineInputs(rank, v, sub)); };
+const SLABS = [[40, 70, 1, "40–70"], [70, 80, 2, "70–80"], [80, 90, 3, "80–90"], [90, Infinity, 4, "90+"]];
+function renderPlanner(){
+  const RK = RANKS[rank], chk = E.validate(rank, Object.assign({}, vals[rank], {bh: "70"}), useOf(rank, sub));
+  $("p-ctx").textContent = `${label(rank, sub)}. Move the slider to see what more or fewer block hours would pay this month.`;
+  $("p-error").hidden = chk.ok; $("p-body").hidden = !chk.ok; if (!chk.ok) return;
+  const curOk = E.validate(rank, vals[rank], useOf(rank, sub)).ok, curH = E.hrs(vals[rank].bh);
+  if (planH == null) planH = Math.min(110, Math.max(40, Math.round((curOk ? curH : 70) * 2) / 2));
+  const sl = $("p-slider"); if (+sl.value !== planH) sl.value = planH;
+  sl.setAttribute("aria-valuetext", `${num(planH)} block hours`);
+  const r = atHours(planH), cur = curOk ? atHours(curH) : null;
+  $("p-h").textContent = Number.isInteger(planH * 2) ? num(planH) : hhmm(planH); setNum($("p-net"), r.net);
+  $("p-diff").textContent = cur ? (Math.abs(planH - curH) < 1e-9 ? `Your current hours · gross ${inr(r.gross)}` :
+    `${signed(r.net - cur.net)} take-home vs your ${num(curH)} hours · gross ${inr(r.gross)}`) : `Gross ${inr(r.gross)}`;
+  $("p-use").disabled = cur && Math.abs(planH - curH) < 1e-9;
+  // Facts at these hours
+  const one = atHours(planH + 1), R = RK.rates, slab = SLABS.find(x => planH >= x[0] && planH < x[1]);
+  const next = SLABS.find(x => x[0] > planH);
+  const rows = [];
+  rows.push(line("Next hour adds", planH < 40 ? "₹0" : signed(one.net - r.net), {small: planH < 40 ? "Hours up to 40 are covered by fixed pay" : `${inr(one.gross - r.gross)} before tax, in the ${slab[3]} hour slab`}));
+  rows.push(line(next ? `From ${next[0]} hours` : "Top slab", next ? `${inr(R[next[2]])} / hr` : `${inr(R[4])} / hr`, {small: next ? `${num(next[0] - planH)} hours from here. Now ${inr(R[slab[2]])} / hr.` : "Every hour above 90 is paid at the highest rate"}));
+  rows.push(line("Take-home, yearly", inr(r.net * 12), {small: "If every month were the same"}));
+  $("p-facts").innerHTML = rows.join("");
+  drawPlan(cur ? curH : null);
+  renderTarget();
 }
-function cmpProfile(key){
-  const cur = vals[rank];
-  if (key === "cur") return {k: rank, s: sub, v: cur, name: "Current"};
-  if (key.startsWith("s:")){ const s = saved.find(x => x.id === key.slice(2)); return s ? {k: s.rank, s: s.sub, v: s.v, name: s.name} : null; }
-  const [, k, s] = key.split(":");
-  // Same hours and tax as your current calculation; everything else from that rank's own entries.
-  return {k, s: s || "line", v: Object.assign({}, vals[k], {bh: cur.bh, sod: cur.sod, lay: cur.lay, tax: cur.tax}), name: label(k, s), shared: true};
+function drawPlan(curH){
+  const svg = $("p-chart"), W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  const pts = []; for (let h = 40; h <= 110; h += 0.5) pts.push([h, atHours(h).net]);
+  const lo = pts[0][1], hi = pts[pts.length - 1][1], pad = {l: 8, r: 8, t: 22, b: 22};
+  const x = h => pad.l + (h - 40) / 70 * (W - pad.l - pad.r), y = n => pad.t + (1 - (n - lo) / Math.max(1, hi - lo)) * (H - pad.t - pad.b);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const base = H - pad.b, ticks = [40, 70, 80, 90, 110];
+  let g = `<path class="ar" d="${d}L${x(110)},${base}L${x(40)},${base}Z"/><line class="base" x1="${pad.l}" x2="${W - pad.r}" y1="${base}" y2="${base}"/>`;
+  g += [70, 80, 90].map(h => `<line class="gl" x1="${x(h)}" x2="${x(h)}" y1="${pad.t - 6}" y2="${base}"/>`).join("");
+  g += ticks.map((h, i) => `<text x="${x(h)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${h}${i === ticks.length - 1 ? " hrs" : ""}</text>`).join("");
+  g += `<path class="ln" d="${d}"/>`;
+  if (curH != null && curH >= 40 && curH <= 110) g += `<circle class="now" cx="${x(curH)}" cy="${y(atHours(curH).net)}" r="5"><title>Your current hours</title></circle>`;
+  const pr = atHours(planH);
+  g += `<circle class="pt" cx="${x(planH)}" cy="${y(pr.net)}" r="7"/>`;
+  g += `<text x="${pad.l}" y="12">${inr(hi)} at 110 hrs</text>`;
+  svg.innerHTML = g;
 }
-function renderCompare(){
-  const opts = cmpOptions();
-  for (const id of ["cmp-a","cmp-b"]){ const el = $(id), keep = el.value;
-    el.innerHTML = opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("");
-    el.value = opts.some(o => o[0] === keep) ? keep : (store.raw(id) && opts.some(o => o[0] === store.raw(id)) ? store.raw(id) : (id === "cmp-a" ? "p:sc:line" : "p:sfo")); }
-  const A = cmpProfile($("cmp-a").value), B = cmpProfile($("cmp-b").value);
-  if (!A || !B) return;
-  const a = calcFor(A.k, A.v, A.s), b = calcFor(B.k, B.v, B.s);
-  if (!a.chk.ok || !b.chk.ok){ $("cmp-bars").innerHTML = `<p class="notice">One of these has entries that need fixing. Check the Calculator${!a.chk.ok && A.k !== rank || !b.chk.ok && B.k !== rank ? " for that rank" : ""}.</p>`; $("cmp-table").innerHTML = ""; $("cmp-note").textContent = ""; return; }
-  const ra = a.r, rb = b.r, max = Math.max(ra.net, rb.net, 1);
-  $("cmp-bars").innerHTML = [[A, ra, "a"], [B, rb, "b"]].map(([P, x, c]) =>
-    `<div class="cmp-bar ${c}"><div class="t"><span>${esc(P.name)} · take-home</span><b class="num">${inr(x.net)}</b></div><div class="track"><div class="fill" style="width:${Math.max(0, x.net / max * 100)}%"></div></div></div>`).join("") +
-    `<div class="cmp-diff">B − A: <b class="num">${signed(rb.net - ra.net)}</b> a month, <b class="num">${signed((rb.net - ra.net) * 12)}</b> a year</div>`;
-  const row = (lab, fa, fb, o = {}) => `<div class="line${o.cls ? " " + o.cls : ""}"><span class="lab">${lab}</span><span class="val num">${inr(fa)}</span><span class="val num">${inr(fb)}</span><span class="val num">${signed(fb - fa)}</span></div>`;
-  $("cmp-table").innerHTML = `<div class="line head"><span class="lab">Monthly</span><span class="val">A</span><span class="val">B</span><span class="val">B − A</span></div>` +
-    row("Fixed pay", ra.fixed, rb.fixed) + row("Flying above 40", ra.flyingAbove40, rb.flyingAbove40) + row("SOD", ra.sodA, rb.sodA) + row("Layovers", ra.layA, rb.layA) +
-    row("Training + trainer", ra.trgA + ra.taA, rb.trgA + rb.taA) + row("Service Reward", ra.srA, rb.srA) + row("Variable Pay", ra.add, rb.add) +
-    row("− PF + Gratuity", -ra.ded, -rb.ded) + row("Gross", ra.gross, rb.gross, {cls: "total"}) + row("− Tax", -ra.taxA, -rb.taxA) +
-    row("Take-home", ra.net, rb.net, {cls: "total grand"}) + row("Take-home, yearly", ra.net * 12, rb.net * 12);
-  const notes = [];
-  if (A.shared || B.shared){ const c = vals[rank];
-    notes.push(`Rank profiles use your current hours (${num(E.hrs(c.bh))} block, ${num(E.hrs(c.sod))} SOD, ${Math.max(0, Math.floor(E.amt(c.lay)))} layovers) and ${num(Math.min(Math.max(E.amt(c.tax), 0), 100))}% tax. Each rank uses its own fixed pay, rates, PF + Gratuity, Variable Pay and Service Reward as entered on its tab.`);
-    if ((A.k === "sc" && A.s === "trainer") || (B.k === "sc" && B.s === "trainer")) notes.push(`Trainer uses the training hours (${num(E.hrs(vals.sc.trh))}) and trainer allowance (${inr(E.amt(vals.sc.ta))}) entered for Senior Commander.`);
+function renderTarget(){
+  const s = $("p-target").value.trim(), out = $("p-res"), msg = $("p-target-msg"), f = $("p-target").closest(".field");
+  f.classList.remove("err"); msg.textContent = ""; out.hidden = true; if (!s) return;
+  const t = E.amt(s);
+  if (!/^\d[\d,]*(\.\d+)?$/.test(s) || t <= 0){ f.classList.add("err"); msg.textContent = "Enter the take-home you want as a number, like 700000."; return; }
+  const floor = atHours(40).net, ceil = atHours(300).net;
+  let html;
+  if (t <= floor) html = line("Already covered", `${num(40)} hrs`, {small: `The 40-hour minimum already pays ${inr(floor)} take-home.`, cls: "total grand"});
+  else if (t > ceil) html = line("Out of reach", "—", {small: `Even 300 hours would pay ${inr(ceil)} take-home.`, cls: "total"});
+  else {
+    let a = 2400, b = 18000; // minutes: 40 to 300 hours
+    while (a < b){ const m = (a + b) >> 1; if (atHours(m / 60).net >= t) b = m; else a = m + 1; }
+    const h = a / 60, r = atHours(h), curH = E.hrs(vals[rank].bh), dh = h - curH;
+    html = line("Block hours needed", `${hhmm(h)} hrs`, {small: `${num(h)} decimal hours · take-home ${inr(r.net)}`, cls: "total grand"}) +
+      line(dh > 0 ? "More than now" : "Less than now", `${hhmm(Math.abs(dh))} hrs`, {small: `You have ${num(curH)} hours in the Calculator`}) +
+      `<button type="button" class="row link" id="p-tgo"><span class="row-main">Show ${hhmm(h)} hours on the slider</span><span class="chev" aria-hidden="true"></span></button>`;
+    out.dataset.h = h;
   }
-  if (!A.shared || !B.shared) notes.push("Your current calculation and saved scenarios use their own hours and entries.");
-  if (ra.layRate !== rb.layRate || ra.sodRate !== rb.sodRate) notes.push("Layover and SOD rates differ by rank.");
-  $("cmp-note").textContent = notes.join(" ");
+  out.innerHTML = html; out.hidden = false;
+}
+
+// ---------- History ----------
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ym = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const mName = m => { const [y, n] = m.split("-"); return `${MONTHS[+n - 1]} ${y}`; };
+const fyOf = m => { const [y, n] = m.split("-").map(Number); return n >= 4 ? y : y - 1; }; // Indian financial year, April to March
+const fyName = y => `FY ${y}–${String(y + 1).slice(2)} (Apr ${y} – Mar ${y + 1})`;
+function renderHistory(){
+  qa("#hist-tabs button").forEach(b => b.setAttribute("aria-checked", b.dataset.t === histTab));
+  $("hist-months").hidden = histTab !== "months"; $("hist-saved").hidden = histTab !== "saved";
+  const nowFY = fyOf(ym(new Date())), years = [...new Set([nowFY, ...hist.map(h => fyOf(h.m))])].sort((a, b) => b - a);
+  if (histFY == null || !years.includes(histFY)) histFY = nowFY;
+  $("hist-fy").innerHTML = years.map(y => `<option value="${y}"${y === histFY ? " selected" : ""}>${esc(fyName(y))}</option>`).join("");
+  const rows = hist.filter(h => fyOf(h.m) === histFY).sort((a, b) => b.m.localeCompare(a.m));
+  $("hist-body").hidden = !rows.length; $("hist-empty").hidden = !!rows.length;
+  if (rows.length){
+    const sum = k => rows.reduce((a, h) => a + (k === "bh" ? h[k] : Math.round(h[k])), 0); // add the figures as shown
+    $("hist-tiles").innerHTML = [["Take-home", inr(sum("net")), "big"], ["Gross", inr(sum("gross"))], ["Tax (estimate)", inr(-sum("taxA")), "ded"],
+      ["Average a month", inr(sum("net") / rows.length)], ["Block hours", num(sum("bh"))], ["Months added", `${rows.length} of 12`]]
+      .map(t => `<div class="${t[2] || ""}"><span>${t[0]}</span><b>${t[1]}</b></div>`).join("");
+    const max = Math.max(...rows.map(h => h.net), 1), cur = ym(new Date());
+    const cols = Array.from({length: 12}, (_, i) => { const n = (i + 3) % 12, y = histFY + (n < 3 ? 1 : 0), m = `${y}-${String(n + 1).padStart(2, "0")}`;
+      const h = rows.find(x => x.m === m);
+      return `<div class="c${h ? "" : " none"}${m === cur ? " cur" : ""}" title="${esc(mName(m))}: ${h ? inr(h.net) : "not added"}"><div class="b" style="height:${h ? Math.max(4, h.net / max * 100) : 2}%"></div><span class="m" aria-hidden="true">${MONTHS[n][0]}</span></div>`; });
+    $("hist-bars").innerHTML = cols.join("");
+    $("hist-bars").setAttribute("aria-label", "Take-home by month: " + rows.slice().reverse().map(h => `${mName(h.m)} ${inr(h.net)}`).join(", "));
+    $("hist-list").innerHTML = rows.map(h => `<div class="hist-row"><span class="row-main" role="button" tabindex="0" data-hopen="${h.m}"><b>${mName(h.m)}</b><small>${esc(label(h.rank, h.sub))} · ${num(h.bh)} hrs · gross ${inr(h.gross)}</small></span>
+      <span class="side"><span class="amt num">${inr(h.net)}</span>
+      <button type="button" class="mini danger" data-hdel="${h.m}" aria-label="Remove ${mName(h.m)}">Remove</button></span></div>`).join("");
+  }
+}
+async function addToHistory(){
+  const {r, chk} = calcFor(rank, vals[rank], sub);
+  if (!chk.ok){ toast("Fix the highlighted entries first"); go("calc"); return; }
+  const now = new Date(), cm = ym(now), pm = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const m = await dialog({title: "Add to History", text: `${label(rank, sub)} · ${num(r.bh)} hrs · take-home ${inr(r.net)}. Which month is this for?`,
+    buttons: [{label: mName(cm), value: cm, cls: "pri"}, {label: mName(pm), value: pm}, {label: "Cancel", value: null}]});
+  if (!m) return;
+  const ex = hist.find(h => h.m === m);
+  if (ex){ const ok = await dialog({title: `Replace ${mName(m)}?`, text: `${mName(m)} already has a take-home of ${inr(ex.net)}. Replace it with ${inr(r.net)}?`,
+    buttons: [{label: "Replace", value: true, cls: "pri"}, {label: "Cancel", value: false}]}); if (!ok) return; }
+  hist = hist.filter(h => h.m !== m);
+  hist.push({m, rank, sub, v: Object.assign({}, vals[rank]), bh: r.bh, net: r.net, gross: r.gross, taxA: r.taxA, ts: Date.now()});
+  store.set("aix-history", hist); histFY = fyOf(m); histTab = "months"; haptic();
+  toast(`Added ${mName(m)} to History`, {label: "View", run: () => go("history")}); render();
+}
+function openHistory(m){
+  const h = hist.find(x => x.m === m); if (!h) return;
+  const prev = {rank, sub, v: Object.assign({}, vals[h.rank])};
+  rank = h.rank; if (h.rank === "sc") sub = h.sub || "line";
+  vals[rank] = Object.assign(E.defaults(rank), h.v); editingId = null; planH = null;
+  store.rawSet("aix-rank", rank); store.rawSet("aix-sc-sub", sub); persist(); renderRanks(); loadInputs(); go("breakdown");
+  toast(`Opened ${mName(m)}`, {label: "Undo", run: () => { vals[h.rank] = prev.v; rank = prev.rank; sub = prev.sub;
+    store.rawSet("aix-rank", rank); store.rawSet("aix-sc-sub", sub); store.set(RANKS[h.rank].store, vals[h.rank]); renderRanks(); loadInputs(); render(); }});
+}
+async function removeHistory(m){
+  const ok = await dialog({title: `Remove ${mName(m)}?`, text: "This can't be undone.", buttons: [{label: "Remove", value: true, cls: "danger"}, {label: "Cancel", value: false}]});
+  if (!ok) return; hist = hist.filter(h => h.m !== m); store.set("aix-history", hist); toast("Removed"); render();
 }
 
 // ---------- Saved ----------
@@ -241,7 +330,6 @@ function renderSaved(){
   $("saved-list").innerHTML = saved.map(s => { const {r, chk} = calcFor(s.rank, s.v, s.sub);
     return `<div class="saved-row"><span class="row-main" role="button" tabindex="0" data-open="${s.id}"><b>${esc(s.name)}</b><small>${esc(label(s.rank, s.sub))} · ${num(E.hrs(s.v.bh))} hrs · ${fmtDate(s.ts)}${s.id === editingId ? " · open" : ""}</small></span>
       <span class="amt num">${chk.ok ? inr(r.net) : "—"}</span>
-      <button type="button" class="mini" data-cmp="${s.id}" aria-label="Compare ${esc(s.name)} with current">Compare</button>
       <button type="button" class="mini danger" data-del="${s.id}" aria-label="Delete ${esc(s.name)}">Delete</button></div>`; }).join("");
 }
 function openSaved(id){
@@ -306,14 +394,14 @@ function closeSheet(){
 })();
 
 // ---------- Render all ----------
-function render(){ renderCalc(); renderBreakdown(); renderHome(); renderCompare(); renderSaved(); }
+function render(){ renderCalc(); renderBreakdown(); renderHome(); renderPlanner(); renderHistory(); renderSaved(); }
 
 // ---------- Events ----------
 $("ranks").addEventListener("click", e => {
   const b = e.target.closest(".rank"); if (!b) return; const k = b.dataset.k;
   if (RANKS[k].soon){ $("rank-soon").textContent = `${RANKS[k].name} pay isn't in the app yet. It will be added once the rates are confirmed.`; $("rank-soon").hidden = false; return; }
   $("rank-soon").hidden = true; if (k === rank) return;
-  haptic(); rank = k; editingId = null; touched.clear(); forceShow = false; store.rawSet("aix-rank", rank); renderRanks(); loadInputs(); render();
+  haptic(); rank = k; editingId = null; planH = null; touched.clear(); forceShow = false; store.rawSet("aix-rank", rank); renderRanks(); loadInputs(); render();
 });
 $("ranks").addEventListener("keydown", e => {
   if (!/Arrow(Left|Right|Up|Down)/.test(e.key)) return; e.preventDefault();
@@ -339,7 +427,7 @@ $("frm").addEventListener("focusout", e => { if (FIELDS.includes(e.target.id)){ 
 $("frm").addEventListener("submit", e => e.preventDefault());
 $("frm").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT"){ e.preventDefault();
   const ins = qa("#frm input").filter(i => i.offsetParent), i = ins.indexOf(e.target); (ins[i + 1] || e.target).focus(); } });
-qa(".stp").forEach(b => b.addEventListener("click", () => { const el = $("lay"), n = Math.max(0, (parseInt(el.value, 10) || 0) + +b.dataset.step);
+qa(".stp[data-step]").forEach(b => b.addEventListener("click", () => { const el = $("lay"), n = Math.max(0, (parseInt(el.value, 10) || 0) + +b.dataset.step);
   el.value = String(n); haptic(); el.dispatchEvent(new Event("input", {bubbles: true})); }));
 $("rst").addEventListener("click", async () => {
   const ok = await dialog({title: "Reset to defaults?", text: `Your ${RANKS[rank].name} entries go back to 70 hours and the standard figures.`, buttons: [{label: "Reset", value: true, cls: "danger"}, {label: "Cancel", value: false}]});
@@ -354,16 +442,28 @@ function calculate(){
 }
 $("calc-go").addEventListener("click", calculate); $("calc-go2").addEventListener("click", calculate);
 $("save-btn").addEventListener("click", saveScenario);
-$("cmp-a").addEventListener("change", e => { store.rawSet("cmp-a", e.target.value); renderCompare(); });
-$("cmp-b").addEventListener("change", e => { store.rawSet("cmp-b", e.target.value); renderCompare(); });
+// Planner
+const setPlan = (h, exact) => { planH = Math.min(110, Math.max(40, exact ? h : Math.round(h * 2) / 2)); renderPlanner(); };
+$("p-slider").addEventListener("input", e => { const h = +e.target.value; if (Math.floor(h) !== Math.floor(planH)) haptic(); planH = h; renderPlanner(); });
+qa(".stp[data-p]").forEach(b => b.addEventListener("click", () => { haptic(); setPlan(planH + +b.dataset.p); }));
+$("p-use").addEventListener("click", () => { vals[rank].bh = String(planH); persist(); loadInputs(); haptic(); render(); toast(`Calculator set to ${num(planH)} block hours`, {label: "Open", run: () => go("calc")}); });
+$("p-target").addEventListener("input", () => { store.rawSet("aix-target", $("p-target").value); renderTarget(); });
+new ResizeObserver(() => { if (!$("p-body").hidden) renderPlanner(); }).observe($("p-chart"));
+// History
+$("hist-tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.t === histTab) return; haptic(); histTab = b.dataset.t; renderHistory(); });
+$("hist-fy").addEventListener("change", e => { histFY = +e.target.value; renderHistory(); });
+$("hist-add").addEventListener("click", addToHistory); $("bd-hist").addEventListener("click", addToHistory);
 document.addEventListener("click", e => {
   const o = e.target.closest("[data-open]"); if (o){ openSaved(o.dataset.open); return; }
-  const c = e.target.closest("[data-cmp]"); if (c){ store.rawSet("cmp-a", "s:" + c.dataset.cmp); store.rawSet("cmp-b", "cur"); $("cmp-a").value = ""; $("cmp-b").value = ""; go("compare"); return; }
+  const ho = e.target.closest("[data-hopen]"); if (ho){ openHistory(ho.dataset.hopen); return; }
+  const hd = e.target.closest("[data-hdel]"); if (hd){ removeHistory(hd.dataset.hdel); return; }
+  const tg = e.target.closest("#p-tgo"); if (tg){ setPlan(+$("p-res").dataset.h, true); $("p-slider").scrollIntoView({block: "center", behavior: reduced() ? "auto" : "smooth"}); return; }
   const d = e.target.closest("[data-del]"); if (d){ deleteSaved(d.dataset.del); return; }
   if (e.target.closest("[data-open-import]")) openSheet();
 });
 document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open][role=button]")){ e.preventDefault(); openSaved(e.target.dataset.open); }
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-hopen][role=button]")){ e.preventDefault(); openHistory(e.target.dataset.hopen); }
   if (e.key === "Escape" && !$("imp").hidden) closeSheet();
 });
 $("imp-close").addEventListener("click", closeSheet);
@@ -380,8 +480,15 @@ $("del-saved").addEventListener("click", async () => {
   if (!ok) return; saved = []; editingId = null; store.set("aix-saved", saved); render(); toast("Saved scenarios deleted");
 });
 
+$("del-hist").addEventListener("click", async () => {
+  if (!hist.length){ toast("No history"); return; }
+  const ok = await dialog({title: `Delete ${hist.length} month${hist.length > 1 ? "s" : ""} of history?`, text: "This can't be undone.", buttons: [{label: "Delete all", value: true, cls: "danger"}, {label: "Cancel", value: false}]});
+  if (!ok) return; hist = []; store.set("aix-history", hist); render(); toast("History deleted");
+});
+
 // ---------- Start ----------
 applyTheme(store.raw("aix-theme"));
+$("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
 })();

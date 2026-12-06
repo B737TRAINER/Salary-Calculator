@@ -244,27 +244,59 @@ h1{font-family:var(--font-d);font-size:2.05rem;line-height:1.1;font-weight:700;l
 .bd-cols{display:block}
 @media (min-width:1080px){.bd-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}}
 
-/* ---------- Compare ---------- */
-.cmp-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+/* ---------- Pickers ---------- */
 .pick{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);min-height:52px}
 .pick span{display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:.8rem;flex:none}
 .pick:nth-child(2) span{background:var(--earn)}
 .pick select{flex:1;width:100%;min-height:40px;border:0;background:transparent;font-size:.94rem;font-weight:500;appearance:none;-webkit-appearance:none;padding-right:8px;cursor:pointer;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238a8a8e' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") right center/14px no-repeat;padding-right:20px}
-.cmp-card{margin-bottom:22px}
-.cmp-bars{display:grid;gap:14px}
-.cmp-bar .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.86rem;color:var(--text2);margin-bottom:6px}
-.cmp-bar .t span{min-width:0}
-.cmp-bar .t b{font-family:var(--font-d);font-size:1.5rem;color:var(--text);font-weight:700;white-space:nowrap}
-.cmp-bar .track{height:12px;border-radius:6px;background:var(--fill);overflow:hidden}
-.cmp-bar .fill{height:100%;border-radius:6px;background:var(--accent);transition:width .6s var(--spring)}
-.cmp-bar.b .fill{background:var(--earn)}
-.cmp-diff{font-size:.86rem;color:var(--text2)}
-.stmt.cmp .line{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:8px}
-.stmt.cmp .val{font-size:.92rem}
-.stmt.cmp .line.head .val{font-weight:600;text-transform:none;letter-spacing:0;font-size:.8rem}
-@media (max-width:600px){.cmp-pick{grid-template-columns:minmax(0,1fr)}.cmp-bar .t{flex-direction:column;align-items:flex-start;gap:2px}}
-@media (max-width:480px){.stmt.cmp .line{grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr));padding-left:12px;padding-right:12px}.stmt.cmp .val{font-size:.82rem}.stmt.cmp .lab{font-size:.86rem}}
+.pick.fy{padding-left:14px;min-height:50px}
+
+/* ---------- Planner ---------- */
+.plan-card{margin-bottom:22px}
+.plan-card .hero-meta{min-height:1.4em}
+.plan-slider{display:flex;align-items:center;gap:10px;margin:18px 0 4px}
+.plan-slider .stp{flex:none;width:44px;height:44px;border-radius:12px}
+#p-slider{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--accent);cursor:pointer;background:transparent}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plan-fig{height:200px;margin:6px 0 14px}
+.plan-fig text{font:500 11px var(--font);fill:var(--text2)}
+.plan-fig .ln{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+.plan-fig .ar{fill:var(--accent-soft)}
+.plan-fig .gl{stroke:var(--sep-strong);stroke-dasharray:3 4}
+.plan-fig .base{stroke:var(--sep-strong)}
+.plan-fig .now{fill:var(--card);stroke:var(--text2);stroke-width:2}
+.plan-fig .pt{fill:var(--accent);stroke:var(--card);stroke-width:3}
+.plan-card .btn-tinted{width:100%}
+.btn-tinted svg,.btn-primary svg{width:20px;height:20px;flex:none}
+
+/* ---------- History ---------- */
+#hist-tabs{margin-bottom:18px}
+.hist-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:16px}
+.hist-top .btn-tinted{min-height:50px;padding:0 16px}
+@media (max-width:480px){.hist-top{grid-template-columns:minmax(0,1fr)}}
+.hist-card{margin-bottom:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:14px 18px;margin-bottom:20px}
+.tiles div{min-width:0}
+.tiles span{display:block;font-size:.8rem;color:var(--text2)}
+.tiles b{display:block;font-family:var(--font-d);font-size:1.3rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tiles .big{grid-column:1/-1}
+.tiles .big b{font-size:clamp(1.7rem,8vw,2.2rem)}
+.tiles .ded b{color:var(--ded)}
+.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px}
+.mbars .c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;min-width:0}
+.mbars .b{width:100%;max-width:34px;border-radius:6px 6px 3px 3px;background:var(--accent);min-height:3px;transition:height .5s var(--spring)}
+.mbars .c.none .b{background:var(--fill2)}
+.mbars .c.cur .b{background:var(--earn)}
+.mbars .m{font-size:.72rem;color:var(--text2)}
+.hist-add{width:100%;margin-top:18px}
+.hist-row{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;position:relative;min-height:64px}
+.hist-row+.hist-row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.hist-row .row-main{flex:1;min-width:0;cursor:pointer}
+.hist-row .row-main b{font-weight:600}
+.hist-row .side{display:flex;align-items:center;gap:8px;flex:none}
+.hist-row .amt{font-weight:600;white-space:nowrap;font-size:1.06rem}
+@media (max-width:480px){.hist-row .side{flex-direction:column;align-items:flex-end;gap:6px}.hist-row .mini{min-height:32px}}
 
 /* ---------- Saved ---------- */
 .saved-row{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;position:relative;min-height:64px}
@@ -351,11 +383,8 @@ dialog p:empty{display:none}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 @media (forced-colors:active){.rank[aria-checked=true],.seg button[aria-checked=true]{outline:2px solid Highlight}}
-/* Narrow phones: the grand total in the compare table stays inside its column,
-   and each saved scenario puts its buttons on a line under the name and amount. */
-.stmt.cmp .line.grand .val{font-size:1rem}
+/* Narrow phones: each saved scenario or month puts its buttons on a line under the name and amount. */
 @media (max-width:480px){
-  .stmt.cmp .line.grand .val{font-size:.86rem}
   .saved-row{flex-wrap:wrap;padding:12px 12px 10px 16px;row-gap:8px}
   .saved-row .row-main{flex:1 1 0;min-width:0}
   .saved-row .amt{align-self:flex-start;font-size:1.06rem;margin-right:0}
