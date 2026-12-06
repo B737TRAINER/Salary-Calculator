@@ -7,13 +7,13 @@ const DATE = /\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May
 const TIME = /(\d{1,2})\s*:\s*(\d{2})\s*-\s*(\d{1,2})\s*:\s*(\d{2})(\s*\+\s*1)?/;
 const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover"};
 // AIX pay rules: flights (including OB) and simulator duties count as block hours;
-// deadhead (DHP/DH) counts as SOD hours; flights with training planned on them where
-// the role is instructor, and instructor simulator duties, also count towards the training allowance; hotels away from base are layovers.
+// deadhead (DHP/DH) counts as SOD hours; any flight with training planned on it
+// (whatever role it shows, since roles can be wrong) and instructor simulator duties also count towards the training allowance; hotels away from base are layovers.
 function rules(ev){
   for (const e of ev){
     const dh = /^DH/.test(e.role || ""), sim = /SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c));
     if (e.kind === "hotel") e.f = {lay: e.cat === "lay"};
-    else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: !dh && e.instr};
+    else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
@@ -65,10 +65,10 @@ function parse(lines){
     const stn = (rest.match(/\b[A-Z]{3}\b/) || [""])[0];
     if (/^Report\b/i.test(name)){ bases[stn] = (bases[stn] || 0) + 1; continue; }
     const ft = l.match(/Flight\s*Time:?\s*(\d+)\s*:\s*(\d{2})/i);
-    const instr = /\binstructor\b/i.test(rest);
+    const instr = /\binstructor\b/i.test(rest), trn = /\b(trainee|training|check|LIFUS|line\s*training)\b/i.test(rest.replace(/Flight\s*Time.*/i, ""));
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
     const role = route ? ((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,3})\b/) || [])[1] || "") : "";
-    const e = {date, name, stn, instr, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
+    const e = {date, name, stn, instr, trn, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
     if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = "block"; }
     else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
@@ -278,7 +278,7 @@ function render(){
   $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layovers", s.lay]]
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
-    const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : ""}`
+    const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" ? ["lay"] : ["block", "sod", "trg"])
@@ -293,7 +293,7 @@ function finish(lines, what){
     if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
     $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` + keptNote() +
-      (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on flights where you were the instructor." : "");
+      (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on any flight with training planned on it." : "");
   render(); diag();
 }
 async function load(file){
