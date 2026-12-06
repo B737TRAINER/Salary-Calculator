@@ -130,7 +130,8 @@ function parseICS(text){
     // A flying duty where no flight could be read: keep its text so the pilot can send it for support.
     // An entry the CAE reader didn't understand (for example a flight written as its own event):
     // read it with the general calendar reader instead.
-    if (ev.length === before && !/^(OFF|LEAVE|STANDBY|SBY|RESERVE)\b/i.test(sum)){
+    const dtype = (desc.match(/Duty Type:\s*([A-Z0-9_\-]+)/i) || [, ""])[1];
+    if (ev.length === before && !/\b(OFF|W-OFF|LEAVE|PL|STANDBY|T?SBY\d*|RESERVE|check.?in|check.?out|day off|report|release)\b/i.test(sum + " " + dtype)){
       const g = parseGenericICS("BEGIN:VEVENT" + block);
       for (const e of g) ev.push(e);
       const dt = ((block.match(/^DTSTART[^:]*:(.*)$/m) || [])[1] || "") + " to " + ((block.match(/^DTEND[^:]*:(.*)$/m) || [])[1] || "");
@@ -166,14 +167,22 @@ function parseGenericICS(text){
     if (!st) continue;
     const mins = en ? Math.max(0, Math.round((en - st) / 60000)) : 0;
     const date = new Date(st.getFullYear(), st.getMonth(), st.getDate());
-    const instr = /\binstructor\b/i.test(all), dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(all);
-    const fl = sum.match(/\b([A-Z0-9]{2}\s?\d{2,4}[A-Z]?)\b/), rt = all.match(/\b([A-Z]{3})\s*(?:-|–|→|to)\s*([A-Z]{3})\b/);
+    const instr = /\binstructor\b/i.test(all);
+    const pos = (desc.match(/Position:\s*([A-Z]{2,4})\b/i) || [])[1] || "";
+    const dh = /^DH/i.test(pos) || /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(sum);
+    const sby = /\b(T?SBY\d*|STANDBY|RESERVE)\b/i.test(all);
+    const RT = /\b([A-Z]{3})\s*(?:-|–|→|to)\s*([A-Z]{3})\b/;
+    const rt = sum.match(RT) || all.match(RT);
+    const fnum = ((desc.match(/Flight Number:\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)/i) || [])[1] || (sum.match(/\b([A-Z]{2}\s?\d{2,4}[A-Z]?|\d{3,4})\b/) || [])[1] || "").replace(/\s/g, "");
+    const codes = [...desc.matchAll(/Training Code:\s*([A-Z0-9_\-]+)/gi)].map(m => m[1]);
     let e = null;
     if (/\b(hotel|layover)\b/i.test(sum)) e = {kind:"hotel", name:"Hotel", mins:0, cat:"lay"};
-    else if (fl && rt && !/\b(SIM|TRAINING|GROUND|STANDBY|SBY|OFF|LEAVE)\b/i.test(sum)) e = {kind:"flight", name:fl[1].replace(/\s/g, ""), route:rt[1] + "–" + rt[2], role: dh ? "DHP" : "", mins, cat:"block", instr};
+    else if (sby || /\b(check.?in|check.?out|leave|day off|off|w-off|report|release)\b/i.test(sum)) e = null;
+    else if (rt && (fnum || /\bflight\b/i.test(sum)) && !/\b(SIM|TRAINING|GROUND)\b/i.test(sum))
+      e = {kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh};
     else if (/\b(SIM|SIM_DUTY|TRAINING|FFS)\b/i.test(sum)) e = {kind:"ground", name:"Ground (SIM_DUTY)", mins, instr: instr || /SIM/i.test(sum), assumed: !instr};
     if (!e) continue;
-    ev.push(Object.assign({date, start: st, route:"", role:"", instr:false, codes:[], stn:""}, e));
+    ev.push(Object.assign({date, start: st, route:"", role:"", instr:false, codes, stn:""}, e));
   }
   ev.sort((a, b) => a.start - b.start);
   ev.forEach((e, i) => e.id = i);
@@ -219,6 +228,24 @@ const hm = m => `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,"0")}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD = d => d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short"});
 
+// Calendar feeds only show recent and upcoming days, so keep earlier days on this device.
+// Anything newer than the start of a fresh import comes from that import.
+const HIST_KEY = "srcdr-hist";
+function mergeHistory(fresh){
+  if (!fresh.length) return fresh;
+  const first = Math.min(...fresh.map(e => +e.date)), cutoff = Date.now() - 400 * 864e5;
+  let old = [];
+  try { old = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
+  old = old.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined}))
+           .filter(o => +o.date < first && +o.date > cutoff);
+  const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(all.map(({f, id, ...r}) => r))); } catch(e){}
+  all.forEach((e, i) => e.id = i);
+  all.kept = old.length; all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source;
+  return all;
+}
+const keptNote = () => events.kept ? ` Includes ${events.kept} earlier ${events.kept === 1 ? "item" : "items"} saved on this phone from previous imports.` : "";
+
 // If some flying duties couldn't be read, offer to copy their text for support.
 function diag(){
   const u = (events && events.unread) || [], r = (events && events.raw) || [];
@@ -257,10 +284,11 @@ function render(){
 }
 
 function finish(lines, what){
+    if (events.length) events = rules(mergeHistory(events));
     if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
-    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` +
+    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` + keptNote() +
       (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on your instructor flights." : "");
   render(); diag();
 }
@@ -312,10 +340,11 @@ async function sync(){
   }
   if (!/BEGIN:VCALENDAR/.test(text)){ $("rmsg").textContent = "That link didn't return a calendar. Check it's the calendar subscription link, not a web page."; return; }
   events = rules(readICS(text));
-  if (!events.length){ $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); return; }
+  if (!events.length){ $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); diag(); return; }
+  events = rules(mergeHistory(events));
   monthDefaults();
   const n = inRange().length;
-  $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.`;
+  $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.` + keptNote();
   render(); diag();
 }
 
@@ -365,7 +394,7 @@ $("rrelaysave").addEventListener("click", () => {
   $("rrelay").value = ""; showLink(); if (getLink()) sync(); else $("rmsg").textContent = "Relay saved. Now save your calendar link.";
 });
 $("rrelaydel").addEventListener("click", () => { try { localStorage.removeItem(RELAY_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Relay address removed from this device."; });
-$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
+$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
 })();
