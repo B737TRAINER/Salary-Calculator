@@ -1,6 +1,6 @@
 # Salary Calculator
 
-Monthly salary calculator for Air India Express (AIX) and Air India (AI) pilots, with a tab per rank (Senior Commander and First Officer so far). Works online and offline, and can be saved to a phone's home screen.
+Monthly salary calculator for Air India Express (AIX) and Air India (AI) pilots, with a tab per rank (Senior Commander, Senior First Officer and First Officer so far). Works online and offline, and can be saved to a phone's home screen.
 
 Enter block hours (decimal or hh:mm), SOD hours, domestic layovers, training hours and trainer allowance. Flying pay uses the slab rates effective 1 October 2026: ₹7,800 (0–40, guaranteed), ₹8,200 (40–70), ₹8,300 (70–80), ₹8,875 (80–90), ₹9,230 (90+).
 
