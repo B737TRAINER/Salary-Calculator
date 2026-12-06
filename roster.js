@@ -262,8 +262,12 @@ function inRange(){
   return events.filter(e => { const k = ymd(e.date); return (!f || k >= f) && (!t || k <= t); });
 }
 function totals(list){
-  const s = {block:0, sod:0, trg:0, lay:0};
-  for (const e of list){ if (e.f.lay) s.lay++; for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += e.mins; }
+  const s = {block:0, sod:0, trg:0, lay:0, sim:0};
+  for (const e of list){
+    if (e.f.lay) s.lay++;
+    for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += e.mins;
+    if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
+  }
   return s;
 }
 function render(){
@@ -271,7 +275,7 @@ function render(){
   $("rout").hidden = !events.length;
   if (!events.length) return;
   const s = totals(list);
-  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layovers", s.lay]]
+  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layovers", s.lay]]
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : ""}`
