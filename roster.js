@@ -6,12 +6,13 @@ const MON = {January:0,February:1,March:2,April:3,May:4,June:5,July:6,August:7,S
 const DATE = /\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/;
 const TIME = /(\d{1,2})\s*:\s*(\d{2})\s*-\s*(\d{1,2})\s*:\s*(\d{2})(\s*\+\s*1)?/;
 const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover"};
-// AIX pay rules: flights (including OB) and simulator duties count as block hours;
+// AIX pay rules: flights (including OB) and simulator duties count as block hours (simulator briefings don't);
 // deadhead (DHP/DH) counts as SOD hours; any flight with training planned on it
 // (whatever role it shows, since roles can be wrong) and instructor simulator duties also count towards the training allowance; hotels away from base are layovers.
 function rules(ev){
   for (const e of ev){
-    const dh = /^DH/.test(e.role || ""), sim = /SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c));
+    const brief = /BRFG|BRIEF/i.test(e.name); // simulator briefings are not block hours
+    const dh = /^DH/.test(e.role || ""), sim = !brief && (/SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c)));
     if (e.kind === "hotel") e.f = {lay: e.cat === "lay"};
     else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
     else e.f = {block: sim, trg: e.instr};
