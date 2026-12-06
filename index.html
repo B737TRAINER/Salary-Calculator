@@ -5,13 +5,13 @@
 <meta name="theme-color" content="#0a2540">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Salary Sr Cmdr">
+<meta name="apple-mobile-web-app-title" content="AIX Salary">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Salary Calculator Senior Commander</title>
+<title>AIX Salary Calculator</title>
 <style>
 /* VOICE: a precise money tool, calm and exact, like a pay slip printed on a flight deck.
    IDEA: an instrument panel — inputs on the left, one big readout of take-home pay on the right.
@@ -31,6 +31,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system
 h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
 h2{font-size:22px;margin:0 0 14px;font-weight:600}
 .sub{color:var(--mute);margin:0 0 24px}
+.ranks{display:flex;gap:8px;overflow-x:auto;margin:14px 0 12px;padding-bottom:2px;scrollbar-width:none}
+.ranks button{font:inherit;font-size:15px;font-weight:600;white-space:nowrap;min-height:40px;padding:6px 16px;border-radius:999px;border:1px solid #2d5986;background:transparent;color:#a9c3dc;cursor:pointer}
+.ranks button.on{background:#fff;border-color:#fff;color:#0a2540}
+.ranks button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .top{background:var(--deep);color:#fff}
 .top .sub{color:#a9c3dc}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(18px,3vw,40px);align-items:stretch}
@@ -101,7 +105,8 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <body>
 <section class="band top">
  <div class="wrap">
-  <h1>Salary Calculator Senior Commander</h1>
+  <h1>AIX Salary Calculator</h1>
+  <nav class="ranks" role="tablist" aria-label="Rank"><button type="button" role="tab" aria-selected="true" class="on">Senior Commander</button></nav>
   <p class="sub">AIX Senior Commander pay rules. Enter this month's hours; everything else is worked out.</p>
   <div class="grid">
    <form class="card" id="frm" autocomplete="off">
@@ -194,7 +199,7 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <section class="band" style="padding-top:0">
  <div class="wrap card">
   <h2>Sr Commander salary matrix</h2>
-  <p class="note" style="margin:-6px 0 12px">Basic + flying allowance only, from the top table of your sheet. Your current hours are highlighted.</p>
+  <p class="note" style="margin:-6px 0 12px">Basic + flying allowance only. Your current hours are highlighted.</p>
   <div class="scroll"><table><thead><tr><th>Hours</th><th class="n">Basic + flying</th></tr></thead><tbody id="mx"></tbody></table></div>
  </div>
 </section>

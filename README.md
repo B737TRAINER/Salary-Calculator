@@ -1,4 +1,4 @@
-# Salary Calculator Senior Commander
+# AIX Salary Calculator
 
 Monthly salary calculator for AIX Senior Commanders. Works online and offline, and can be saved to a phone's home screen.
 

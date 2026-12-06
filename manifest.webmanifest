@@ -1,6 +1,6 @@
 {
- "name": "Salary Calculator Senior Commander",
- "short_name": "Salary Sr Cmdr",
+ "name": "AIX Salary Calculator",
+ "short_name": "AIX Salary",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
