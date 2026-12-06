@@ -31,8 +31,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system
 h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
 h2{font-size:22px;margin:0 0 14px;font-weight:600}
 .sub{color:var(--mute);margin:0 0 24px}
-.ranks{display:flex;gap:8px;overflow-x:auto;margin:14px 0 12px;padding-bottom:2px;scrollbar-width:none}
-.ranks button{font:inherit;font-size:15px;font-weight:600;white-space:nowrap;min-height:40px;padding:6px 16px;border-radius:999px;border:1px solid #2d5986;background:transparent;color:#a9c3dc;cursor:pointer}
+.ranks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.ranks button{flex:none;font:inherit;font-size:15px;font-weight:600;white-space:nowrap;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid #2d5986;background:transparent;color:#a9c3dc;cursor:pointer}
+.ranks button.soon{opacity:.6;border-style:dashed}
+.ranks small{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-left:4px}
+.soonmsg{margin:-4px 0 12px;padding:8px 12px;border-radius:10px;background:#123a63;color:#fff;font-size:14px}
 .ranks button.on{background:#fff;border-color:#fff;color:#0a2540}
 .ranks button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .top{background:var(--deep);color:#fff}
@@ -107,6 +110,7 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
  <div class="wrap">
   <h1>AIX Salary Calculator</h1>
   <nav class="ranks" role="tablist" aria-label="Rank" id="ranks"></nav>
+  <p class="soonmsg" id="rksoon" role="status" hidden></p>
   <p class="sub"><span id="rkname">AIX Senior Commander pay rules.</span> Enter this month's hours; everything else is worked out.</p>
   <div class="grid">
    <form class="card" id="frm" autocomplete="off">
@@ -206,9 +210,12 @@ const $=id=>document.getElementById(id);
 // SOD = 65% of the 0–40 hourly rate. pf, gr, bonus are annual.
 const RANKS={
   sc:{name:"Senior Commander",short:"Sr Commander",base:731042,rates:[7800,8200,8300,8875,9230],lay:2200,trg:1950,pfm:19189,grm:7692,bonus:180000,store:"srcdr3",trainer:true},
-  fo:{name:"First Officer",short:"First Officer",base:3303486/12,rates:[3100,3300,3400,3700,3800],lay:1600,trg:0,pfm:71210/12,grm:28544/12,bonus:60000,store:"aix-fo",trainer:false}
+  cmdr:{name:"Commander",soon:true},
+  sfo:{name:"Senior First Officer",soon:true},
+  fo:{name:"First Officer",short:"First Officer",base:3303486/12,rates:[3100,3300,3400,3700,3800],lay:1600,trg:0,pfm:71210/12,grm:28544/12,bonus:60000,store:"aix-fo",trainer:false},
+  jfo:{name:"Junior First Officer",soon:true}
 };
-let RK=RANKS.sc;try{RK=RANKS[localStorage.getItem("aix-rank")]||RANKS.sc}catch(e){}
+let RK=RANKS.sc;try{const k=localStorage.getItem("aix-rank");if(RANKS[k]&&!RANKS[k].soon)RK=RANKS[k]}catch(e){}
 let BASE,SOD,LAY,TRG,DEF,R;
 const ids=["bh","sod","lay","trh","ta","ded","add","tax"];
 const inr=n=>(n<0?"−":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
@@ -257,8 +264,8 @@ function setRank(k){
   R=RK.rates;BASE=RK.base;SOD=R[0]*0.65;LAY=RK.lay;TRG=RK.trg;
   const ded=Math.round(RK.pfm)+Math.round(RK.grm);
   DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",ded:String(ded),add:"0",tax:"33"};
-  $("ranks").innerHTML=Object.entries(RANKS).map(([id,x])=>`<button type="button" role="tab" data-k="${id}" aria-selected="${x===RK}"${x===RK?' class="on"':""}>${x.name}</button>`).join("");
-  $("rkname").textContent=`AIX ${RK.name} pay rules.`;
+  $("ranks").innerHTML=Object.entries(RANKS).map(([id,x])=>`<button type="button" role="tab" data-k="${id}" aria-selected="${x===RK}"${x===RK?' class="on"':x.soon?' class="soon"':""}>${x.name}${x.soon?" <small>soon</small>":""}</button>`).join("");
+  $("rkname").textContent=`AIX ${RK.name} pay rules.`;$("rksoon").hidden=true;
   $("h-sod").textContent=`${inr(SOD)} per hour (65% of the ${inr(R[0])} rate)`;
   $("h-lay").textContent=`${inr(LAY)} each`;
   $("h-ded").textContent=`Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)}`;
@@ -272,7 +279,9 @@ function setRank(k){
   try{const s=JSON.parse(localStorage.getItem(RK.store)||"null");if(s)ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
   calc();
 }
-$("ranks").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b&&RANKS[b.dataset.k]!==RK)setRank(b.dataset.k)});
+$("ranks").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;const x=RANKS[b.dataset.k];
+  if(x.soon){$("rksoon").textContent=`${x.name} pay isn't in the app yet. It will be added once the rates are confirmed.`;$("rksoon").hidden=false;return}
+  if(x!==RK)setRank(b.dataset.k)});
 ids.forEach(k=>$(k).addEventListener("input",calc));
 $("frm").addEventListener("submit",e=>e.preventDefault());
 $("rst").addEventListener("click",()=>{ids.forEach(k=>$(k).value=DEF[k]);calc()});
