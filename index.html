@@ -106,27 +106,27 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <section class="band top">
  <div class="wrap">
   <h1>AIX Salary Calculator</h1>
-  <nav class="ranks" role="tablist" aria-label="Rank"><button type="button" role="tab" aria-selected="true" class="on">Senior Commander</button></nav>
-  <p class="sub">AIX Senior Commander pay rules. Enter this month's hours; everything else is worked out.</p>
+  <nav class="ranks" role="tablist" aria-label="Rank" id="ranks"></nav>
+  <p class="sub"><span id="rkname">AIX Senior Commander pay rules.</span> Enter this month's hours; everything else is worked out.</p>
   <div class="grid">
    <form class="card" id="frm" autocomplete="off">
     <div class="f"><label for="bh">Block hours <span class="hint">40 hours is the minimum guarantee. Type 85.5 or 85:30</span></label>
      <div class="row"><input id="bh" inputmode="decimal" value="70"><span class="unit">hrs</span></div><div class="conv" id="bhc"></div></div>
     <div class="two">
-     <div class="f"><label for="sod">SOD hours <span class="hint">₹5,070 per hour</span></label>
+     <div class="f"><label for="sod">SOD hours <span class="hint" id="h-sod">₹5,070 per hour</span></label>
       <input id="sod" inputmode="decimal" value="0"><div class="conv" id="sodc"></div></div>
-     <div class="f"><label for="lay">Domestic layovers <span class="hint">₹2,200 each</span></label>
+     <div class="f"><label for="lay">Domestic layovers <span class="hint" id="h-lay">₹2,200 each</span></label>
       <input id="lay" inputmode="numeric" value="0"><div class="conv"></div></div>
-     <div class="f"><label for="trh">Training hours <span class="hint">Instructor: ₹1,950 per hour</span></label>
+     <div class="f" id="f-trh"><label for="trh">Training hours <span class="hint">Instructor: ₹1,950 per hour</span></label>
       <input id="trh" inputmode="decimal" value="0"><div class="conv" id="trhc"></div></div>
-     <div class="f"><label for="ta">Trainer allowance <span class="hint">Monthly ₹, e.g. 1,00,000 for LTC/TRI/DE</span></label>
+     <div class="f" id="f-ta"><label for="ta">Trainer allowance <span class="hint">Monthly ₹, e.g. 1,00,000 for LTC/TRI/DE</span></label>
       <input id="ta" inputmode="numeric" value="0"><div class="conv"></div></div>
     </div>
     <details>
      <summary>Adjustments and tax</summary>
      <div class="two" style="margin-top:10px">
-      <div class="f"><label for="ded">− (PF + Gratuity) <span class="hint">Employer PF ₹19,189 + Gratuity ₹7,692</span></label><input id="ded" inputmode="numeric" value="26881"></div>
-      <div class="f"><label for="add">Variable Pay <span class="hint">Annual bonus ₹1,80,000 ÷ 12</span></label><input id="add" inputmode="numeric" value="0"></div>
+      <div class="f"><label for="ded">− (PF + Gratuity) <span class="hint" id="h-ded">Employer PF ₹19,189 + Gratuity ₹7,692</span></label><input id="ded" inputmode="numeric" value="26881"></div>
+      <div class="f"><label for="add">Variable Pay <span class="hint" id="h-add">Annual bonus ₹1,80,000 ÷ 12</span></label><input id="add" inputmode="numeric" value="0"></div>
       <div class="f"><label for="tax">Tax cut <span class="hint">Sheet assumes 33%</span></label><div class="row"><input id="tax" inputmode="decimal" value="33"><span class="unit">%</span></div></div>
      </div>
     </details>
@@ -184,21 +184,15 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
   </div>
   <div class="card">
    <h2>Flying pay slabs</h2>
-   <table><thead><tr><th>Block hours</th><th class="n">Rate per hour</th></tr></thead><tbody>
-    <tr><td>Up to 40 (minimum)</td><td class="n">₹7,31,042 fixed</td></tr>
-    <tr><td>40 – 70</td><td class="n">₹8,200</td></tr>
-    <tr><td>70 – 80</td><td class="n">₹8,300</td></tr>
-    <tr><td>80 – 90</td><td class="n">₹8,875</td></tr>
-    <tr><td>Above 90</td><td class="n">₹9,230</td></tr>
-   </tbody></table>
-   <p class="note">Basic + flying allowance = ₹7,31,042 + hours in each slab × that slab's rate.</p>
+   <table><thead><tr><th>Block hours</th><th class="n">Rate per hour</th></tr></thead><tbody id="slabs"></tbody></table>
+   <p class="note" id="slabnote"></p>
   </div>
  </div>
 </section>
 
 <section class="band" style="padding-top:0">
  <div class="wrap card">
-  <h2>Sr Commander salary matrix</h2>
+  <h2 id="mxh">Sr Commander salary matrix</h2>
   <p class="note" style="margin:-6px 0 12px">Basic + flying allowance only. Your current hours are highlighted.</p>
   <div class="scroll"><table><thead><tr><th>Hours</th><th class="n">Basic + flying</th></tr></thead><tbody id="mx"></tbody></table></div>
  </div>
@@ -207,10 +201,16 @@ tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
 <script>
 {
 const $=id=>document.getElementById(id);
-const BASE=731042, SOD=5070, LAY=2200, TRG=1950;
-const MATRIX=[[40,731042],[50,813042],[60,895042],[65,936042],[70,977042],[75,1018542],[80,1060042],[85,1104417],[90,1148792],[95,1194942],[100,1241092],[105,1287242]];
-const DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",ded:"26881",add:"0",tax:"33"};
-const ids=Object.keys(DEF);
+// Per-rank pay. base = Total Fixed Pay ÷ 12 (includes the 40-hour Guaranteed Flying Allowance).
+// rates = flying allowance per hour for 0–40, 40–70, 70–80, 80–90, 90+ (PAC/SOP/27, from 1 Oct 2026).
+// SOD = 65% of the 0–40 hourly rate. pf, gr, bonus are annual.
+const RANKS={
+  sc:{name:"Senior Commander",short:"Sr Commander",base:731042,rates:[7800,8200,8300,8875,9230],lay:2200,trg:1950,pfm:19189,grm:7692,bonus:180000,store:"srcdr3",trainer:true},
+  fo:{name:"First Officer",short:"First Officer",base:3303486/12,rates:[3100,3300,3400,3700,3800],lay:1600,trg:0,pfm:71210/12,grm:28544/12,bonus:60000,store:"aix-fo",trainer:false}
+};
+let RK=RANKS.sc;try{RK=RANKS[localStorage.getItem("aix-rank")]||RANKS.sc}catch(e){}
+let BASE,SOD,LAY,TRG,DEF,R;
+const ids=["bh","sod","lay","trh","ta","ded","add","tax"];
 const inr=n=>(n<0?"−":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
 const num=n=>Number(n.toFixed(2)).toLocaleString("en-IN");
 // Accept "85.5", "85:30" (hh:mm). Returns decimal hours.
@@ -219,21 +219,21 @@ function hrs(s){s=String(s).trim();if(!s)return 0;
   const v=parseFloat(s.replace(/,/g,""));return isFinite(v)&&v>0?v:0}
 const amt=s=>{const v=parseFloat(String(s).replace(/,/g,""));return isFinite(v)?v:0};
 function flying(h){
-  const s=[["40–70",Math.min(Math.max(h-40,0),30),8200],["70–80",Math.min(Math.max(h-70,0),10),8300],
-           ["80–90",Math.min(Math.max(h-80,0),10),8875],["90+",Math.max(h-90,0),9230]];
+  const s=[["40–70",Math.min(Math.max(h-40,0),30),R[1]],["70–80",Math.min(Math.max(h-70,0),10),R[2]],
+           ["80–90",Math.min(Math.max(h-80,0),10),R[3]],["90+",Math.max(h-90,0),R[4]]];
   return {total:BASE+s.reduce((a,x)=>a+x[1]*x[2],0),slabs:s};
 }
 const COL={fly:"#8fd3ff",sod:"#4fb3e8",lay:"#c6e7ff",trg:"#ff9db8",ta:"#ff5c8a",adj:"#6c8aa8"};
 function calc(){
   const v={};ids.forEach(k=>v[k]=$(k).value);
-  try{localStorage.setItem("srcdr3",JSON.stringify(v))}catch(e){}
+  try{localStorage.setItem(RK.store,JSON.stringify(v))}catch(e){}
   const bh=hrs(v.bh),sodh=hrs(v.sod),trh=hrs(v.trh),lay=Math.max(0,Math.floor(amt(v.lay)));
   const ta=amt(v.ta),ded=amt(v.ded),add=amt(v.add),tax=Math.min(Math.max(amt(v.tax),0),100);
   [["bh",bh],["sod",sodh],["trh",trh]].forEach(([k,h])=>{$(k+"c").textContent=/:|h| /.test(v[k].trim())&&h?`= ${num(h)} hrs decimal`:""});
-  const f=flying(bh),sodA=sodh*SOD,layA=lay*LAY,trgA=trh*TRG;
-  const gross=f.total+sodA+layA+trgA+ta-ded+add,taxA=gross*tax/100,net=gross-taxA;
+  const f=flying(bh),sodA=sodh*SOD,layA=lay*LAY,trgA=RK.trg?trh*TRG:0,taA=RK.trainer?ta:0;
+  const gross=f.total+sodA+layA+trgA+taA-ded+add,taxA=gross*tax/100,net=gross-taxA;
   $("net").textContent=inr(net);$("gross").textContent=inr(gross);$("taxv").textContent=inr(taxA)+` (${num(tax)}%)`;
-  const parts=[["Basic + flying",f.total,COL.fly],["SOD",sodA,COL.sod],["Layover",layA,COL.lay],["Training",trgA,COL.trg],["Trainer",ta,COL.ta],["Net adj.",add-ded,COL.adj]].filter(p=>p[1]>0);
+  const parts=[["Basic + flying",f.total,COL.fly],["SOD",sodA,COL.sod],["Layover",layA,COL.lay],["Training",trgA,COL.trg],["Trainer",taA,COL.ta],["Net adj.",add-ded,COL.adj]].filter(p=>p[1]>0);
   const pos=parts.reduce((a,p)=>a+p[1],0)||1;
   $("bar").innerHTML=parts.map(p=>`<span style="width:${p[1]/pos*100}%;background:${p[2]}" title="${p[0]}"></span>`).join("");
   $("leg").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${inr(p[1])}</span>`).join("");
@@ -241,21 +241,42 @@ function calc(){
     "Flying slabs used: "+(f.slabs.filter(s=>s[1]>0).map(s=>`${s[0]}: ${num(s[1])} h`).join(" · ")||"none");
   const rows=[["Basic + flying allowance",`${num(bh)} block hrs`,f.total],
     ...f.slabs.filter(s=>s[1]>0).map(s=>["&nbsp;&nbsp;↳ slab "+s[0],`${num(s[1])} × ₹${s[2].toLocaleString("en-IN")}`,s[1]*s[2]]),
-    ["SOD allowance",`${num(sodh)} × ₹5,070`,sodA],["Domestic layover",`${lay} × ₹2,200`,layA],
-    ["Training allowance",`${num(trh)} × ₹1,950`,trgA],["Trainer allowance","fixed",ta],
+    ["SOD allowance",`${num(sodh)} × ${inr(SOD)}`,sodA],["Domestic layover",`${lay} × ${inr(LAY)}`,layA],
+    ...(RK.trg?[["Training allowance",`${num(trh)} × ${inr(TRG)}`,trgA]]:[]),...(RK.trainer?[["Trainer allowance","fixed",taA]]:[]),
     ["− (PF + Gratuity)","",-ded],["Variable Pay","",add]];
   $("bd").innerHTML=rows.map((r,i)=>`<tr${r[0].startsWith("&")?' style="color:var(--mute);font-size:.92em"':""}><td>${r[0]}</td><td>${r[1]}</td><td class="n${r[2]<0?" neg":""}">${inr(r[2])}</td></tr>`).join("")+
     `<tr class="tot"><td>Gross salary</td><td></td><td class="n">${inr(gross)}</td></tr>`+
     `<tr><td>Tax</td><td>${num(tax)}%</td><td class="n neg">${inr(-taxA)}</td></tr>`+
     `<tr class="tot"><td>Post-tax salary</td><td></td><td class="n">${inr(net)}</td></tr>`;
+  const MATRIX=[40,50,60,65,70,75,80,85,90,95,100,105].map(h=>[h,flying(h).total]);
   let near=MATRIX.reduce((b,m)=>Math.abs(m[0]-bh)<Math.abs(b[0]-bh)?m:b);
   $("mx").innerHTML=MATRIX.map(m=>`<tr${m===near?' class="hit"':""}><td>${m[0]}${m[0]===40?" (minimum)":m[0]===70?" (standard)":""}</td><td class="n">${inr(m[1])}</td></tr>`).join("");
 }
-try{const s=JSON.parse(localStorage.getItem("srcdr3")||"null");if(s)ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+function setRank(k){
+  RK=RANKS[k];try{localStorage.setItem("aix-rank",k)}catch(e){}
+  R=RK.rates;BASE=RK.base;SOD=R[0]*0.65;LAY=RK.lay;TRG=RK.trg;
+  const ded=Math.round(RK.pfm)+Math.round(RK.grm);
+  DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",ded:String(ded),add:"0",tax:"33"};
+  $("ranks").innerHTML=Object.entries(RANKS).map(([id,x])=>`<button type="button" role="tab" data-k="${id}" aria-selected="${x===RK}"${x===RK?' class="on"':""}>${x.name}</button>`).join("");
+  $("rkname").textContent=`AIX ${RK.name} pay rules.`;
+  $("h-sod").textContent=`${inr(SOD)} per hour (65% of the ${inr(R[0])} rate)`;
+  $("h-lay").textContent=`${inr(LAY)} each`;
+  $("h-ded").textContent=`Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)}`;
+  $("h-add").textContent=`Annual bonus ${inr(RK.bonus)} ÷ 12`;
+  $("f-trh").hidden=!RK.trg;$("f-ta").hidden=!RK.trainer;
+  $("slabs").innerHTML=[["Up to 40 (minimum)",inr(RK.base)+" fixed"],["40 – 70",inr(R[1])],["70 – 80",inr(R[2])],["80 – 90",inr(R[3])],["Above 90",inr(R[4])]]
+    .map(x=>`<tr><td>${x[0]}</td><td class="n">${x[1]}</td></tr>`).join("");
+  $("slabnote").textContent=`Basic + flying allowance = ${inr(RK.base)} (fixed pay, including 40 hrs × ${inr(R[0])}) + hours in each slab × that slab's rate.`;
+  $("mxh").textContent=`${RK.short} salary matrix`;
+  ids.forEach(k=>$(k).value=DEF[k]);
+  try{const s=JSON.parse(localStorage.getItem(RK.store)||"null");if(s)ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+  calc();
+}
+$("ranks").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b&&RANKS[b.dataset.k]!==RK)setRank(b.dataset.k)});
 ids.forEach(k=>$(k).addEventListener("input",calc));
 $("frm").addEventListener("submit",e=>e.preventDefault());
 $("rst").addEventListener("click",()=>{ids.forEach(k=>$(k).value=DEF[k]);calc()});
-calc();
+setRank(Object.keys(RANKS).find(k=>RANKS[k]===RK));
 }
 </script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
