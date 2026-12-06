@@ -316,7 +316,7 @@ const RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
 try { localStorage.removeItem(RELAY_KEY); } catch(e){} // relay addresses saved by earlier versions are no longer used
 function showLink(){
   const l = getLink();
-  $("rsync").hidden = !l;
+  $("rsync").hidden = false; // always shown; with no link saved it opens the Calendar link box
   $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
   $("rlinkdel").hidden = !l;
 }
@@ -326,7 +326,9 @@ function monthDefaults(){
   $("rfrom").value = ymd(a); $("rto").value = ymd(b);
 }
 async function sync(){
-  const link = getLink(); if (!link) return;
+  const link = getLink();
+  if (!link){ $("rlinkbox").open = true; $("rmsg").textContent = "Paste your calendar link below and tap Save link, then tap Update from calendar.";
+    $("rlinkbox").scrollIntoView({block: "nearest", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); return; }
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {
