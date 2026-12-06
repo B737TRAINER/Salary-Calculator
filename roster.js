@@ -311,15 +311,17 @@ async function load(file){
 const LINK_KEY = "srcdr-callink";
 const RELAY_KEY = "srcdr-relay";
 const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } catch(e){ return ""; } };
-const getRelay = () => { try { return localStorage.getItem(RELAY_KEY) || ""; } catch(e){ return ""; } };
+const DEFAULT_RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
+const ownRelay = () => { try { return localStorage.getItem(RELAY_KEY) || ""; } catch(e){ return ""; } };
+const getRelay = () => ownRelay() || DEFAULT_RELAY;
 function showLink(){
   const l = getLink();
   $("rsync").hidden = !l;
   $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
   $("rlinkdel").hidden = !l;
-  const r = getRelay();
-  $("rrelaystate").textContent = r ? "A relay address is saved on this device." : "No relay address saved.";
-  $("rrelaydel").hidden = !r;
+  const own = ownRelay();
+  $("rrelaystate").textContent = own ? "Your own relay address is saved on this device." : "Using the built-in relay. You don't need to enter anything here.";
+  $("rrelaydel").hidden = !own;
 }
 function monthDefaults(){
   if ($("rfrom").value && $("rto").value) return;
@@ -338,7 +340,7 @@ async function sync(){
     text = await r.text();
   } catch(err){
     $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
-      : getRelay() ? "The relay couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the relay address and the calendar link."
+      : getRelay() ? "The relay couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the calendar link (copy it again from Crew Access or AirRoster)."
       : "The app couldn't read this calendar link. The roster system doesn't allow other websites to read it directly. Add a relay address below, or use Paste roster or Choose file instead.";
     return;
   }
@@ -397,7 +399,7 @@ $("rrelaysave").addEventListener("click", () => {
   try { localStorage.setItem(RELAY_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the address."; return; }
   $("rrelay").value = ""; showLink(); if (getLink()) sync(); else $("rmsg").textContent = "Relay saved. Now save your calendar link.";
 });
-$("rrelaydel").addEventListener("click", () => { try { localStorage.removeItem(RELAY_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Relay address removed from this device."; });
+$("rrelaydel").addEventListener("click", () => { try { localStorage.removeItem(RELAY_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Your relay address was removed. The built-in relay is used again."; });
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
