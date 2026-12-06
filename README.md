@@ -1,4 +1,4 @@
-# AIX/AI Salary Calculator
+# Salary Calculator
 
 Monthly salary calculator for Air India Express (AIX) and Air India (AI) pilots, with a tab per rank (Senior Commander and First Officer so far). Works online and offline, and can be saved to a phone's home screen.
 
