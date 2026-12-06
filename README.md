@@ -11,3 +11,6 @@ Enter block hours (decimal or hh:mm), SOD hours, domestic layovers, training hou
 **Calendar relay:** roster sites don't let other websites read their calendar links, so the app reads them through a relay (`relay/worker.js`, a free Cloudflare Worker) whose address is built into the app. The relay only accepts requests from this app's website, only fetches known calendar hosts, and stores nothing.
 
 Results are estimates. Tax is a flat percentage you can change.
+
+---
+Created by Capt Sanjay Singh Dudi. © 2026 Capt Sanjay Singh Dudi. Free to share with colleagues; please keep this credit.
