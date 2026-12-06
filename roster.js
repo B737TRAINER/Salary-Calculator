@@ -122,6 +122,39 @@ function parseICS(text){
   return ev;
 }
 
+// Any other calendar (for example AirRoster events synced to iCloud): one event per duty.
+function icsTime(v){
+  const m = (v || "").match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
+  if (!m) return null;
+  return m[7] ? new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0)))
+              : new Date(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0));
+}
+function parseGenericICS(text){
+  const unfolded = text.replace(/\r?\n[ \t]/g, "");
+  const ev = [];
+  const field = (b, k) => { const m = b.match(new RegExp("^" + k + "(?:;[^:\\n]*)?:(.*)$", "m")); return m ? m[1].replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1").trim() : ""; };
+  for (const b of unfolded.split("BEGIN:VEVENT").slice(1)){
+    const sum = field(b, "SUMMARY"), desc = field(b, "DESCRIPTION"), all = sum + " " + desc;
+    const st = icsTime(field(b, "DTSTART")), en = icsTime(field(b, "DTEND"));
+    if (!st) continue;
+    const mins = en ? Math.max(0, Math.round((en - st) / 60000)) : 0;
+    const date = new Date(st.getFullYear(), st.getMonth(), st.getDate());
+    const instr = /\binstructor\b/i.test(all), dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(all);
+    const fl = sum.match(/\b([A-Z0-9]{2}\s?\d{2,4}[A-Z]?)\b/), rt = all.match(/\b([A-Z]{3})\s*(?:-|–|→|to)\s*([A-Z]{3})\b/);
+    let e = null;
+    if (/\b(hotel|layover)\b/i.test(sum)) e = {kind:"hotel", name:"Hotel", mins:0, cat:"lay"};
+    else if (fl && rt && !/\b(SIM|TRAINING|GROUND|STANDBY|SBY|OFF|LEAVE)\b/i.test(sum)) e = {kind:"flight", name:fl[1].replace(/\s/g, ""), route:rt[1] + "–" + rt[2], role: dh ? "DHP" : "", mins, cat:"block", instr};
+    else if (/\b(SIM|SIM_DUTY|TRAINING|FFS)\b/i.test(sum)) e = {kind:"ground", name:"Ground (SIM_DUTY)", mins, instr: instr || /SIM/i.test(sum), assumed: !instr};
+    if (!e) continue;
+    ev.push(Object.assign({date, start: st, route:"", role:"", instr:false, codes:[], stn:""}, e));
+  }
+  ev.sort((a, b) => a.start - b.start);
+  ev.forEach((e, i) => e.id = i);
+  if (ev.some(e => e.assumed)) ev.source = "airroster";
+  return ev;
+}
+const readICS = text => { const a = parseICS(text); return a.length ? a : parseGenericICS(text); };
+
 // AirRoster roster PDF (an unofficial reader of CAE Crew Access). Times are local (LT).
 // It doesn't say which duties were instructed, so simulator duties are assumed to be instructor duties.
 function parseAR(lines){
@@ -198,7 +231,7 @@ async function load(file){
   try{
     const head = await file.slice(0, 64).text();
     let lines = [];
-    if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(parseICS(await file.text()));
+    if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(readICS(await file.text()));
     else { lines = await pdfLines(await file.arrayBuffer()); events = rules(/AirRoster/.test(lines.join(" ")) ? parseAR(lines) : parse(lines)); }
     finish(lines, "file");
   } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
@@ -206,12 +239,17 @@ async function load(file){
 // Calendar subscription link (from Crew Access "Apple Calendar" or another roster app).
 // The link is kept on this device only.
 const LINK_KEY = "srcdr-callink";
+const RELAY_KEY = "srcdr-relay";
 const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } catch(e){ return ""; } };
+const getRelay = () => { try { return localStorage.getItem(RELAY_KEY) || ""; } catch(e){ return ""; } };
 function showLink(){
   const l = getLink();
   $("rsync").hidden = !l;
   $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
   $("rlinkdel").hidden = !l;
+  const r = getRelay();
+  $("rrelaystate").textContent = r ? "A relay address is saved on this device." : "No relay address saved.";
+  $("rrelaydel").hidden = !r;
 }
 function monthDefaults(){
   if ($("rfrom").value && $("rto").value) return;
@@ -223,17 +261,20 @@ async function sync(){
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {
-    const r = await fetch(link.replace(/^webcals?:\/\//i, "https://"), {cache: "no-store"});
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    const direct = link.replace(/^webcals?:\/\//i, "https://"), relay = getRelay();
+    const url = relay ? relay.replace(/\/+$/, "") + "/?url=" + encodeURIComponent(direct) : direct;
+    const r = await fetch(url, {cache: "no-store"});
+    if (!r.ok) throw new Error((await r.text().catch(() => "")) || "HTTP " + r.status);
     text = await r.text();
   } catch(err){
     $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
-      : "The app couldn't read this calendar link. The roster system doesn't allow other websites to read it directly. Use Paste roster or Choose file instead.";
+      : getRelay() ? "The relay couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the relay address and the calendar link."
+      : "The app couldn't read this calendar link. The roster system doesn't allow other websites to read it directly. Add a relay address below, or use Paste roster or Choose file instead.";
     return;
   }
   if (!/BEGIN:VCALENDAR/.test(text)){ $("rmsg").textContent = "That link didn't return a calendar. Check it's the calendar subscription link, not a web page."; return; }
-  events = rules(parseICS(text));
-  if (!events.length){ $("rmsg").textContent = "The calendar has no flights, simulator duties or hotels."; render(); return; }
+  events = rules(readICS(text));
+  if (!events.length){ $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); return; }
   monthDefaults();
   const n = inRange().length;
   $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.`;
@@ -244,7 +285,7 @@ async function sync(){
 function loadText(text){
   text = String(text || "");
   if (!text.trim()){ $("rmsg").textContent = "Nothing to read yet. Copy your roster in Crew Access first."; return; }
-  if (/BEGIN:VCALENDAR/.test(text)){ events = rules(parseICS(text)); finish([], "paste"); return; }
+  if (/BEGIN:VCALENDAR/.test(text)){ events = rules(readICS(text)); finish([], "paste"); return; }
   const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
   events = rules(/AirRoster/.test(text) ? parseAR(lines) : parse(lines)); finish(lines, "paste");
 }
@@ -275,7 +316,14 @@ $("rlinksave").addEventListener("click", () => {
   try { localStorage.setItem(LINK_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the link."; return; }
   $("rlink").value = ""; showLink(); sync();
 });
+$("rrelaysave").addEventListener("click", () => {
+  const v = $("rrelay").value.trim();
+  if (!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v)){ $("rmsg").textContent = "The relay address should start with https://"; return; }
+  try { localStorage.setItem(RELAY_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the address."; return; }
+  $("rrelay").value = ""; showLink(); if (getLink()) sync(); else $("rmsg").textContent = "Relay saved. Now save your calendar link.";
+});
+$("rrelaydel").addEventListener("click", () => { try { localStorage.removeItem(RELAY_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Relay address removed from this device."; });
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
-window.__roster = {parse, parseICS, parseAR, loadText}; // for testing
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
 })();
