@@ -84,7 +84,7 @@ function parse(lines){
 const MON3 = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 function parseICS(text){
   const unfolded = text.replace(/\r?\n[ \t]/g, "");
-  const ev = [], unread = [];
+  const ev = [], unread = [], raw = [];
   // A flight line: optional airline code, number, times (with optional A/E marks or +days), route, role.
   const FL = /^(?:([A-Z]{2})\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
   for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
@@ -103,6 +103,7 @@ function parseICS(text){
       const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)\s+(instructor)/i);
       if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
       const f = l.match(FL);
+      if (!f && /\b[A-Z]{3}\s*(?:-|–|→)\s*[A-Z]{3}\b/.test(l) && /\d{1,2}:\d{2}/.test(l)) unread.push(sum + " | " + l);
       if (f){
         let mins = (+f[5]*60 + +f[6]) - (+f[3]*60 + +f[4]) + (f[7] ? 1440 * +f[7] : 0);
         if (mins < 0) mins += 1440;
@@ -127,10 +128,13 @@ function parseICS(text){
       if (last) ev.push(last);
     }
     // A flying duty where no flight could be read: keep its text so the pilot can send it for support.
-    if (/^FLY\b/i.test(sum) && !ev.slice(before).some(e => e.kind === "flight")) unread.push(sum + "\n" + desc.trim());
+    if (/^FLY\b/i.test(sum)){
+      raw.push(sum + "\n" + desc.trim());
+      if (!ev.slice(before).some(e => e.kind === "flight") && !unread.some(u => u.startsWith(sum + " | "))) unread.push(sum + "\n" + desc.trim());
+    }
   }
   ev.sort((a, b) => a.start - b.start);
-  ev.unread = unread;
+  ev.unread = unread; ev.raw = raw;
   ev.forEach((e, i) => { e.id = i; e.date = new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()); if (e.kind === "ground") e.cat = e.instr ? "trg" : "none"; });
   return ev;
 }
@@ -207,12 +211,14 @@ const fmtD = d => d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric",
 
 // If some flying duties couldn't be read, offer to copy their text for support.
 function diag(){
-  const u = (events && events.unread) || [];
-  $("rdiag").hidden = !u.length;
-  if (u.length){
-    $("rdiagmsg").textContent = `${u.length} flying ${u.length === 1 ? "duty" : "duties"} couldn't be read, so ${u.length === 1 ? "its" : "their"} flights are missing above. Tap Copy details and send them to Claude to fix it.`;
-    $("rdiagtext").value = u.join("\n\n----\n\n");
-  }
+  const u = (events && events.unread) || [], r = (events && events.raw) || [];
+  $("rdiag").hidden = !u.length && !r.length;
+  $("rdiagmsg").style.color = u.length ? "var(--pink)" : "";
+  $("rdiagmsg").textContent = u.length
+    ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights are missing above. Tap Copy details and send them to Claude to fix it.`
+    : "If any flights look wrong, tap Copy details and send them to Claude. It copies your flying duties only, not your calendar link.";
+  $("rdiagtext").value = "UNREAD\n" + (u.join("\n") || "none") + "\n\n====\n\n" + r.join("\n\n----\n\n");
+  $("rdiagcopy").textContent = "Copy details";
 }
 function inRange(){
   const f = $("rfrom").value, t = $("rto").value;
