@@ -2,295 +2,343 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#0a2540">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salary Calculator">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Salary Calculator</title>
-<style>
-/* VOICE: a precise money tool, calm and exact, like a pay slip printed on a flight deck.
-   IDEA: an instrument panel — inputs on the left, one big readout of take-home pay on the right.
-   PICTURE: the live readout plus a stacked bar showing what each allowance adds.
-   COLOUR and TYPE: deep sea ground, sky ink, white, signal pink accent; Hanken Grotesk 300 for the big figure.
-   LAYOUT: three strips on one axis — calculator (tallest), breakdown, rate tables. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#f4f8fc,#0a2540);--panel:light-dark(#ffffff,#0f2f52);--ink:light-dark(#0a2540,#ffffff);
-  --mute:light-dark(#4b6280,#a9c3dc);--line:light-dark(#d6e2ee,#21466e);--sky:light-dark(#1f7fc4,#8fd3ff);
-  --pink:#ff5c8a;--deep:#0a2540;--field:light-dark(#eef4fa,#0b2848)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
-.top{padding-top:max(clamp(24px,4vw,56px),env(safe-area-inset-top))}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
-h2{font-size:22px;margin:0 0 14px;font-weight:600}
-.sub{color:var(--mute);margin:0 0 24px}
-.ranks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
-.ranks button{flex:none;font:inherit;font-size:15px;font-weight:600;white-space:nowrap;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid #2d5986;background:transparent;color:#a9c3dc;cursor:pointer}
-.ranks button.soon{opacity:.6;border-style:dashed}
-.ranks small{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-left:4px}
-.soonmsg{margin:-4px 0 12px;padding:8px 12px;border-radius:10px;background:#123a63;color:#fff;font-size:14px}
-.ranks button.on{background:#fff;border-color:#fff;color:#0a2540}
-.ranks button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.top{background:var(--deep);color:#fff}
-.top .sub{color:#a9c3dc}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(18px,3vw,40px);align-items:stretch}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px)}
-.top .card{background:#0f2f52;border-color:#21466e;color:#fff}
-label{display:block;font-weight:600;margin-bottom:4px}
-.hint{display:block;font-size:13px;color:#a9c3dc;font-weight:400}
-.f{margin-bottom:16px}
-.row{display:flex;gap:10px;align-items:center}
-input{font:inherit;font-size:18px;width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid #2d5986;background:#0b2848;color:#fff}
-input:focus{outline:3px solid var(--pink);outline-offset:1px;border-color:transparent}
-.unit{white-space:nowrap;color:#a9c3dc;font-size:14px}
-.conv{font-size:13px;color:#8fd3ff;min-height:18px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
-details{margin-top:4px;border-top:1px solid #21466e;padding-top:12px}
-summary{cursor:pointer;color:#8fd3ff;min-height:32px}
-.res{display:flex;flex-direction:column;gap:18px}
-.big{font-weight:300;font-size:clamp(44px,7vw,84px);line-height:1;white-space:nowrap;letter-spacing:-.01em}
-.lbl{color:#a9c3dc;font-size:15px}
-.gross{font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
-.pair{display:flex;gap:32px;flex-wrap:wrap}
-.bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#0b2848}
-.bar span{display:block;height:100%;transition:width .35s ease}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#d8e6f3}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.slab{font-size:14px;color:#a9c3dc}
-.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #2d5986;background:transparent;color:#fff;cursor:pointer}
-.btn:focus-visible{outline:3px solid var(--pink)}
-a.btn{display:inline-flex;align-items:center;text-decoration:none}
-#imp .btn{color:var(--ink);border-color:var(--line);background:var(--field)}
-.btns{display:flex;flex-wrap:wrap;gap:10px}
-.lt input,.lt select{background:var(--field);color:var(--ink);border:1px solid var(--line)}
-.lt select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;width:100%}
-.lt select:focus{outline:3px solid var(--pink);outline-offset:1px}
-.improw{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:14px;align-items:end;margin:14px 0 6px}
-.filebtn{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:10px;background:var(--pink);color:#fff;font-weight:600;cursor:pointer;margin:0;text-align:center;padding:8px 14px}
-.filebtn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
-.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
-button.filebtn{font:inherit;font-weight:600;border:0;flex:1}
-.filebtn.alt{background:var(--field);color:var(--ink);border:1px solid var(--line);flex:1}
-.improw .btns{flex-wrap:wrap}.improw .btns>*{min-width:8.5em}
-#rpbox,#rlinkbox{border-top:0;padding-top:4px}#rpbox summary,#rlinkbox summary{color:var(--sky)}
-textarea{font:inherit;font-size:16px;width:100%;border-radius:10px;padding:10px;margin:8px 0;background:var(--field);color:var(--ink);border:1px solid var(--line)}
-textarea:focus{outline:3px solid var(--pink);outline-offset:1px}
-.tots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
-.tots div{background:var(--field);border-radius:10px;padding:10px 12px}
-.tots span{display:block;font-size:13px;color:var(--mute)}
-.tots b{font-size:22px;font-variant-numeric:tabular-nums}
-.pri{background:var(--pink);color:#fff;border-color:transparent;font-weight:600;margin-top:14px}
-#rtb td:last-child{width:15em}
-.chks{display:flex;flex-wrap:wrap;gap:4px 12px}
-.chk{display:inline-flex;align-items:center;gap:6px;font-weight:400;margin:0;min-height:36px;cursor:pointer;font-size:14px}
-.chk input{width:20px;height:20px;min-height:0;padding:0;accent-color:#ff5c8a}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
-tr.hit td{background:color-mix(in srgb,var(--pink) 16%,transparent)}
-.neg{color:var(--pink)}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
-.note{font-size:13px;color:var(--mute);margin-top:10px}
-@media(max-width:860px){.grid,.cols{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
-@media(max-width:600px){table{font-size:13px}.two,.improw{grid-template-columns:minmax(0,1fr)}.tots{grid-template-columns:repeat(2,minmax(0,1fr))}
-.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}#rtb td:last-child{width:auto}}
-@media(prefers-reduced-motion:reduce){.bar span{transition:none}}
-</style>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<section class="band top">
- <div class="wrap">
-  <h1>Salary Calculator</h1>
-  <nav class="ranks" role="tablist" aria-label="Rank" id="ranks"></nav>
-  <p class="soonmsg" id="rksoon" role="status" hidden></p>
-  <p class="sub"><span id="rkname">Senior Commander pay rules.</span> Enter this month's hours; everything else is worked out.</p>
-  <div class="grid">
-   <form class="card" id="frm" autocomplete="off">
-    <div class="f"><label for="bh">Block hours <span class="hint">40 hours is the minimum guarantee. Type 85.5 or 85:30</span></label>
-     <div class="row"><input id="bh" inputmode="decimal" value="70"><span class="unit">hrs</span></div><div class="conv" id="bhc"></div></div>
-    <div class="two">
-     <div class="f"><label for="sod">SOD hours <span class="hint" id="h-sod">₹5,070 per hour</span></label>
-      <input id="sod" inputmode="decimal" value="0"><div class="conv" id="sodc"></div></div>
-     <div class="f"><label for="lay">Domestic layovers <span class="hint" id="h-lay">₹2,200 each</span></label>
-      <input id="lay" inputmode="numeric" value="0"><div class="conv"></div></div>
-     <div class="f" id="f-trh"><label for="trh">Training hours <span class="hint">Instructor: ₹1,950 per hour</span></label>
-      <input id="trh" inputmode="decimal" value="0"><div class="conv" id="trhc"></div></div>
-     <div class="f" id="f-sr" hidden><label for="sr">Service Reward <span class="hint" id="h-sr">Enter the amount paid this month</span></label>
-      <input id="sr" inputmode="numeric" value="0"><div class="conv"></div></div>
-     <div class="f" id="f-ta"><label for="ta">Trainer allowance <span class="hint">Monthly ₹, e.g. 1,00,000 for LTC/TRI/DE</span></label>
-      <input id="ta" inputmode="numeric" value="0"><div class="conv"></div></div>
-    </div>
-    <details>
-     <summary>Adjustments and tax</summary>
-     <div class="two" style="margin-top:10px">
-      <div class="f"><label for="ded">− (PF + Gratuity) <span class="hint" id="h-ded">Employer PF ₹19,189 + Gratuity ₹7,692</span></label><input id="ded" inputmode="numeric" value="26881"></div>
-      <div class="f"><label for="add">Variable Pay <span class="hint" id="h-add">Annual bonus ₹1,80,000 ÷ 12</span></label><input id="add" inputmode="numeric" value="0"></div>
-      <div class="f"><label for="tax">Tax cut <span class="hint">Sheet assumes 33%</span></label><div class="row"><input id="tax" inputmode="decimal" value="33"><span class="unit">%</span></div></div>
-     </div>
-    </details>
-    <div class="btns"><a class="btn" href="#imp">Import from CAE roster</a><button type="button" class="btn" id="rst">Reset to sheet defaults</button></div>
-   </form>
-   <div class="card res" aria-live="polite">
-    <div><div class="lbl">Post-tax salary (in hand, approx.)</div><div class="big" id="net">₹0</div></div>
-    <div class="pair">
-     <div><div class="lbl">Gross (pre-tax)</div><div class="gross" id="gross">₹0</div></div>
-     <div><div class="lbl">Tax</div><div class="gross" id="taxv" style="color:var(--pink)">₹0</div></div>
-    </div>
-    <div class="bar" id="bar"></div>
-    <div class="legend" id="leg"></div>
-    <div class="slab" id="slab"></div>
-   </div>
-  </div>
+<div class="app" id="app">
+
+<!-- Sidebar: iPad and desktop -->
+<nav class="sidebar" aria-label="Sections">
+ <div class="sb-title">Salary Calculator</div>
+ <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
+ <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg>Calculator</a>
+ <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg>Breakdown</a>
+ <a href="#compare" data-nav="compare"><svg aria-hidden="true"><use href="#i-compare"/></svg>Compare</a>
+ <a href="#saved" data-nav="saved"><svg aria-hidden="true"><use href="#i-saved"/></svg>Saved</a>
+ <a href="#settings" data-nav="settings"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+</nav>
+
+<main id="main">
+
+<!-- HOME -->
+<section class="view" id="v-home" data-view="home" aria-labelledby="t-home">
+ <header class="lt-head"><h1 id="t-home">Salary Calculator</h1>
+  <a class="icon-btn only-phone" href="#settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></a></header>
+ <p class="lead">Monthly pay for Air India Group pilots, worked out from your rank, hours and allowances.</p>
+
+ <div class="card hero-card">
+  <div class="eyebrow" id="h-label">Estimated monthly take-home</div>
+  <div class="hero-num num" id="h-net">₹0</div>
+  <div class="hero-meta" id="h-meta"></div>
+  <a class="btn-primary" href="#calc" id="h-go">Calculate Salary</a>
+ </div>
+
+ <h2 class="group-h">Shortcuts</h2>
+ <div class="shortcuts">
+  <button type="button" class="shortcut" data-open-import><svg aria-hidden="true"><use href="#i-import"/></svg><span>Import roster</span></button>
+  <a class="shortcut" href="#compare"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Compare ranks</span></a>
+  <a class="shortcut" href="#saved"><svg aria-hidden="true"><use href="#i-saved"/></svg><span>Saved</span></a>
+ </div>
+
+ <h2 class="group-h">Your rank</h2>
+ <div class="list"><a class="row link" href="#calc"><span class="row-main"><span id="h-rank">Senior Commander</span><small id="h-ranksub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
+
+ <div id="h-recent-wrap" hidden>
+  <h2 class="group-h">Recently saved</h2>
+  <div class="list" id="h-recent"></div>
  </div>
 </section>
 
-<section class="band lt" id="imp">
- <div class="wrap card">
-  <h2>Import from CAE roster</h2>
-  <p class="note" style="margin-top:-6px">Quickest: open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. Then set the dates, check each item and tap the button. Your roster stays on your phone: it is never uploaded, and earlier days are kept on this phone so a whole month adds up even after they drop off the calendar link.</p>
-  <div class="improw">
-   <div class="btns"><button type="button" class="filebtn" id="rsync" hidden>Update from calendar</button><button type="button" class="filebtn" id="rpaste">Paste roster</button><label class="filebtn alt">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label></div>
-   <div><label for="rfrom">From</label><input type="date" id="rfrom"></div>
-   <div><label for="rto">To</label><input type="date" id="rto"></div>
+<!-- CALCULATOR -->
+<section class="view" id="v-calc" data-view="calc" aria-labelledby="t-calc">
+ <header class="lt-head"><h1 id="t-calc">Calculator</h1></header>
+ <div class="calc-grid">
+ <form id="frm" autocomplete="off" novalidate>
+  <h2 class="group-h"><span class="step">1</span>Rank</h2>
+  <div class="ranks" id="ranks" role="radiogroup" aria-label="Rank"></div>
+  <p class="foot" id="rank-soon" role="status" hidden></p>
+
+  <div id="sub-wrap" hidden>
+   <h2 class="group-h">Role</h2>
+   <div class="seg" role="radiogroup" aria-label="Senior Commander role" id="sub">
+    <button type="button" role="radio" data-sub="line">Line Captain</button>
+    <button type="button" role="radio" data-sub="trainer">Trainer</button>
+   </div>
+   <p class="foot">Trainer covers TRI, TRE, LTC and DE. It adds training hours (<span id="trg-rate">₹1,950</span> an hour) and your monthly trainer allowance.</p>
   </div>
-  <details id="rpbox"><summary>Paste box</summary>
+
+  <h2 class="group-h"><span class="step">2</span>This month</h2>
+  <div class="list fields">
+   <div class="field" data-f="bh"><label for="bh">Block hours</label>
+    <div class="ctl"><input id="bh" inputmode="decimal" enterkeyhint="next" aria-describedby="bh-msg bh-hint"><span class="unit">hrs</span></div>
+    <div class="fmsg" id="bh-msg" aria-live="polite"></div></div>
+   <div class="field" data-f="sod"><label for="sod">SOD hours</label>
+    <div class="ctl"><input id="sod" inputmode="decimal" enterkeyhint="next" aria-describedby="sod-msg"><span class="unit">hrs</span></div>
+    <div class="fmsg" id="sod-msg" aria-live="polite"></div></div>
+   <div class="field" data-f="lay"><label for="lay">Domestic layovers</label>
+    <div class="ctl stepper"><button type="button" class="stp" data-step="-1" aria-label="One fewer layover">−</button><input id="lay" inputmode="numeric" enterkeyhint="next" aria-describedby="lay-msg"><button type="button" class="stp" data-step="1" aria-label="One more layover">+</button></div>
+    <div class="fmsg" id="lay-msg" aria-live="polite"></div></div>
+  </div>
+  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type 85.5 or 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> each.</p>
+
+  <div id="g-trainer" hidden>
+   <h2 class="group-h">Training</h2>
+   <div class="list fields">
+    <div class="field" data-f="trh"><label for="trh">Training hours</label>
+     <div class="ctl"><input id="trh" inputmode="decimal" aria-describedby="trh-msg"><span class="unit">hrs</span></div>
+     <div class="fmsg" id="trh-msg" aria-live="polite"></div></div>
+    <div class="field" data-f="ta"><label for="ta">Trainer allowance</label>
+     <div class="ctl"><span class="unit pre">₹</span><input id="ta" inputmode="numeric" aria-describedby="ta-msg"><span class="unit">/ month</span></div>
+     <div class="fmsg" id="ta-msg" aria-live="polite"></div></div>
+   </div>
+   <p class="foot">Trainer allowance depends on your trainer level, for example ₹1,00,000 a month for LTC, TRI or DE.</p>
+  </div>
+
+  <div id="g-sr" hidden>
+   <h2 class="group-h">Service Reward</h2>
+   <div class="list fields">
+    <div class="field" data-f="sr"><label for="sr">Paid this month</label>
+     <div class="ctl"><span class="unit pre">₹</span><input id="sr" inputmode="numeric" aria-describedby="sr-msg"></div>
+     <div class="fmsg" id="sr-msg" aria-live="polite"></div></div>
+   </div>
+   <p class="foot" id="sr-hint"></p>
+  </div>
+
+  <details class="disclosure" id="adj">
+   <summary>Adjustments and tax</summary>
+   <div class="list fields">
+    <div class="field" data-f="ded"><label for="ded">− PF + Gratuity</label>
+     <div class="ctl"><span class="unit pre">₹</span><input id="ded" inputmode="numeric" aria-describedby="ded-msg ded-hint"></div>
+     <div class="fmsg" id="ded-msg" aria-live="polite"></div></div>
+    <div class="field" data-f="add"><label for="add">Variable Pay</label>
+     <div class="ctl"><span class="unit pre">₹</span><input id="add" inputmode="numeric" aria-describedby="add-msg"></div>
+     <div class="fmsg" id="add-msg" aria-live="polite"></div></div>
+    <div class="field" data-f="tax"><label for="tax">Tax</label>
+     <div class="ctl"><input id="tax" inputmode="decimal" aria-describedby="tax-msg"><span class="unit">%</span></div>
+     <div class="fmsg" id="tax-msg" aria-live="polite"></div></div>
+   </div>
+   <p class="foot" id="ded-hint"></p>
+  </details>
+
+  <div class="list">
+   <button type="button" class="row link" data-open-import><span class="row-icon"><svg aria-hidden="true"><use href="#i-import"/></svg></span><span class="row-main">Import hours from roster<small>Crew Access PDF, calendar file, paste or calendar link</small></span><span class="chev" aria-hidden="true"></span></button>
+   <button type="button" class="row link danger" id="rst"><span class="row-main">Reset to defaults</span></button>
+  </div>
+ </form>
+
+ <aside class="calc-side" aria-label="Estimate">
+  <div class="card summary-card">
+   <div class="eyebrow">Estimated take-home</div>
+   <div class="sum-num num" id="c-net" aria-live="polite">₹0</div>
+   <div class="sum-rows">
+    <div><span>Gross</span><b class="num" id="c-gross">₹0</b></div>
+    <div><span>Tax <span id="c-taxp"></span></span><b class="num ded" id="c-tax">₹0</b></div>
+   </div>
+   <p class="sum-err" id="c-err" hidden></p>
+   <button type="button" class="btn-primary" id="calc-go">Calculate Salary</button>
+  </div>
+ </aside>
+ </div>
+
+ <!-- Phone: compact bar above the tab bar -->
+ <div class="calc-bar">
+  <div><small>Estimated take-home</small><b class="num" id="cb-net">₹0</b></div>
+  <button type="button" class="btn-primary sm" id="calc-go2">Calculate</button>
+ </div>
+</section>
+
+<!-- BREAKDOWN -->
+<section class="view" id="v-breakdown" data-view="breakdown" aria-labelledby="t-bd">
+ <header class="lt-head"><h1 id="t-bd">Breakdown</h1>
+  <button type="button" class="pill" id="save-btn"><svg aria-hidden="true"><use href="#i-saved"/></svg>Save</button></header>
+ <p class="lead" id="bd-ctx"></p>
+ <div id="bd-error" class="card notice" hidden>Some entries need fixing before the salary can be worked out. <a href="#calc">Go to Calculator</a></div>
+ <div id="bd-body">
+  <div class="card hero-card">
+   <div class="eyebrow">Estimated monthly take-home <span class="badge">Estimate</span></div>
+   <div class="hero-num num" id="b-net">₹0</div>
+   <div class="hero-pair">
+    <div><span>Gross</span><b class="num" id="b-gross">₹0</b></div>
+    <div><span>Tax</span><b class="num ded" id="b-tax">₹0</b></div>
+   </div>
+   <div class="compo" id="b-bar" aria-hidden="true"></div>
+   <div class="legend" id="b-leg"></div>
+  </div>
+
+  <div class="bd-cols">
+  <div>
+   <h2 class="group-h">Fixed earnings</h2>
+   <div class="list stmt" id="b-fixed"></div>
+   <p class="foot" id="b-fixed-note"></p>
+
+   <h2 class="group-h">Variable earnings</h2>
+   <div class="list stmt" id="b-var"></div>
+  </div>
+  <div>
+   <h2 class="group-h">Deductions</h2>
+   <div class="list stmt" id="b-ded"></div>
+   <p class="foot" id="b-ded-note"></p>
+
+   <h2 class="group-h">Summary</h2>
+   <div class="list stmt" id="b-sum"></div>
+   <p class="foot">Annual figures are this month × 12, as if every month were the same. Tax is a flat estimate; your payslip tax changes from month to month.</p>
+  </div>
+  </div>
+
+  <h2 class="group-h">Flying pay rates</h2>
+  <div class="list stmt" id="b-rates"></div>
+  <p class="foot" id="b-rates-note"></p>
+
+  <details class="disclosure">
+   <summary id="mx-h">Salary table by hours</summary>
+   <div class="list stmt" id="mx"></div>
+   <p class="foot">Basic + flying allowance only. Your hours are highlighted.</p>
+  </details>
+ </div>
+</section>
+
+<!-- COMPARE -->
+<section class="view" id="v-compare" data-view="compare" aria-labelledby="t-cmp">
+ <header class="lt-head"><h1 id="t-cmp">Compare</h1></header>
+ <p class="lead">See two ranks, roles or saved scenarios side by side.</p>
+ <div class="cmp-pick">
+  <label class="pick"><span>A</span><select id="cmp-a"></select></label>
+  <label class="pick"><span>B</span><select id="cmp-b"></select></label>
+ </div>
+ <div class="card cmp-card">
+  <div class="cmp-bars" id="cmp-bars"></div>
+ </div>
+ <div class="list stmt cmp" id="cmp-table"></div>
+ <p class="foot" id="cmp-note"></p>
+</section>
+
+<!-- SAVED -->
+<section class="view" id="v-saved" data-view="saved" aria-labelledby="t-saved">
+ <header class="lt-head"><h1 id="t-saved">Saved</h1></header>
+ <p class="lead">Scenarios you've saved on this device. Open one to edit it, or compare it with your current calculation.</p>
+ <div class="list" id="saved-list"></div>
+ <div class="empty" id="saved-empty"><svg aria-hidden="true"><use href="#i-saved"/></svg><p>No saved scenarios yet.</p><p class="foot">On the Breakdown screen, tap Save to keep a calculation.</p></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
+ <header class="lt-head"><h1 id="t-set">Settings</h1></header>
+ <h2 class="group-h">Appearance</h2>
+ <div class="seg wide" role="radiogroup" aria-label="Appearance" id="theme">
+  <button type="button" role="radio" data-theme="system">Automatic</button>
+  <button type="button" role="radio" data-theme="light">Light</button>
+  <button type="button" role="radio" data-theme="dark">Dark</button>
+ </div>
+
+ <h2 class="group-h">Data on this device</h2>
+ <div class="list">
+  <button type="button" class="row link" data-open-import><span class="row-main">Roster import and calendar link</span><span class="chev" aria-hidden="true"></span></button>
+  <button type="button" class="row link danger" id="reset-all"><span class="row-main">Reset all ranks to defaults</span></button>
+  <button type="button" class="row link danger" id="del-saved"><span class="row-main">Delete all saved scenarios</span></button>
+ </div>
+ <p class="foot">Everything you enter stays on this device. Nothing is uploaded.</p>
+
+ <h2 class="group-h">How pay is worked out</h2>
+ <div class="card prose">
+  <p><b>Fixed pay</b> is the yearly Total Fixed Pay ÷ 12. It already includes 40 hours of guaranteed flying.</p>
+  <p><b>Flying above 40 hours</b> is paid at each slab's rate (40–70, 70–80, 80–90, 90+).</p>
+  <p><b>SOD</b> is 65% of the 0–40 hourly rate. <b>Layovers</b> are paid per night.</p>
+  <p><b>− PF + Gratuity</b> takes out the employer's PF and gratuity, which are part of fixed pay but not paid as salary.</p>
+  <p><b>Tax</b> is a flat percentage of gross, as an estimate.</p>
+  <p>Results are estimates. Payslips can differ, for example when flying is paid a month later, part of a month is unpaid, or allowances are taken as fuel card or car benefits.</p>
+ </div>
+
+ <h2 class="group-h">Add to Home Screen</h2>
+ <div class="card prose">
+  <p><b>iPhone and iPad:</b> open this page in Safari, tap Share, then Add to Home Screen.</p>
+  <p><b>Android:</b> open it in Chrome, tap ⋮, then Add to Home screen.</p>
+  <p>Open it once with internet. After that it works offline and updates itself.</p>
+ </div>
+</section>
+
+</main>
+
+<!-- Tab bar: phone -->
+<nav class="tabbar" aria-label="Sections">
+ <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+ <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Calculator</span></a>
+ <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Breakdown</span></a>
+ <a href="#compare" data-nav="compare"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Compare</span></a>
+ <a href="#saved" data-nav="saved"><svg aria-hidden="true"><use href="#i-saved"/></svg><span>Saved</span></a>
+</nav>
+</div>
+
+<!-- Roster import sheet. Element ids are used by roster.js. -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="imp" role="dialog" aria-modal="true" aria-labelledby="imp-t" hidden>
+ <div class="sheet-head" id="imp-head"><div class="grabber" aria-hidden="true"></div>
+  <h2 id="imp-t">Import from roster</h2><button type="button" class="pill" id="imp-close">Done</button></div>
+ <div class="sheet-body">
+  <p class="foot top">Open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. Your roster stays on this device: it is never uploaded, and earlier days are kept so a whole month adds up even after they drop off the calendar link.</p>
+  <div class="imp-actions">
+   <button type="button" class="btn-primary" id="rsync" hidden>Update from calendar</button>
+   <button type="button" class="btn-primary" id="rpaste">Paste roster</button>
+   <label class="btn-tinted">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label>
+  </div>
+  <div class="list fields dates">
+   <div class="field"><label for="rfrom">From</label><div class="ctl"><input type="date" id="rfrom"></div></div>
+   <div class="field"><label for="rto">To</label><div class="ctl"><input type="date" id="rto"></div></div>
+  </div>
+  <details class="disclosure" id="rpbox"><summary>Paste box</summary>
    <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
-   <button type="button" class="btn" id="rread">Read pasted roster</button>
+   <button type="button" class="btn-tinted" id="rread">Read pasted roster</button>
   </details>
-  <details id="rlinkbox"><summary>Calendar link</summary>
-   <p class="note">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. After that, set the dates and tap Update from calendar.</p>
-   <p class="note" id="rlinkstate"></p>
-   <input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…">
-   <div class="btns" style="margin-top:8px"><button type="button" class="btn" id="rlinksave">Save link</button><button type="button" class="btn" id="rlinkdel" hidden>Remove saved link</button></div>
+  <details class="disclosure" id="rlinkbox"><summary>Calendar link</summary>
+   <p class="foot">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. After that, set the dates and tap Update from calendar.</p>
+   <p class="foot" id="rlinkstate"></p>
+   <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
+   <div class="imp-actions"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
   </details>
-  <div id="rmsg" class="note" aria-live="polite"></div>
-  <div id="rdiag" hidden><p class="note" id="rdiagmsg" style="color:var(--pink)"></p><button type="button" class="btn" id="rdiagcopy">Copy details</button><textarea id="rdiagtext" rows="6" readonly hidden></textarea></div>
+  <div id="rmsg" class="imp-msg" aria-live="polite"></div>
+  <div id="rdiag" hidden><p class="foot" id="rdiagmsg"></p><button type="button" class="btn-tinted" id="rdiagcopy">Copy details</button><textarea id="rdiagtext" rows="6" readonly hidden></textarea></div>
   <div id="rout" hidden>
    <div class="tots" id="rtot"></div>
-   <button type="button" class="btn pri" style="margin:0 0 14px" id="rapply">Use these in the calculator</button>
+   <button type="button" class="btn-primary" id="rapply">Use these in the calculator</button>
    <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Duty</th><th class="n">Time</th><th>Counts towards</th></tr></thead><tbody id="rtb"></tbody></table></div>
-   <p class="note">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Hotels away from base count as layovers. Tick or untick any item if needed.</p>
+   <p class="foot">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Hotels away from base count as layovers. Tick or untick any item if needed.</p>
   </div>
  </div>
 </section>
 
-<section class="band">
- <div class="wrap cols">
-  <div class="card">
-   <h2>Breakdown</h2>
-   <table><thead><tr><th>Item</th><th>Working</th><th class="n">Amount</th></tr></thead><tbody id="bd"></tbody></table>
-  </div>
-  <div class="card">
-   <h2>Flying pay slabs</h2>
-   <table><thead><tr><th>Block hours</th><th class="n">Rate per hour</th></tr></thead><tbody id="slabs"></tbody></table>
-   <p class="note" id="slabnote"></p>
-  </div>
- </div>
-</section>
+<dialog id="dlg" aria-labelledby="dlg-t">
+ <form method="dialog" id="dlg-form">
+  <h2 id="dlg-t"></h2>
+  <p id="dlg-p"></p>
+  <input id="dlg-in" hidden autocomplete="off" aria-labelledby="dlg-t">
+  <div class="dlg-btns" id="dlg-btns"></div>
+ </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<section class="band" style="padding-top:0">
- <div class="wrap card">
-  <h2 id="mxh">Sr Commander salary matrix</h2>
-  <p class="note" style="margin:-6px 0 12px">Basic + flying allowance only. Your current hours are highlighted.</p>
-  <div class="scroll"><table><thead><tr><th>Hours</th><th class="n">Basic + flying</th></tr></thead><tbody id="mx"></tbody></table></div>
- </div>
-</section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6.5H9V21H4.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+ <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4.5" y="2.8" width="15" height="18.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 7.5h8M8.2 12h.01M12 12h.01M15.8 12h.01M8.2 16h.01M12 16h.01M15.8 16h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.8" cy="6.5" r="1.3" fill="currentColor"/><circle cx="4.8" cy="12" r="1.3" fill="currentColor"/><circle cx="4.8" cy="17.5" r="1.3" fill="currentColor"/></symbol>
+ <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4 4-4-4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
+ <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3.5v11m-4.5-4.5L12 14.5l4.5-4.5M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 
-<script>
-{
-const $=id=>document.getElementById(id);
-// Per-rank pay. base = Total Fixed Pay ÷ 12 (includes the 40-hour Guaranteed Flying Allowance).
-// rates = flying allowance per hour for 0–40, 40–70, 70–80, 80–90, 90+ (PAC/SOP/27, from 1 Oct 2026).
-// SOD = 65% of the 0–40 hourly rate. pf, gr, bonus are annual.
-const RANKS={
-  sc:{name:"Senior Commander",short:"Sr Commander",base:731042,rates:[7800,8200,8300,8875,9230],lay:2200,trg:1950,pfm:19189,grm:7692,bonus:180000,store:"srcdr3",trainer:true},
-  cmdr:{name:"Commander",soon:true},
-  sfo:{name:"Senior First Officer",short:"Senior First Officer",base:(4847851-300000)/12,sr:300000,rates:[4600,4900,5000,5400,5600],lay:1600,trg:0,pfm:93234/12,grm:37371/12,bonus:60000,store:"aix-sfo",trainer:false},
-  fo:{name:"First Officer",short:"First Officer",base:3303486/12,rates:[3100,3300,3400,3700,3800],lay:1600,trg:0,pfm:71210/12,grm:28544/12,bonus:60000,store:"aix-fo",trainer:false},
-  jfo:{name:"Junior First Officer",soon:true}
-};
-let RK=RANKS.sc;try{const k=localStorage.getItem("aix-rank");if(RANKS[k]&&!RANKS[k].soon)RK=RANKS[k]}catch(e){}
-let BASE,SOD,LAY,TRG,DEF,R;
-const ids=["bh","sod","lay","trh","ta","sr","ded","add","tax"];
-const inr=n=>(n<0?"−":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
-const num=n=>Number(n.toFixed(2)).toLocaleString("en-IN");
-// Accept "85.5", "85:30" (hh:mm). Returns decimal hours.
-function hrs(s){s=String(s).trim();if(!s)return 0;
-  const m=s.match(/^(\d+)[:h ](\d{1,2})$/);if(m)return +m[1]+ +m[2]/60;
-  const v=parseFloat(s.replace(/,/g,""));return isFinite(v)&&v>0?v:0}
-const amt=s=>{const v=parseFloat(String(s).replace(/,/g,""));return isFinite(v)?v:0};
-function flying(h){
-  const s=[["40–70",Math.min(Math.max(h-40,0),30),R[1]],["70–80",Math.min(Math.max(h-70,0),10),R[2]],
-           ["80–90",Math.min(Math.max(h-80,0),10),R[3]],["90+",Math.max(h-90,0),R[4]]];
-  return {total:BASE+s.reduce((a,x)=>a+x[1]*x[2],0),slabs:s};
-}
-const COL={sr:"#ffd27a",fly:"#8fd3ff",sod:"#4fb3e8",lay:"#c6e7ff",trg:"#ff9db8",ta:"#ff5c8a",adj:"#6c8aa8"};
-function calc(){
-  const v={};ids.forEach(k=>v[k]=$(k).value);
-  try{localStorage.setItem(RK.store,JSON.stringify(v))}catch(e){}
-  const bh=hrs(v.bh),sodh=hrs(v.sod),trh=hrs(v.trh),lay=Math.max(0,Math.floor(amt(v.lay)));
-  const srA=RK.sr?amt(v.sr):0,ta=amt(v.ta),ded=amt(v.ded),add=amt(v.add),tax=Math.min(Math.max(amt(v.tax),0),100);
-  [["bh",bh],["sod",sodh],["trh",trh]].forEach(([k,h])=>{$(k+"c").textContent=/:|h| /.test(v[k].trim())&&h?`= ${num(h)} hrs decimal`:""});
-  const f=flying(bh),sodA=sodh*SOD,layA=lay*LAY,trgA=RK.trg?trh*TRG:0,taA=RK.trainer?ta:0;
-  const gross=f.total+sodA+layA+trgA+taA+srA-ded+add,taxA=gross*tax/100,net=gross-taxA;
-  $("net").textContent=inr(net);$("gross").textContent=inr(gross);$("taxv").textContent=inr(taxA)+` (${num(tax)}%)`;
-  const parts=[["Basic + flying",f.total,COL.fly],["SOD",sodA,COL.sod],["Layover",layA,COL.lay],["Training",trgA,COL.trg],["Trainer",taA,COL.ta],["Service Reward",srA,COL.sr],["Net adj.",add-ded,COL.adj]].filter(p=>p[1]>0);
-  const pos=parts.reduce((a,p)=>a+p[1],0)||1;
-  $("bar").innerHTML=parts.map(p=>`<span style="width:${p[1]/pos*100}%;background:${p[2]}" title="${p[0]}"></span>`).join("");
-  $("leg").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${inr(p[1])}</span>`).join("");
-  $("slab").textContent=bh<40?"Below 40 hours: the 40-hour minimum pay still applies.":
-    "Flying slabs used: "+(f.slabs.filter(s=>s[1]>0).map(s=>`${s[0]}: ${num(s[1])} h`).join(" · ")||"none");
-  const rows=[["Basic + flying allowance",`${num(bh)} block hrs`,f.total],
-    ...f.slabs.filter(s=>s[1]>0).map(s=>["&nbsp;&nbsp;↳ slab "+s[0],`${num(s[1])} × ₹${s[2].toLocaleString("en-IN")}`,s[1]*s[2]]),
-    ["SOD allowance",`${num(sodh)} × ${inr(SOD)}`,sodA],["Domestic layover",`${lay} × ${inr(LAY)}`,layA],
-    ...(RK.trg?[["Training allowance",`${num(trh)} × ${inr(TRG)}`,trgA]]:[]),...(RK.trainer?[["Trainer allowance","fixed",taA]]:[]),...(RK.sr?[["Service Reward","as entered",srA]]:[]),
-    ["− (PF + Gratuity)","",-ded],["Variable Pay","",add]];
-  $("bd").innerHTML=rows.map((r,i)=>`<tr${r[0].startsWith("&")?' style="color:var(--mute);font-size:.92em"':""}><td>${r[0]}</td><td>${r[1]}</td><td class="n${r[2]<0?" neg":""}">${inr(r[2])}</td></tr>`).join("")+
-    `<tr class="tot"><td>Gross salary</td><td></td><td class="n">${inr(gross)}</td></tr>`+
-    `<tr><td>Tax</td><td>${num(tax)}%</td><td class="n neg">${inr(-taxA)}</td></tr>`+
-    `<tr class="tot"><td>Post-tax salary</td><td></td><td class="n">${inr(net)}</td></tr>`;
-  const MATRIX=[40,50,60,65,70,75,80,85,90,95,100,105].map(h=>[h,flying(h).total]);
-  let near=MATRIX.reduce((b,m)=>Math.abs(m[0]-bh)<Math.abs(b[0]-bh)?m:b);
-  $("mx").innerHTML=MATRIX.map(m=>`<tr${m===near?' class="hit"':""}><td>${m[0]}${m[0]===40?" (minimum)":m[0]===70?" (standard)":""}</td><td class="n">${inr(m[1])}</td></tr>`).join("");
-}
-function setRank(k){
-  RK=RANKS[k];try{localStorage.setItem("aix-rank",k)}catch(e){}
-  R=RK.rates;BASE=RK.base;SOD=R[0]*0.65;LAY=RK.lay;TRG=RK.trg;
-  const ded=Math.round(RK.pfm)+Math.round(RK.grm);
-  DEF={bh:"70",sod:"0",lay:"0",trh:"0",ta:"0",sr:"0",ded:String(ded),add:"0",tax:"33"};
-  $("ranks").innerHTML=Object.entries(RANKS).map(([id,x])=>`<button type="button" role="tab" data-k="${id}" aria-selected="${x===RK}"${x===RK?' class="on"':x.soon?' class="soon"':""}>${x.name}${x.soon?" <small>soon</small>":""}</button>`).join("");
-  $("rkname").textContent=`${RK.name} pay rules.`;$("rksoon").hidden=true;
-  $("h-sod").textContent=`${inr(SOD)} per hour (65% of the ${inr(R[0])} rate)`;
-  $("h-lay").textContent=`${inr(LAY)} each`;
-  $("h-ded").textContent=`Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)}`;
-  $("h-add").textContent=`Annual bonus ${inr(RK.bonus)} ÷ 12`;
-  $("f-trh").hidden=!RK.trg;$("f-sr").hidden=!RK.sr;if(RK.sr)$("h-sr").textContent=`${inr(RK.sr)} a year. Enter the amount paid this month`;$("f-ta").hidden=!RK.trainer;
-  $("slabs").innerHTML=[["Up to 40 (minimum)",inr(RK.base)+" fixed"],["40 – 70",inr(R[1])],["70 – 80",inr(R[2])],["80 – 90",inr(R[3])],["Above 90",inr(R[4])]]
-    .map(x=>`<tr><td>${x[0]}</td><td class="n">${x[1]}</td></tr>`).join("");
-  $("slabnote").textContent=`Basic + flying allowance = ${inr(RK.base)} (fixed pay${RK.sr?" without Service Reward":""}, including 40 hrs × ${inr(R[0])}) + hours in each slab × that slab's rate.`;
-  $("mxh").textContent=`${RK.short} salary matrix`;
-  ids.forEach(k=>$(k).value=DEF[k]);
-  try{const s=JSON.parse(localStorage.getItem(RK.store)||"null");if(s)ids.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
-  calc();
-}
-$("ranks").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;const x=RANKS[b.dataset.k];
-  if(x.soon){$("rksoon").textContent=`${x.name} pay isn't in the app yet. It will be added once the rates are confirmed.`;$("rksoon").hidden=false;return}
-  if(x!==RK)setRank(b.dataset.k)});
-ids.forEach(k=>$(k).addEventListener("input",calc));
-$("frm").addEventListener("submit",e=>e.preventDefault());
-$("rst").addEventListener("click",()=>{ids.forEach(k=>$(k).value=DEF[k]);calc()});
-setRank(Object.keys(RANKS).find(k=>RANKS[k]===RK));
-}
-</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
 <script src="roster.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>

@@ -1,5 +1,5 @@
-const V='salary-sr-cmdr-v22';
-const FILES=['./','./index.html','./roster.js','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
+const V='salary-sr-cmdr-v23';
+const FILES=['./','./index.html','./roster.js','./engine.js','./app.js','./app.css','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('salary-sr-cmdr')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
