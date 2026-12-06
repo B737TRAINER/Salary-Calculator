@@ -311,17 +311,14 @@ async function load(file){
 const LINK_KEY = "srcdr-callink";
 const RELAY_KEY = "srcdr-relay";
 const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } catch(e){ return ""; } };
-const DEFAULT_RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
-const ownRelay = () => { try { return localStorage.getItem(RELAY_KEY) || ""; } catch(e){ return ""; } };
-const getRelay = () => ownRelay() || DEFAULT_RELAY;
+// Calendar links are read through the app's relay, because roster sites don't let other websites read them directly.
+const RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
+try { localStorage.removeItem(RELAY_KEY); } catch(e){} // relay addresses saved by earlier versions are no longer used
 function showLink(){
   const l = getLink();
   $("rsync").hidden = !l;
   $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
   $("rlinkdel").hidden = !l;
-  const own = ownRelay();
-  $("rrelaystate").textContent = own ? "Your own relay address is saved on this device." : "Using the built-in relay. You don't need to enter anything here.";
-  $("rrelaydel").hidden = !own;
 }
 function monthDefaults(){
   if ($("rfrom").value && $("rto").value) return;
@@ -333,15 +330,14 @@ async function sync(){
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {
-    const direct = link.replace(/^webcals?:\/\//i, "https://"), relay = getRelay();
-    const url = relay ? relay.replace(/\/+$/, "") + "/?url=" + encodeURIComponent(direct) : direct;
+    const direct = link.replace(/^webcals?:\/\//i, "https://");
+    const url = RELAY + "/?url=" + encodeURIComponent(direct);
     const r = await fetch(url, {cache: "no-store"});
     if (!r.ok) throw new Error((await r.text().catch(() => "")) || "HTTP " + r.status);
     text = await r.text();
   } catch(err){
     $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
-      : getRelay() ? "The relay couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the calendar link (copy it again from Crew Access or AirRoster)."
-      : "The app couldn't read this calendar link. The roster system doesn't allow other websites to read it directly. Add a relay address below, or use Paste roster or Choose file instead.";
+      : "The app couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the calendar link (copy it again from Crew Access or AirRoster), or use Paste roster or Choose file instead.";
     return;
   }
   if (!/BEGIN:VCALENDAR/.test(text)){ $("rmsg").textContent = "That link didn't return a calendar. Check it's the calendar subscription link, not a web page."; return; }
@@ -393,13 +389,6 @@ $("rlinksave").addEventListener("click", () => {
   try { localStorage.setItem(LINK_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the link."; return; }
   $("rlink").value = ""; showLink(); sync();
 });
-$("rrelaysave").addEventListener("click", () => {
-  const v = $("rrelay").value.trim();
-  if (!/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v)){ $("rmsg").textContent = "The relay address should start with https://"; return; }
-  try { localStorage.setItem(RELAY_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the address."; return; }
-  $("rrelay").value = ""; showLink(); if (getLink()) sync(); else $("rmsg").textContent = "Relay saved. Now save your calendar link.";
-});
-$("rrelaydel").addEventListener("click", () => { try { localStorage.removeItem(RELAY_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Your relay address was removed. The built-in relay is used again."; });
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing

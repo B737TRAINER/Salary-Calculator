@@ -8,6 +8,6 @@ Enter block hours (decimal or hh:mm), SOD hours, domestic layovers, training hou
 
 **Calendar link:** if a roster system gives a calendar subscription link, it can be saved in the app (on the device only). Update from calendar then fetches the latest roster in one tap, if the roster system allows other websites to read the link.
 
-**Calendar relay:** if the roster's calendar link can't be read directly, deploy `relay/worker.js` as a free Cloudflare Worker and save its address in the app under Calendar link → Relay address. The relay only accepts requests from this app's website, only fetches known calendar hosts, and stores nothing.
+**Calendar relay:** roster sites don't let other websites read their calendar links, so the app reads them through a relay (`relay/worker.js`, a free Cloudflare Worker) whose address is built into the app. The relay only accepts requests from this app's website, only fetches known calendar hosts, and stores nothing.
 
 Results are estimates. Tax is a flat percentage you can change.
