@@ -589,7 +589,8 @@ function view(){
   $("rv-mon").textContent = rvMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
   const mine = all.filter(e => { const d = dayOf(e); return d.getFullYear() === Y && d.getMonth() === M; });
   const empty = !mine.length;
-  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = !all.length;
+  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
+  $("rv-clear").querySelector(".row-main").textContent = `Delete ${$("rv-mon").textContent} roster`;
   if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
   const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
   const offDays = new Set(mine.filter(e => e.kind === "off" && /^Off/.test(e.name)).map(e => +dayOf(e))).size;
@@ -620,9 +621,17 @@ $("fd").addEventListener("click", e => { if (e.target === $("fd")) $("fd").close
 const moveMonth = k => { rvMonth = new Date(rvMonth.getFullYear(), rvMonth.getMonth() + k, 1); view(); };
 $("rv-prev").addEventListener("click", () => moveMonth(-1));
 $("rv-next").addEventListener("click", () => moveMonth(1));
+// Deletes only the month shown; other months stay.
 $("rv-clear").addEventListener("click", () => {
-  if (!confirm("Delete every roster saved on this phone? Your calculations and History are not affected.")) return;
-  try { localStorage.removeItem(HIST_KEY); } catch(e){} rvMonth = null; view();
+  const name = $("rv-mon").textContent, Y = rvMonth.getFullYear(), M = rvMonth.getMonth();
+  if (!confirm(`Delete the ${name} roster from this phone? Other months, your calculations and History are not affected.`)) return;
+  try {
+    const a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]").filter(o => {
+      const d = dayOf({start: o.start ? new Date(o.start) : undefined, date: new Date(o.date)});
+      return !(d.getFullYear() === Y && d.getMonth() === M); });
+    a.length ? localStorage.setItem(HIST_KEY, JSON.stringify(a)) : localStorage.removeItem(HIST_KEY);
+  } catch(e){}
+  view();
 });
 
 window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render, view};
