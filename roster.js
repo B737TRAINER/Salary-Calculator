@@ -27,7 +27,9 @@ function rules(ev){
     else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
       e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; } // by default as per the list
     // A simulator session or course where the pilot was the trainee is not paid as block hours.
-    else e.f = {block: sim && !(e.trainee && !e.instr), trg: e.instr};
+    // A simulator duty with no training listed is an instructor duty (paid as block and training hours).
+    else { if (sim && !e.instr && !e.trainee && !(e.codes || []).length) { e.instr = true; e.noDetail = true; }
+      e.f = {block: sim && !(e.trainee && !e.instr), trg: e.instr}; }
   }
   return ev;
 }
@@ -380,7 +382,7 @@ function render(){
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
-      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : e.trainee ? " · trainee (not paid as block)" : ""}`;
+      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : e.noDetail ? " · instructor (no training listed)" : " · instructor") : e.trainee ? " · trainee (not paid as block)" : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : ["block", "sod", "trg"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
