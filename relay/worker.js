@@ -10,7 +10,7 @@
 const APP = "https://b737trainer.github.io";
 const HOSTS = [/(^|\.)icloud\.com$/i, /^calendar\.google\.com$/i, /(^|\.)cae\.com$/i, /(^|\.)airroster\.com$/i];
 
-const REPORT_REPO_DEFAULT = "B737TRAINER/Salary-Calculator";
+const REPORT_REPO_DEFAULT = "B737TRAINER/Salary-Calculator-Reports"; // private
 
 export default {
   async fetch(req, env = {}, ctx) {
