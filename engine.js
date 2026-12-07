@@ -13,7 +13,8 @@
 const RANKS = {
   sc:  {name:"Senior Commander", short:"Sr Commander", base:731042, rates:[7800,8200,8300,8875,9230], lay:2200, intl:150, trg:1950,
         pfm:19189, grm:7692, bonus:180000, store:"srcdr3", trainer:true},
-  cmdr:{name:"Commander", soon:true},
+  cmdr:{name:"Commander", short:"Commander", base:7561404/12, rates:[7800,8200,8300,8875,9230], lay:2200, intl:150, trg:0,
+        pfm:147731/12, grm:59215/12, bonus:132000, store:"aix-cmdr", trainer:false},
   sfo: {name:"Senior First Officer", short:"Senior First Officer", base:(4847851-300000)/12, sr:300000, rates:[4600,4900,5000,5400,5600], lay:1600, intl:120, trg:0,
         pfm:93234/12, grm:37371/12, bonus:60000, store:"aix-sfo", trainer:false},
   fo:  {name:"First Officer", short:"First Officer", base:3303486/12, rates:[3100,3300,3400,3700,3800], lay:1600, intl:120, trg:0,
