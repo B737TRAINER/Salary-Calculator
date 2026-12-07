@@ -98,14 +98,11 @@
   <div id="g-intl" hidden>
    <h2 class="group-h">International allowance</h2>
    <div class="list fields">
-    <div class="field" data-f="usd"><label for="usd">Allowance a day</label>
-     <div class="ctl"><span class="unit pre">$</span><input id="usd" inputmode="decimal" aria-describedby="usd-msg"><span class="unit">/ day</span></div>
-     <div class="fmsg" id="usd-msg" aria-live="polite"></div></div>
     <div class="field" data-f="fx"><label for="fx">Exchange rate</label>
      <div class="ctl"><span class="unit pre">₹</span><input id="fx" inputmode="decimal" aria-describedby="fx-msg"><span class="unit">per $</span></div>
      <div class="fmsg" id="fx-msg" aria-live="polite"></div></div>
    </div>
-   <p class="foot">Paid for each 24 hours abroad. The last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours, so a 30-hour stay is 1.3 days.</p>
+   <p class="foot"><span id="intl-rate"></span> for each 24 hours abroad. The last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours, so a 30-hour stay is 1.3 days.</p>
   </div>
 
   <div id="g-trainer" hidden>

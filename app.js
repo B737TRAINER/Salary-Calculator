@@ -107,6 +107,7 @@ function loadInputs(){
   for (const k of FIELDS){ const el = $(k); if (el) el.value = v[k] ?? ""; }
   const RK = RANKS[rank], R = RK.rates;
   $("sod-rate").textContent = inr(R[0] * 0.65); $("lay-rate").textContent = inr(RK.lay);
+  $("intl-rate").textContent = `${rank === "sc" ? "Captain" : "First Officer"}: $${RK.intl}`;
   $("trg-rate").textContent = inr(RANKS.sc.trg);
   $("g-trainer").hidden = !useOf(rank, sub).trainer;
   $("g-sr").hidden = !RK.sr;
@@ -115,7 +116,7 @@ function loadInputs(){
   $("ded-hint").textContent = `Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)} a month. Variable Pay: annual bonus ${inr(RK.bonus)} ÷ 12 if paid monthly. Tax is a flat estimate.`;
 }
 // The allowance fields show once there are international days (or a rate was entered before).
-function showIntl(){ const v = vals[rank]; $("g-intl").hidden = !(E.amt(v.intl) > 0 || E.amt(v.usd) > 0 || E.amt(v.fx) > 0); }
+function showIntl(){ const v = vals[rank]; $("g-intl").hidden = !(E.amt(v.intl) > 0 || E.amt(v.fx) > 0); }
 function showChecks(chk){
   for (const k of FIELDS){
     const f = document.querySelector(`.field[data-f="${k}"]`); if (!f) continue;
@@ -182,7 +183,7 @@ function renderBreakdown(){
 
   $("b-rates").innerHTML = line("Up to 40 hours", `${inr(RK.base)} fixed`, {small: `Guaranteed, ${inr(R[0])} an hour`}) +
     [["40–70", R[1]], ["70–80", R[2]], ["80–90", R[3]], ["Above 90", R[4]]].map(x => line(`${x[0]} hours`, `${inr(x[1])} / hr`)).join("") +
-    line("SOD", `${inr(r.sodRate)} / hr`, {small: `65% of ${inr(R[0])}`}) + line("Domestic layover", `${inr(RK.lay)} each`) +
+    line("SOD", `${inr(r.sodRate)} / hr`, {small: `65% of ${inr(R[0])}`}) + line("Domestic layover", `${inr(RK.lay)} a night`) + line("International layover", `$${RK.intl} a day`, {small: "For each 24 hours, at your exchange rate"}) +
     (use.trainer ? line("Training", `${inr(RK.trg)} / hr`) : "");
   $("b-rates-note").textContent = `Basic + flying allowance = ${inr(RK.base)} (fixed pay${RK.sr ? " without Service Reward" : ""}, including 40 hrs × ${inr(R[0])}) + hours in each slab × that slab's rate.`;
   const M = E.matrix(rank), near = M.reduce((b, m) => Math.abs(m[0] - r.bh) < Math.abs(b[0] - r.bh) ? m : b);

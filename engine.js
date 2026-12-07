@@ -8,18 +8,19 @@
 // rates = flying allowance per hour for 0–40, 40–70, 70–80, 80–90, 90+ (PAC/SOP/27, from 1 Oct 2026).
 // SOD = 65% of the 0–40 hourly rate. pfm and grm are monthly; bonus and sr are annual.
 // trg = training allowance per instructor hour (0 = not paid for this rank).
+// intl = international layover allowance in USD for each 24 hours (Captain 150, First Officer 120).
 // trainer = whether a fixed monthly trainer allowance applies. sr = annual Service Reward (entered monthly).
 const RANKS = {
-  sc:  {name:"Senior Commander", short:"Sr Commander", base:731042, rates:[7800,8200,8300,8875,9230], lay:2200, trg:1950,
+  sc:  {name:"Senior Commander", short:"Sr Commander", base:731042, rates:[7800,8200,8300,8875,9230], lay:2200, intl:150, trg:1950,
         pfm:19189, grm:7692, bonus:180000, store:"srcdr3", trainer:true},
   cmdr:{name:"Commander", soon:true},
-  sfo: {name:"Senior First Officer", short:"Senior First Officer", base:(4847851-300000)/12, sr:300000, rates:[4600,4900,5000,5400,5600], lay:1600, trg:0,
+  sfo: {name:"Senior First Officer", short:"Senior First Officer", base:(4847851-300000)/12, sr:300000, rates:[4600,4900,5000,5400,5600], lay:1600, intl:120, trg:0,
         pfm:93234/12, grm:37371/12, bonus:60000, store:"aix-sfo", trainer:false},
-  fo:  {name:"First Officer", short:"First Officer", base:3303486/12, rates:[3100,3300,3400,3700,3800], lay:1600, trg:0,
+  fo:  {name:"First Officer", short:"First Officer", base:3303486/12, rates:[3100,3300,3400,3700,3800], lay:1600, intl:120, trg:0,
         pfm:71210/12, grm:28544/12, bonus:60000, store:"aix-fo", trainer:false},
   jfo: {name:"Junior First Officer", soon:true}
 };
-const FIELDS = ["bh","sod","lay","intl","usd","fx","trh","ta","sr","ded","add","tax"];
+const FIELDS = ["bh","sod","lay","intl","fx","trh","ta","sr","ded","add","tax"];
 
 // Accept "85.5", "85:30" (hh:mm). Returns decimal hours; anything unreadable counts as 0.
 function hrs(s){ s = String(s).trim(); if (!s) return 0;
@@ -30,7 +31,7 @@ const amt = s => { const v = parseFloat(String(s).replace(/,/g, "")); return isF
 function defaults(key){
   const RK = RANKS[key];
   const ded = Math.round(RK.pfm) + Math.round(RK.grm);
-  return {bh:"70", sod:"0", lay:"0", intl:"0", usd:"", fx:"", trh:"0", ta:"0", sr:"0", ded:String(ded), add:"0", tax:"33"};
+  return {bh:"70", sod:"0", lay:"0", intl:"0", fx:"", trh:"0", ta:"0", sr:"0", ded:String(ded), add:"0", tax:"33"};
 }
 
 function flying(RK, h){
@@ -46,8 +47,8 @@ function compute(key, v){
   const R = RK.rates, SOD = R[0]*0.65, LAY = RK.lay, TRG = RK.trg;
   const bh = hrs(v.bh), sodh = hrs(v.sod), trh = hrs(v.trh), lay = Math.max(0, Math.floor(amt(v.lay)));
   const srA = RK.sr ? amt(v.sr) : 0, ta = amt(v.ta), ded = amt(v.ded), add = amt(v.add), tax = Math.min(Math.max(amt(v.tax),0),100);
-  // International layovers: days (with the last part-day as 0.3, 0.7 or 1) × allowance in USD a day × rupees per USD.
-  const intl = Math.max(0, amt(v.intl)), usd = Math.max(0, amt(v.usd)), fx = Math.max(0, amt(v.fx)), intlA = intl*usd*fx;
+  // International layovers: days (with the last part-day as 0.3, 0.7 or 1) × the rank's USD a day × rupees per USD.
+  const intl = Math.max(0, amt(v.intl)), usd = RK.intl || 0, fx = Math.max(0, amt(v.fx)), intlA = intl*usd*fx;
   const f = flying(RK, bh), sodA = sodh*SOD, layA = lay*LAY, trgA = RK.trg ? trh*TRG : 0, taA = RK.trainer ? ta : 0;
   const gross = f.total + sodA + layA + intlA + trgA + taA + srA - ded + add, taxA = gross*tax/100, net = gross - taxA;
   return {rank:key, bh, sodh, trh, lay, tax, sodRate:SOD, layRate:LAY, trgRate:TRG,
@@ -82,8 +83,8 @@ function validate(key, v, use){
   if (ls){ if (!/^\d+$/.test(ls)) e.lay = /^-/.test(ls) ? "Layovers can't be negative." : "Enter layovers as a whole number."; else if (+ls > 31) w.lay = "More than 31 layovers in a month. Check the number."; }
   const is = String(v.intl ?? "").trim();
   if (is){ if (!/^\d+(\.\d+)?$/.test(is)) e.intl = "Enter international days as a number, like 1.3."; else if (+is > 31) w.intl = "More than 31 days in a month. Check the number."; }
-  money("usd", "Allowance a day"); money("fx", "Exchange rate");
-  if (!e.intl && amt(v.intl) > 0 && !(amt(v.usd) > 0 && amt(v.fx) > 0)) w.intl = "Enter the allowance a day and the exchange rate below to include this.";
+  money("fx", "Exchange rate");
+  if (!e.intl && amt(v.intl) > 0 && !(amt(v.fx) > 0)) w.intl = "Enter the exchange rate below to include this.";
   if (use.trainer && RK.trainer) money("ta", "Trainer allowance");
   if (RK.sr) money("sr", "Service Reward");
   money("ded", "PF + Gratuity"); money("add", "Variable Pay"); money("tax", "Tax", 100);
