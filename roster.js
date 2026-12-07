@@ -203,11 +203,14 @@ function parseCA2(rows){
     if (!day) continue;
     // crew lists
     const tb = col(r, 170, 300).match(/^(COCKPIT|CABIN) CREW/);
-    if (tb && last && last.kind === "flight"){ last.crew = last.crew || {cockpit: [], cabin: []}; table = {list: last.crew[tb[1] === "COCKPIT" ? "cockpit" : "cabin"], frags: [], members: []}; last._tables = (last._tables || []).concat(table); continue; }
+    if (tb && last && last.kind === "flight"){ // only the pilots are kept; the cabin crew list is read past and dropped
+      last.crew = last.crew || {cockpit: []}; table = {list: tb[1] === "COCKPIT" ? last.crew.cockpit : [], pilots: tb[1] === "COCKPIT", frags: [], members: []};
+      if (table.pilots) last._tables = (last._tables || []).concat(table); continue; }
     if (table && (!lab || /^Crew On Flight/.test(lab)) && !T2.test(col(r, 170, 300))){
       const num = r.items.find(x => x.x >= 170 && x.x < 200 && /^\d+$/.test(x.s)), pos = col(r, 200, 285), nm = col(r, 285, 425);
       if (/^#/.test(col(r, 170, 200))) continue; // column headings
-      if (num && /^[A-Z]{1,4}$/.test(pos)) table.members.push({p: r.p, y: r.y, pos, parts: nm ? [{p: r.p, y: r.y, s: nm}] : []});
+      const sid = table.pilots ? (col(r, 425, 510).match(/^\d{5,10}$/) || [""])[0] : ""; // pilots' staff number, to match a phone directory later
+      if (num && /^[A-Z]{1,4}$/.test(pos)) table.members.push({p: r.p, y: r.y, pos, sid, parts: nm ? [{p: r.p, y: r.y, s: nm}] : []});
       else if (nm && !col(r, 170, 285)) table.frags.push({p: r.p, y: r.y, s: nm});
       continue;
     }
@@ -249,7 +252,7 @@ function parseCA2(rows){
     for (const t of e._tables){
       for (const f of t.frags){ const m = t.members.filter(m => m.p === f.p).sort((a, b) => Math.abs(a.y - f.y) - Math.abs(b.y - f.y))[0]; if (m && Math.abs(m.y - f.y) < 24) m.parts.push(f); }
       for (const m of t.members){ const txt = m.parts.sort((a, b) => a.p - b.p || b.y - a.y).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
-        t.list.push({pos: m.pos, name: txt.replace(/\s*\(DH[A-Z]*\)\s*/i, " ").replace(/^[.,\s]+/, "").trim(), dh: /\(DH[A-Z]*\)/i.test(txt)}); } // (DHP), (DHUP): travelling as deadhead
+        t.list.push(Object.assign(m.sid ? {sid: m.sid} : {}, {pos: m.pos, name: txt.replace(/\s*\(DH[A-Z]*\)\s*/i, " ").replace(/^[.,\s]+/, "").trim(), dh: /\(DH[A-Z]*\)/i.test(txt)})); } // (DHP), (DHUP): travelling as deadhead
     }
     delete e._tables;
   }
@@ -432,7 +435,9 @@ const fmtT = d => d.toLocaleString("en-GB", {day:"numeric", month:"short", hour:
 // Anything newer than the start of a fresh import comes from that import.
 const HIST_KEY = "srcdr-hist";
 // Saves the roster on this phone, with any ticks the pilot changed (layovers are worked out again each time).
-function saveHist(list){ try { localStorage.setItem(HIST_KEY, JSON.stringify(list.filter(e => e.kind !== "stay").map(({f, id, ...r}) => r))); } catch(e){} }
+const pilotsOnly = r => r.crew ? Object.assign(r, {crew: {cockpit: r.crew.cockpit || []}}) : r; // cabin crew names are not kept
+function saveHist(list){ try { localStorage.setItem(HIST_KEY, JSON.stringify(list.filter(e => e.kind !== "stay").map(({f, id, ...r}) => pilotsOnly(r)))); } catch(e){} }
+try { const h = localStorage.getItem(HIST_KEY); if (h && h.includes('"cabin"')) localStorage.setItem(HIST_KEY, JSON.stringify(JSON.parse(h).map(pilotsOnly))); } catch(e){} // rosters saved by v41
 // The same duty in an earlier import: same kind, name and route, within a day.
 const sameDuty = (a, b) => a.kind === b.kind && a.name === b.name && (a.route || "") === (b.route || "") && Math.abs(+new Date(a.date) - +new Date(b.date)) <= DAY;
 function mergeHistory(fresh){
@@ -737,11 +742,60 @@ function flightDetail(e){
   if (e.start && arr){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
   h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
-  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map(c => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(c.name)}${c.dh ? " <small>(Deadhead)</small>" : ""}</b></div>`).join("") : "";
-  if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew") + crew(e.crew.cabin, "Cabin crew");
+  // Crew Access lists "LAST, FIRST": show "First Last"
+  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
+  if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
+  const pilots = (e.crew && e.crew.cockpit) || [];
+  if (pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
   $("fd-body").innerHTML = h; fd.showModal();
+  if (pilots.length && getCode()) phones(pilots);
 }
 $("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });
+// Crew Access lists "LAST, FIRST": names are shown "First Last"
+const cap = w => w.toLowerCase().replace(/(^|[\s\-'.])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+const person = n => { const i = n.indexOf(","); return cap(i < 0 ? n : (n.slice(i + 1) + " " + n.slice(0, i)).replace(/\s+/g, " ").trim()); };
+// Pilots' phone numbers, from the crew phone directory on the relay (needs the crew code).
+// A match by staff number shows the number straight away; matches by name are listed when the name is tapped, with each airline.
+const CODE_KEY = "srcdr-crewcode";
+function getCode(){ try { return localStorage.getItem(CODE_KEY) || ""; } catch(e){ return ""; } }
+const PHONES = new Map(); // answers already fetched while the app is open
+const tel = m => (m.phones || [m.phone]).filter(Boolean).map(p => `<a class="fd-tel" href="tel:${esc(String(p).replace(/[^\d+]/g, ""))}">${esc(p)}</a>`).join("");
+async function phones(pilots){
+  const note = t => { const n = $("fd-note"); if (n){ n.textContent = t; n.hidden = !t; } };
+  const ask = pilots.map(c => ({sid: c.sid || "", name: c.name}));
+  const key = JSON.stringify(ask);
+  let res = PHONES.get(key);
+  if (!res){
+    try {
+      const r = await fetch(RELAY + "/crew", {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({code: getCode(), pilots: ask})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok){ note(r.status === 401 ? "The crew code isn't right. Check it in Settings." : j.error || "Phone numbers aren't available right now."); return; }
+      res = j.pilots || []; PHONES.set(key, res);
+    } catch(e){ note("Phone numbers need an internet connection."); return; }
+  }
+  let any = false;
+  res.forEach((p, i) => {
+    const el = $("fd-ph-" + i); if (!el || !p.matches.length) return; any = true;
+    const byId = p.matches.filter(m => m.by === "id");
+    if (byId.length) el.innerHTML = byId.map(m => `<small class="fd-air">${esc(m.airline)}</small>${tel(m)}`).join("");
+    else el.innerHTML = `<button type="button" class="fd-more" aria-expanded="false">${p.matches.length === 1 ? "1 match by name" : p.matches.length + " matches by name"}: tap to see</button><span class="fd-list" hidden>` +
+      p.matches.map(m => `<span class="fd-pick">${esc(person(m.name))}<small class="fd-air">${esc(m.airline)}</small>${tel(m)}</span>`).join("") + "</span>";
+  });
+  note(any ? "" : "No phone numbers found for these pilots.");
+}
+$("fd-body").addEventListener("click", e => {
+  const row = e.target.closest(".fd-crew"); if (!row || e.target.closest("a")) return;
+  const b = row.querySelector(".fd-more"), l = row.querySelector(".fd-list"); if (!b || !l) return;
+  l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden));
+});
+function showCode(){ const c = getCode(); $("ccstate").textContent = c ? "A crew code is saved on this phone." : "No crew code saved yet."; $("ccdel").hidden = !c; }
+$("ccsave").addEventListener("click", () => {
+  const v = $("ccode").value.trim().toUpperCase();
+  if (!v){ if (window.toast) toast("Type the crew code first."); return; }
+  try { localStorage.setItem(CODE_KEY, v); } catch(e){} $("ccode").value = ""; PHONES.clear(); showCode(); if (window.toast) toast("Crew code saved.");
+});
+$("ccdel").addEventListener("click", () => { try { localStorage.removeItem(CODE_KEY); } catch(e){} PHONES.clear(); showCode(); if (window.toast) toast("Crew code removed."); });
+showCode();
 $("fd-x").addEventListener("click", () => $("fd").close());
 $("fd").addEventListener("click", e => { if (e.target === $("fd")) $("fd").close(); });
 // Totals for the month shown, worked out as on the import screen (flights count on their UTC date).

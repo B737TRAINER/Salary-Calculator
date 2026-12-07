@@ -8,6 +8,12 @@
 //               B737TRAINER/Salary-Calculator-Reports collect the reports and file them together
 //               as one GitHub issue a day. The job proves who it is with GitHub's own sign-in token (OIDC),
 //               so no password or token is stored anywhere.
+// POST /crew    the app asks for the phone numbers of the pilots on one flight. It must send the crew code;
+//               each phone (by a hash of its address) may ask 60 times an hour and get the code wrong 10 times an hour.
+//               Only the pilots asked about are answered, never the whole directory.
+// POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
+//               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
+//               The directory is never in this public repository.
 // Only the app's website may send reports or use the calendar relay.
 const APP = "https://b737trainer.github.io";
 const HOSTS = [/(^|\.)icloud\.com$/i, /^calendar\.google\.com$/i, /(^|\.)cae\.com$/i, /(^|\.)airroster\.com$/i];
@@ -23,6 +29,11 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
     const path = new URL(req.url).pathname;
     if (path === "/reports" || path === "/reports/ack") return collect(req, env, path);
+    if (path === "/directory/load"){
+      if (req.method !== "POST" || !(await githubJob(req))) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401, headers: { "Content-Type": "application/json" } });
+      if (!env.CREWBOOK) return new Response("No storage", { status: 500 });
+      return book(env).fetch("https://book/load", { method: "POST", body: await req.text() });
+    }
     const origin = req.headers.get("Origin");
     if (origin && origin !== APP) return new Response("Forbidden", { status: 403 });
     if (req.method === "POST" && path === "/report") {
@@ -31,6 +42,13 @@ export default {
       const job = fileReport(req, env, text).catch(() => {});
       if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
       return new Response(null, { status: 204, headers: cors });
+    }
+    if (req.method === "POST" && path === "/crew") {
+      if (origin !== APP || !env.CREWBOOK) return new Response("Forbidden", { status: 403, headers: cors });
+      const body = await req.text(); if (body.length > 4000) return new Response("Too long", { status: 413, headers: cors });
+      const ip = await hash(req.headers.get("CF-Connecting-IP") || "?");
+      const r = await book(env).fetch("https://book/find", { method: "POST", body: JSON.stringify({ ip, q: body }) });
+      return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
     }
     if (req.method !== "GET") return new Response("Method not allowed", { status: 405, headers: cors });
 
@@ -145,6 +163,62 @@ export class ReportBox {
       const sigs = await this.storage.list({ prefix: "s:" }), old = [...sigs].filter(([, v]) => Date.now() - v.at > 3600e3).map(([k]) => k);
       if (old.length) await this.storage.delete(old.slice(0, 128));
       return json({ ok: true });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+}
+
+// ---------- Pilots' phone directory ----------
+const book = env => env.CREWBOOK.get(env.CREWBOOK.idFromName("crew"));
+const normId = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
+const TITLES = new Set(["capt", "captain", "mr", "ms", "mrs", "miss", "dr", "fo", "sfo", "jfo", "cdr", "sr", "cmdr"]);
+const words = n => String(n || "").toLowerCase().replace(/\(.*?\)/g, " ").split(/[^a-z]+/).filter(w => w.length > 1 && !TITLES.has(w));
+// A name matches when all the words of the shorter name (at least two) are in the longer one, in any order.
+const sameName = (a, b) => { const [s, l] = a.length <= b.length ? [a, b] : [b, a]; return s.length >= 2 && s.every(w => l.includes(w)); };
+const exactName = (a, b) => a.length === b.length && sameName(a, b);
+// Exact names (same words, any order) first; a shorter or longer form of the name only when there is no exact one.
+const byName = (people, w) => { const ex = people.filter(p => exactName(w, p.w)); return (ex.length ? ex : people.filter(p => sameName(w, p.w))).slice(0, 8); };
+async function sha(s) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+export class CrewBook {
+  constructor(state) { this.storage = state.storage; this.people = null; }
+  async all() {
+    if (this.people) return this.people;
+    const parts = await this.storage.list({ prefix: "p:" }); this.people = [];
+    for (const [, v] of parts) this.people.push(...v);
+    this.people.forEach(p => { p.w = words(p.name); p.k = (p.ids || []).map(normId).filter(Boolean); });
+    return this.people;
+  }
+  async fetch(req) {
+    const u = new URL(req.url), json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
+    if (u.pathname === "/load") { // {code_sha256, people: [{ids: [...], name, airline, phone}]}
+      const d = await req.json();
+      if (!/^[0-9a-f]{64}$/.test(d.code_sha256 || "") || !Array.isArray(d.people)) return json({ error: "Bad directory" }, 400);
+      const phonesOf = p => (Array.isArray(p.phones) ? p.phones : [p.phone]).filter(Boolean).map(x => String(x).slice(0, 30)).slice(0, 4);
+      const people = d.people.filter(p => p && p.name && phonesOf(p).length).map(p => ({ ids: (Array.isArray(p.ids) ? p.ids : [p.ids]).filter(Boolean).map(String).slice(0, 4), name: String(p.name).slice(0, 80), airline: String(p.airline || "").slice(0, 60), phones: phonesOf(p) }));
+      await this.storage.delete([...(await this.storage.list({ prefix: "p:" })).keys()]);
+      for (let i = 0, n = 0; i < people.length; i += 400, n++) await this.storage.put("p:" + String(n).padStart(4, "0"), people.slice(i, i + 400));
+      await this.storage.put("code", d.code_sha256); this.people = null;
+      return json({ ok: true, people: people.length });
+    }
+    if (u.pathname === "/find") {
+      const { ip, q } = await req.json(); let ask;
+      try { ask = JSON.parse(q); } catch { return json({ error: "Bad request" }, 400); }
+      const hour = Math.floor(Date.now() / 3600e3), useK = "u:" + ip + ":" + hour, badK = "b:" + ip + ":" + hour;
+      const used = (await this.storage.get(useK)) || 0, bad = (await this.storage.get(badK)) || 0;
+      if (used >= 60 || bad >= 10) return json({ error: "Too many requests. Try again in an hour." }, 429);
+      await this.storage.put(useK, used + 1);
+      if (Math.random() < 0.05) { const old = [...(await this.storage.list({ prefix: "u:" })).keys(), ...(await this.storage.list({ prefix: "b:" })).keys()].filter(k => +k.split(":").pop() < hour); for (let i = 0; i < old.length; i += 128) await this.storage.delete(old.slice(i, i + 128)); }
+      const code = await this.storage.get("code");
+      if (!code || await sha(String(ask.code || "").trim().toUpperCase()) !== code) { await this.storage.put(badK, bad + 1); return json({ error: "The crew code isn't right." }, 401); }
+      const people = await this.all(), out = [];
+      for (const a of (Array.isArray(ask.pilots) ? ask.pilots : []).slice(0, 6)) {
+        const id = normId(a.sid), w = words(a.name);
+        const byId = id ? people.filter(p => p.k.includes(id)) : [];
+        const found = byId.length ? byId.map(p => ({ by: "id", p })) : w.length >= 2 ? byName(people, w).map(p => ({ by: "name", p })) : [];
+        out.push({ sid: a.sid || "", name: a.name || "", matches: found.map(({ by, p }) => ({ by, name: p.name, airline: p.airline, phones: p.phones })) });
+      }
+      return json({ pilots: out });
     }
     return new Response("Not found", { status: 404 });
   }

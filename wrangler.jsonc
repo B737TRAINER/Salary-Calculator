@@ -6,6 +6,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   // Error reports wait here until the reports repository's scheduled job collects them (free plan: SQLite storage).
-  "durable_objects": { "bindings": [{ "name": "REPORTS", "class_name": "ReportBox" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportBox"] }]
+  // The pilots' phone directory (loaded from the private reports repository) lives in the CrewBook.
+  "durable_objects": { "bindings": [{ "name": "REPORTS", "class_name": "ReportBox" }, { "name": "CREWBOOK", "class_name": "CrewBook" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportBox"] }, { "tag": "v2", "new_sqlite_classes": ["CrewBook"] }]
 }

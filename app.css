@@ -463,3 +463,10 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .fd-crew{grid-template-columns:3.5em minmax(0,1fr)}
 .fd-crew small{color:var(--text2);font-weight:400}
 #fd-body{max-height:65vh;overflow-y:auto}
+.fd-ph{display:block}
+.fd-air{display:block;font-size:.74rem;font-weight:400;color:var(--text2);margin-top:2px}
+.fd-tel{display:inline-block;margin-top:2px;color:var(--accent,#0a84ff);font-weight:500;text-decoration:none}
+.fd-more{display:block;margin-top:4px;padding:0;border:0;background:none;color:var(--accent,#0a84ff);font-size:.82rem;cursor:pointer;text-align:left}
+.fd-list{display:block}
+.fd-pick{display:block;padding:8px 0 4px;border-top:.5px solid var(--sep);margin-top:6px}
+.fd-note{margin:10px 0 0}
