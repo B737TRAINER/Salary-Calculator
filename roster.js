@@ -25,7 +25,7 @@ function rules(ev){
     if (e.kind === "stay") e.f = {lay: !e.intl, intl: e.intl};
     else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
     else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
-      e.fixed = fixedFor(e); e.basis = e.fixed != null ? "fixed" : "actual"; }
+      e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; } // by default as per the list
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
@@ -364,9 +364,8 @@ function amountTxt(e){
 }
 // Both block times for a flight, with a tick on the one that counts for pay.
 function basisCell(e){
-  const opt = (b, label, m) => { const on = e.basis === b, v = m != null ? hm(m) : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed";
-    return `<span class="basis${on ? " on" : ""}"><i aria-hidden="true">${on ? "✓" : ""}</i>${label} ${v}${on ? '<span class="vh"> (used)</span>' : ""}</span>`; };
-  return `<div class="bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
+  const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
+  return `<div class="chks bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
 function render(){
   const list = inRange();
@@ -473,6 +472,7 @@ $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) lo
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id;
+  if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; render(); return; } // picked by hand
   if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
   if (e.target.checked && (k === "lay" || k === "intl")) ev.f[k === "lay" ? "intl" : "lay"] = false; // a stay is either domestic or international
   render(); } });
