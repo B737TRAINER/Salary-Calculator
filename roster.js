@@ -26,9 +26,7 @@ function rules(ev){
     else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
     else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
       e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; } // by default as per the list
-    // A simulator duty with no training listed is an instructor duty (paid as block and training hours).
-    else { if (sim && !e.instr && !e.trainee && !(e.codes || []).length) { e.instr = true; e.noDetail = true; }
-      e.f = {block: sim, trg: e.instr}; }
+    else e.f = {block: sim, trg: e.instr};
   }
   return ev;
 }
@@ -136,7 +134,7 @@ function parse(lines){
         e.start = wall(Y, M, D, +t[1], +t[2], route[1]);
         e.arr = wall(Y, M, D, +t[3], +t[4], route[2], t[5] || (+t[3]*60 + +t[4]) < (+t[1]*60 + +t[2]) ? 1 : 0);
         e.date = utcDay(e.start); } }
-    else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; e.trainee = !instr && /\btrainee\b/i.test(rest); }
+    else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
     else continue;
     e.id = ev.length; ev.push(e);
@@ -168,10 +166,9 @@ function parseICS(text){
       if (d){ day = [+d[3], MON3[d[2]], +d[1]]; continue; }
       if (!day) continue;
       const ci = l.match(/^Check-in\s+\d{1,2}:\d{2}\s+([A-Z]{3})\b/); if (ci) checkin[ci[1]] = (checkin[ci[1]] || 0) + 1;
-      const tr = l.match(/^trainings:\s*(?:\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+)?([A-Z0-9_\-]+)(?:\s+(instructor|trainee)\b)?/i);
-      const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)(?:\s+(instructor|trainee)\b)?/i);
-      if ((tr || extra) && last){ const m = tr || extra; if (m[2]) { if (/^instructor$/i.test(m[2])) last.instr = true; else last.trainee = true; }
-        if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
+      const tr = l.match(/^trainings:\s*(?:\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+)?([A-Z0-9_\-]+)(?:\s+(instructor)\b)?/i);
+      const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)(?:\s+(instructor)\b)?/i);
+      if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
       const f = l.match(FL);
       if (!f && /\b[A-Z]{3}\s*(?:-|–|→)\s*[A-Z]{3}\b/.test(l) && /\d{1,2}:\d{2}/.test(l)) unread.push(sum + " | " + l);
       if (f){
@@ -381,7 +378,7 @@ function render(){
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
-      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : e.noDetail ? " · instructor (no training listed)" : " · instructor") : ""}`;
+      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : ["block", "sod", "trg"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
