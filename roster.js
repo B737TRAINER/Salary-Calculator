@@ -13,6 +13,15 @@ const isIndia = s => !s || INDIA.has(s);
 const OFFW = /^(Off|Day Off|Standby|Reserve|Leave|W-OFF|GOFF)$/i;
 const offItem = (word, code) => { code = (code || "").trim();
   const w = /^(Reserve|Standby)$/i.test(word) ? "Standby" : /Leave/i.test(word) || /^(PL|SL|CL|EL|UCL|ML|LWP)$/i.test(code) ? "Leave" : "Off"; return {kind:"off", name: w + (code && code.toUpperCase() !== w.toUpperCase() ? " (" + code + ")" : ""), route:"", role:"", instr:false, codes:[], stn:"", cat:"none"}; };
+// The role on a flight; a deadhead (DHP, DH, DEADHEAD, PAX, POSITIONING) is shown as DHP.
+const roleOf = r => !r ? "" : /^(DH|DEADHEAD|PAX|POSITIONING)/i.test(r) ? "DHP" : r.length > 4 ? "" : r;
+// An off, standby or leave lasting more than one day is shown on each day it covers, as on the roster.
+function offDays(e, startMin, mins, day0){ // day0: the local date it starts; startMin: minutes after midnight
+  const n = Math.max(1, Math.ceil((startMin + mins) / 1440)), out = [];
+  for (let k = 0; k < n; k++){ const d = new Date(day0.getFullYear(), day0.getMonth(), day0.getDate() + k);
+    out.push(Object.assign({}, e, {date: d, start: k ? d : e.start, mins: k ? 0 : e.mins})); }
+  return out;
+}
 // A flight number: an airline code with at least one letter (IX, AI, 6E, G8) and the number.
 const FNUM = /^(?:[A-Z][A-Z0-9]|\d[A-Z])\s?\d{1,4}[A-Z]?$/;
 const DAY = 864e5;
@@ -138,7 +147,7 @@ function parse(lines){
     const ft = l.match(/Flight\s*Time:?\s*(\d+)\s*:\s*(\d{2})/i);
     const instr = /\binstructor\b/i.test(rest), trn = /\b(trainee|training|check|LIFUS|line\s*training)\b/i.test(rest.replace(/Flight\s*Time.*/i, ""));
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
-    const role = route ? ((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,3})\b/) || [])[1] || "") : "";
+    const role = route ? roleOf((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,})\b/) || [])[1]) : "";
     const e = {date, name, stn, instr, trn, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
     if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = "block";
       if (route){ const Y = date.getFullYear(), M = date.getMonth(), D = date.getDate();
@@ -154,6 +163,7 @@ function parse(lines){
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
     else if (OFFW.test(name.replace(/\s*\(.*$/, ""))){ Object.assign(e, offItem(name.replace(/\s*\(.*$/, ""), (name.match(/\(([^)]+)\)/) || [])[1]), {mins}); }
     else continue;
+    if (e.kind === "off"){ for (const o of offDays(e, +t[1]*60 + +t[2], mins, date)) ev.push(o); continue; }
     e.id = ev.length; ev.push(e);
   }
   const base = Object.entries(bases).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -169,7 +179,7 @@ function parseICS(text){
   const unfolded = text.replace(/\r?\n[ \t]/g, "");
   const ev = [], unread = [], raw = [], checkin = {};
   // A flight line: optional airline code, number, times (with optional A/E marks or +days), route, role.
-  const FL = /^(?:([A-Z][A-Z0-9]|\d[A-Z])\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
+  const FL = /^(?:([A-Z][A-Z0-9]|\d[A-Z])\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,})?/;
   for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
     const before = ev.length;
     const sum = ((block.match(/^SUMMARY:(.*)$/m) || [])[1] || "").trim();
@@ -191,7 +201,7 @@ function parseICS(text){
       if (f){
         let mins = (+f[5]*60 + +f[6]) - (+f[3]*60 + +f[4]) + (f[7] ? 1440 * +f[7] : 0);
         if (mins < 0) mins += 1440;
-        last = {start: at(+f[3], +f[4]), arr: new Date(+at(+f[3], +f[4]) + mins * 60000), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: f[10] || "", mins, instr:false, codes:[], stn: f[8], cat:"block"};
+        last = {start: at(+f[3], +f[4]), arr: new Date(+at(+f[3], +f[4]) + mins * 60000), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: roleOf(f[10]), mins, instr:false, codes:[], stn: f[8], cat:"block"};
         ev.push(last); continue;
       }
       const t = l.match(/^(\S+)\s+(\d{1,2}):(\d{2})\s+(\d{1,2}):(\d{2})(?:\/\+(\d))?\s*(.*)$/);
@@ -199,10 +209,10 @@ function parseICS(text){
       const start = at(+t[2], +t[3]);
       let mins = (+t[4]*60 + +t[5]) - (+t[2]*60 + +t[3]) + (t[6] ? 1440 * +t[6] : 0);
       if (mins < 0) mins += 1440;
-      const rest = t[7], route = rest.match(/^([A-Z]{3})\s*-\s*([A-Z]{3})\s*([A-Z]{2,3})?/);
+      const rest = t[7], route = rest.match(/^([A-Z]{3})\s*-\s*([A-Z]{3})\s*([A-Z]{2,})?/);
       last = null;
       if (/^\d{2,4}[A-Z]?$/.test(t[1]) && route){
-        last = {start, arr: new Date(+start + mins * 60000), kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: route[3] || "", mins, instr:false, codes:[], stn: route[1]};
+        last = {start, arr: new Date(+start + mins * 60000), kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: roleOf(route[3]), mins, instr:false, codes:[], stn: route[1]};
         last.cat = "block";
       } else if (/^Ground$/i.test(t[1])){
         last = {start, kind:"ground", name:"Ground (" + (((rest.match(/\b([A-Z][A-Z0-9_]*DUTY|[A-Z][A-Z0-9_]{2,})\s*$/) || [])[1]) || "GROUND") + ")", route:"", role:"", mins, instr:false, codes:[], stn:(rest.match(/^[A-Z]{3}/) || [""])[0]};
@@ -211,6 +221,11 @@ function parseICS(text){
       } else if (OFFW.test(t[1])){ // dated by the local day it starts
         last = Object.assign(offItem(t[1], (rest.match(/([A-Z][A-Z0-9_\-]*)\s*$/) || [])[1]), {start, mins, utc:false});
       }
+      if (last && last.kind === "off"){ const s = last.start, d0 = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+        // the "/+1" after an off time counts local days, so use the calendar entry's own end where it is just this off
+        const end = /^(OFF|LEAVE|STANDBY|RESERVE)\b/i.test(sum) && icsTime((block.match(/^DTEND[^:]*:(.*)$/m) || [])[1]);
+        const len = end && end > s ? Math.round((end - s) / 60000) : mins;
+        for (const o of offDays(last, s.getHours() * 60 + s.getMinutes(), len, d0)) ev.push(o); last = null; continue; }
       if (last) ev.push(last);
     }
     // A flying duty where no flight could be read: keep its text so the pilot can send it for support.
