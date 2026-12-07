@@ -298,6 +298,13 @@
  </div>
  <p class="foot">Everything you enter stays on this device. Nothing is uploaded.</p>
 
+ <h2 class="group-h">App version</h2>
+ <div class="list">
+  <div class="row"><span class="row-main"><span>Version <span id="ver-now"></span></span><small id="ver-state">Checking for updates…</small></span></div>
+  <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
+  <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main">Update to version <span id="ver-new"></span></span></button>
+ </div>
+
  <h2 class="group-h">How pay is worked out</h2>
  <div class="card prose">
   <p><b>Fixed pay</b> is the yearly Total Fixed Pay ÷ 12. It already includes 40 hours of guaranteed flying.</p>
@@ -312,11 +319,13 @@
  <div class="card prose">
   <p><b>iPhone and iPad:</b> open this page in Safari, tap Share, then Add to Home Screen.</p>
   <p><b>Android:</b> open it in Chrome, tap ⋮, then Add to Home screen.</p>
-  <p>Open it once with internet. After that it works offline and updates itself.</p>
+  <p>Open it once with internet. After that it works offline. When a new version is ready, an Update available message appears: tap Update to install it.</p>
  </div>
 </section>
 
 </main>
+
+<div class="upd" id="upd" role="status" hidden><span><b>Update available</b><small>Version <span id="upd-v"></span></small></span><button type="button" class="pill solid" id="upd-go">Update</button><button type="button" class="upd-x" id="upd-x" aria-label="Later">×</button></div>
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">
@@ -394,6 +403,5 @@
 <script src="app.js"></script>
 <script src="fixedblock.js"></script>
 <script src="roster.js"></script>
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>

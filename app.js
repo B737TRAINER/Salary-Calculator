@@ -498,5 +498,50 @@ $("del-hist").addEventListener("click", async () => {
 applyTheme(store.raw("aix-theme"));
 $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
+// ---------- App version and updates ----------
+// A new version is downloaded in the background; it is used once the pilot taps Update.
+const APP_VERSION = 31; // keep the same as the version in sw.js
+let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
+$("ver-now").textContent = APP_VERSION;
+function swVersion(sw){ return new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); try { sw.postMessage({type: "version"}, [ch.port2]); } catch(e){ res(null); } setTimeout(() => res(null), 3000); }); }
+function showUpdate(){
+  const on = !!newVer;
+  $("upd").hidden = !on || updHidden; $("upd-v").textContent = newVer || ""; $("ver-go").hidden = !on; $("ver-new").textContent = newVer || "";
+  $("ver-state").textContent = on ? `Version ${newVer} is ready to install.` : navigator.onLine === false ? "You're offline. Connect to check for updates." : "You have the latest version.";
+}
+async function onWaiting(sw){
+  if (!sw) return;
+  const v = await swVersion(sw);
+  if (v != null && v <= APP_VERSION){ sw.postMessage({type: "update"}); return; } // already running these files: switch over quietly
+  waitingSW = sw; newVer = v || APP_VERSION + 1; showUpdate();
+}
+function applyUpdate(){
+  haptic(); wantReload = true;
+  if (waitingSW) waitingSW.postMessage({type: "update"}); else location.reload();
+  setTimeout(() => location.reload(), 4000); // in case the switch-over isn't reported
+}
+async function checkUpdate(manual){
+  if (!swReg){ if (manual) toast(navigator.onLine === false ? "You're offline" : "Updates aren't available in this browser"); return; }
+  if (manual){ $("ver-state").textContent = "Checking for updates…"; updHidden = false; }
+  try { await swReg.update(); } catch(e){}
+  setTimeout(() => { if (swReg.waiting) onWaiting(swReg.waiting); else if (!swReg.installing) showUpdate(); if (manual && !newVer && !swReg.installing) toast("You have the latest version"); }, 800);
+}
+if ("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (wantReload) location.reload(); });
+  addEventListener("load", async () => {
+    try { swReg = await navigator.serviceWorker.register("sw.js"); } catch(e){ $("ver-state").textContent = "Updates aren't available in this browser."; return; }
+    swReg.addEventListener("updatefound", () => { const w = swReg.installing; if (!w) return;
+      $("ver-state").textContent = "Downloading an update…";
+      w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) onWaiting(w); else if (w.state === "activated" || w.state === "redundant") showUpdate(); }); });
+    if (swReg.waiting) onWaiting(swReg.waiting); else checkUpdate(false);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
+  setInterval(() => checkUpdate(false), 30 * 60000);
+} else $("ver-state").textContent = "Updates aren't available in this browser.";
+$("upd-go").addEventListener("click", applyUpdate);
+$("ver-go").addEventListener("click", applyUpdate);
+$("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });
+$("ver-check").addEventListener("click", () => checkUpdate(true));
+
 window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
 })();
