@@ -419,3 +419,6 @@ dialog p:empty{display:none}
 .switch:checked{background:#34c759}.switch:checked::after{transform:translateX(20px)}
 .switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #rep-row{cursor:pointer}#rep-row small{display:block;margin-top:2px}
+/* Off, standby and leave rows: shown as on the roster, not paid */
+tr.unpaid td{color:var(--text2)}
+@media (max-width:600px){.stack tr.unpaid td:empty{display:none}}

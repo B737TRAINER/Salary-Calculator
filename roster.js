@@ -9,6 +9,12 @@ const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover", intl:"Int
 // Indian airports. A stay at any other station is an international layover.
 const INDIA = new Set(("AGR AGX AIP AJL AMD ATQ AYJ BBI BDQ BEK BEP BHJ BHO BHU BKB BLR BOM BUP CBD CCJ CCU CDP CJB CNN COH COK DBR DED DEL DGH DHM DIB DIU DMU GAU GAY GBI GDB GOI GOP GOX GWL HBX HDD HDO HGI HJR HSR HSS HYD IDR IMF ISK IXA IXB IXC IXD IXE IXG IXH IXI IXJ IXK IXL IXM IXN IXP IXQ IXR IXS IXT IXU IXV IXW IXY IXZ JAI JDH JGA JGB JLG JLR JRG JRH JSA KBK KJB KLH KNU KQH KTU KUU LDA LKO LUH MAA MOH MYQ MZU NAG NDC NMB NMI NVY PAB PAT PBD PGH PNQ PNY PUT PYB PYG RAJ RDP REW RJA RMD RPR RQY RRK RUP SAG SDW SHL SLV SSE STV SXR SXV TCR TEI TEZ TIR TJV TNI TRV TRZ UDR VDY VGA VNS VTZ WGC ZER").split(" "));
 const isIndia = s => !s || INDIA.has(s);
+// Off, standby and leave: listed like the roster, but not paid. Reserve is shown as Standby.
+const OFFW = /^(Off|Day Off|Standby|Reserve|Leave|W-OFF|GOFF)$/i;
+const offItem = (word, code) => { code = (code || "").trim();
+  const w = /^(Reserve|Standby)$/i.test(word) ? "Standby" : /Leave/i.test(word) || /^(PL|SL|CL|EL|UCL|ML|LWP)$/i.test(code) ? "Leave" : "Off"; return {kind:"off", name: w + (code && code.toUpperCase() !== w.toUpperCase() ? " (" + code + ")" : ""), route:"", role:"", instr:false, codes:[], stn:"", cat:"none"}; };
+// A flight number: an airline code with at least one letter (IX, AI, 6E, G8) and the number.
+const FNUM = /^(?:[A-Z][A-Z0-9]|\d[A-Z])\s?\d{1,4}[A-Z]?$/;
 const DAY = 864e5;
 const utcDay = t => new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); // flights count on their UTC date
 // Times read as the local clock at a station: Indian stations are 5:30 ahead of UTC. Abroad the offset isn't known,
@@ -26,6 +32,7 @@ function rules(ev){
     else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
     else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
       e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; } // by default as per the list
+    else if (e.kind === "off") e.f = {}; // off, standby and leave: shown as on the roster, not paid
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
@@ -36,7 +43,9 @@ function rules(ev){
 const FB = window.FIXED_BLOCK || {sectors: {}, from: "9999"};
 const routeKey = e => (e.route || "").replace("–", "-");
 const aiKey = e => { const n = (e.name || "").replace(/\s/g, "").match(/^AI(\d{1,4})[A-Z]?$/i); return n ? "AI" + n[1].padStart(4, "0") + " " + routeKey(e) : null; };
-const listedFor = e => { const k = aiKey(e); return k ? (FB.ai || {})[k] : FB.sectors[routeKey(e)]; }; // AI flights: Air India list only; others: IX list
+const otherAirline = e => { const c = (e.name || "").match(/^([A-Z][A-Z0-9]|\d[A-Z])\s?\d/); return !!c && c[1] !== "IX" && c[1] !== "AI"; };
+// AI flights: Air India list only; IX flights: IX list; other airlines (deadheads): actual block
+const listedFor = e => { const k = aiKey(e); return k ? (FB.ai || {})[k] : otherAirline(e) ? undefined : FB.sectors[routeKey(e)]; };
 function fixedFor(e){ const m = listedFor(e); return m != null && ymd(e.date) >= FB.from ? m : null; }
 const paid = e => e.kind === "flight" && e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins; // minutes that count for pay
 
@@ -136,8 +145,14 @@ function parse(lines){
         e.start = wall(Y, M, D, +t[1], +t[2], route[1]);
         e.arr = wall(Y, M, D, +t[3], +t[4], route[2], t[5] || (+t[3]*60 + +t[4]) < (+t[1]*60 + +t[2]) ? 1 : 0);
         e.date = utcDay(e.start); } }
+    else if (route && FNUM.test(name)){ // a flight with no flight time, such as a deadhead
+      const Y = date.getFullYear(), M = date.getMonth(), D = date.getDate();
+      Object.assign(e, {kind:"flight", mins, cat:"block", name: name.replace(/\s/g, ""), start: wall(Y, M, D, +t[1], +t[2], route[1])});
+      e.arr = new Date(+e.start + mins * 60000); e.date = utcDay(e.start);
+      if (!/^DH/.test(role) && /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(rest)) e.role = "DHP"; }
     else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
+    else if (OFFW.test(name.replace(/\s*\(.*$/, ""))){ Object.assign(e, offItem(name.replace(/\s*\(.*$/, ""), (name.match(/\(([^)]+)\)/) || [])[1]), {mins}); }
     else continue;
     e.id = ev.length; ev.push(e);
   }
@@ -154,7 +169,7 @@ function parseICS(text){
   const unfolded = text.replace(/\r?\n[ \t]/g, "");
   const ev = [], unread = [], raw = [], checkin = {};
   // A flight line: optional airline code, number, times (with optional A/E marks or +days), route, role.
-  const FL = /^(?:([A-Z]{2})\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
+  const FL = /^(?:([A-Z][A-Z0-9]|\d[A-Z])\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
   for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
     const before = ev.length;
     const sum = ((block.match(/^SUMMARY:(.*)$/m) || [])[1] || "").trim();
@@ -193,6 +208,8 @@ function parseICS(text){
         last = {start, kind:"ground", name:"Ground (" + (((rest.match(/\b([A-Z][A-Z0-9_]*DUTY|[A-Z][A-Z0-9_]{2,})\s*$/) || [])[1]) || "GROUND") + ")", route:"", role:"", mins, instr:false, codes:[], stn:(rest.match(/^[A-Z]{3}/) || [""])[0]};
       } else if (/^Hotel$/i.test(t[1])){
         last = {start, kind:"hotel", name:"Hotel", route:"", role:"", mins:0, instr:false, codes:[], stn:(sum.match(/\(([A-Z]{3})\)/) || [, ""])[1], cat:"lay"};
+      } else if (OFFW.test(t[1])){ // dated by the local day it starts
+        last = Object.assign(offItem(t[1], (rest.match(/([A-Z][A-Z0-9_\-]*)\s*$/) || [])[1]), {start, mins, utc:false});
       }
       if (last) ev.push(last);
     }
@@ -244,11 +261,14 @@ function parseGenericICS(text){
     const sby = /\b(T?SBY\d*|STANDBY|RESERVE)\b/i.test(all);
     const RT = /\b([A-Z]{3})\s*(?:-|–|→|to)\s*([A-Z]{3})\b/;
     const rt = sum.match(RT) || all.match(RT);
-    const fnum = ((desc.match(/Flight Number:\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)/i) || [])[1] || (sum.match(/\b([A-Z]{2}\s?\d{2,4}[A-Z]?|\d{3,4})\b/) || [])[1] || "").replace(/\s/g, "");
+    const fnum = ((desc.match(/Flight Number:\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)/i) || [])[1] || (sum.match(/\b((?:[A-Z][A-Z0-9]|\d[A-Z])\s?\d{2,4}[A-Z]?|\d{3,4})\b/) || [])[1] || "").replace(/\s/g, "");
     const codes = [...desc.matchAll(/Training Code:\s*([A-Z0-9_\-]+)/gi)].map(m => m[1]);
     let e = null;
     if (/\b(hotel|layover)\b/i.test(sum)) e = {kind:"hotel", name:"Hotel", mins:0, cat:"lay", stn:(sum.match(/\(([A-Z]{3})\)/) || [, ""])[1]};
-    else if (sby || /\b(check.?in|check.?out|leave|day off|off|w-off|report|release)\b/i.test(sum)) e = null;
+    else if (sby) e = offItem("Standby", (all.match(/\b(T?SBY\d*)\b/i) || [])[1]);
+    else if (/\bleave\b/i.test(sum)) e = offItem("Leave", (sum.match(/\(([A-Z]{1,4})\)/) || [])[1]);
+    else if (/\b(day off|off|w-off|goff)\b/i.test(sum)) e = offItem("Off", (sum.match(/\b(W-OFF|GOFF)\b/i) || [])[1]);
+    else if (/\b(check.?in|check.?out|report|release)\b/i.test(sum)) e = null;
     else if (rt && (fnum || /\bflight\b/i.test(sum)) && !/\b(SIM|TRAINING|GROUND)\b/i.test(sum))
       e = {kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], stn:rt[1], arr: en || new Date(+st + mins * 60000), role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh};
     else if (/\b(SIM|SIM_DUTY|TRAINING|FFS)\b/i.test(sum)) e = {kind:"ground", name:"Ground (SIM_DUTY)", mins, instr: instr || /SIM/i.test(sum), assumed: !instr};
@@ -272,19 +292,22 @@ function parseAR(lines){
     if (!day) continue;
     const c = l.match(/^◦\s*(.+?)(?:\s+—\s+Venue.*)?$/);
     if (c && last && last.kind !== "hotel"){ const n = c[1].trim(); if (n && !last.codes.includes(n)) last.codes.push(n); continue; }
-    const t = l.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})\s+LT\s+(.*)$/);
+    const t = l.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})\s+(?!UTC\b)(?:LT\s+)?(\S.*)$/);
     if (!t) continue;
     const s0 = +t[1]*60 + +t[2]; let mins = (+t[3]*60 + +t[4]) - s0; if (mins < 0) mins += 1440;
     const date = new Date(day[0], day[1], day[2] + (s0 < dutyStart ? 1 : 0));
     const rest = t[5]; last = null;
-    const f = rest.match(/^([A-Z0-9]{2}\d{1,4}[A-Z]?)\b.*?([A-Z]{3})\s*→\s*([A-Z]{3})\b(.*?)(\d{1,2}):(\d{2}):\d{2}\s*$/);
+    const f = rest.match(/^([A-Z0-9]{2}\d{1,4}[A-Z]?)\b.*?([A-Z]{3})\s*→\s*([A-Z]{3})\b(.*?)(?:(\d{1,2}):(\d{2}):\d{2})?\s*$/);
     if (f){
       const dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(rest);
       const e0 = +t[3]*60 + +t[4], Y = date.getFullYear(), M = date.getMonth(), D = date.getDate(), start = wall(Y, M, D, +t[1], +t[2], f[2]);
-      last = {date: utcDay(start), start, arr: wall(Y, M, D, +t[3], +t[4], f[3], e0 < s0 ? 1 : 0), kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: +f[5]*60 + +f[6], instr:false, codes:[], stn:f[2], cat:"block"};
+      last = {date: utcDay(start), start, arr: wall(Y, M, D, +t[3], +t[4], f[3], e0 < s0 ? 1 : 0), kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: f[5] != null ? +f[5]*60 + +f[6] : mins, instr:false, codes:[], stn:f[2], cat:"block"};
     } else if (/^TRAINING\b/i.test(rest)){
       const code = (rest.match(/·\s*([A-Z][A-Z0-9_]+)\s*·/) || [, "TRAINING"])[1];
       last = {date, kind:"ground", name:"Ground (" + code + ")", route:"", role:"", mins, instr: /SIM/i.test(code), assumed:true, codes:[], stn:""};
+    } else if (/^(OFF|DAY OFF|STANDBY|RESERVE|LEAVE)\b/i.test(rest)){
+      const w = rest.match(/^(OFF|DAY OFF|STANDBY|RESERVE|LEAVE)\b/i)[1];
+      last = Object.assign(offItem(/OFF/i.test(w) ? "Off" : w, (rest.match(/·\s*([A-Z][A-Z0-9_\-]*)/) || [])[1]), {date, mins});
     } else if (/^HOTEL\b/i.test(rest)){
       last = {date, kind:"hotel", name:"Hotel", route:"", role:"", mins:0, instr:false, codes:[], stn:"", cat:"lay"};
     }
@@ -383,6 +406,7 @@ function render(){
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
+    if (e.kind === "off") return `<tr class="unpaid"><td>${esc(fmtD(e.date))}</td><td>${esc(e.name)}</td><td class="n"></td><td><small>Not paid</small></td></tr>`;
     const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : trgOn() ? ["block", "sod", "trg"] : ["block", "sod"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
     return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "flight" ? basisCell(e) : amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
