@@ -759,7 +759,35 @@ const person = n => { const i = n.indexOf(","); return cap(i < 0 ? n : (n.slice(
 const CODE_KEY = "srcdr-crewcode";
 function getCode(){ try { return localStorage.getItem(CODE_KEY) || ""; } catch(e){ return ""; } }
 const PHONES = new Map(); // answers already fetched while the app is open
-const tel = m => (m.phones || [m.phone]).filter(Boolean).map(p => `<a class="fd-tel" href="tel:${esc(String(p).replace(/[^\d+]/g, ""))}">${esc(p)}</a>`).join("");
+// Each number has four round buttons, as on an iPhone contact card: phone call, text message,
+// WhatsApp call and WhatsApp message (green). WhatsApp can't be told to start a call, so its call button opens the chat.
+const ICON = {
+  call: '<path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>',
+  msg: '<path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6.1L4.6 21l4.1-2.3c1 .3 2.1.4 3.3.4 5.5 0 10-3.6 10-8S17.5 3 12 3z"/>',
+  wa: '<path d="M12 2.2a9.8 9.8 0 0 0-8.4 14.8L2.2 21.8l4.9-1.3A9.8 9.8 0 1 0 12 2.2zm0 1.8a8 8 0 1 1-4.1 14.9l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 0 1 12 4z"/>',
+  wacall: '<path d="M9.3 7.5c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.2s1 2.6 1.1 2.7c.1.2 1.9 3 4.7 4.1 2.3.9 2.8.7 3.3.7.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3l-1.9-.9c-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.2-1.4-.8-.7-1.4-1.6-1.5-1.9-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.3 0-.5z"/>',
+  wamsg: '<circle cx="8.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="12" r="1.2"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${k === "wacall" || k === "wamsg" ? ICON.wa + ICON[k] : ICON[k]}</svg>`;
+// WhatsApp needs the number with its country code: Indian mobiles (10 digits from 6 to 9) get 91; landlines get no WhatsApp.
+function waNum(p){ const d = String(p).replace(/\D/g, "");
+  if (/^\+/.test(String(p).trim())) return d.length >= 11 ? d : "";
+  if (/^[6-9]\d{9}$/.test(d)) return "91" + d;
+  if (/^91[6-9]\d{9}$/.test(d)) return d;
+  return ""; }
+const tel = m => (m.phones || [m.phone]).filter(Boolean).map(p => {
+  const d = String(p).replace(/[^\d+]/g, ""), wa = waNum(p);
+  const b = (href, k, label, cls) => `<a class="ph-b ${cls}" href="${esc(href)}" aria-label="${label} ${esc(p)}" title="${label}"${/^https/.test(href) ? ' target="_blank" rel="noopener"' : ""}>${svg(k)}</a>`;
+  return `<span class="ph-row"><span class="ph-num">${esc(p)}</span><span class="ph-ic">${b("tel:" + d, "call", "Call", "")}${b("sms:" + d, "msg", "Text message", "")}` +
+    (wa ? b("https://wa.me/" + wa, "wacall", "WhatsApp call", "wa") + b("https://wa.me/" + wa, "wamsg", "WhatsApp message", "wa") : "") + "</span></span>";
+}).join("");
+const who = m => [m.rank, m.airline].filter(Boolean).join(" · "); // rank and airline, in small letters under the name
+// WhatsApp needs the number with its country code: Indian mobiles (10 digits from 6 to 9) get 91; landlines get no WhatsApp.
+function waNum(p){ const d = String(p).replace(/\D/g, "");
+  if (/^\+/.test(String(p).trim())) return d.length >= 11 ? d : "";
+  if (/^[6-9]\d{9}$/.test(d)) return "91" + d;
+  if (/^91[6-9]\d{9}$/.test(d)) return d;
+  return ""; }
 async function phones(pilots){
   const note = t => { const n = $("fd-note"); if (n){ n.textContent = t; n.hidden = !t; } };
   const ask = pilots.map(c => ({sid: c.sid || "", name: c.name}));
@@ -777,9 +805,9 @@ async function phones(pilots){
   res.forEach((p, i) => {
     const el = $("fd-ph-" + i); if (!el || !p.matches.length) return; any = true;
     const byId = p.matches.filter(m => m.by === "id");
-    if (byId.length) el.innerHTML = byId.map(m => `<small class="fd-air">${esc(m.airline)}</small>${tel(m)}`).join("");
+    if (byId.length) el.innerHTML = byId.map(m => `<small class="fd-air">${esc(who(m))}</small>${tel(m)}`).join("");
     else el.innerHTML = `<button type="button" class="fd-more" aria-expanded="false">${p.matches.length === 1 ? "1 match by name" : p.matches.length + " matches by name"}: tap to see</button><span class="fd-list" hidden>` +
-      p.matches.map(m => `<span class="fd-pick">${esc(person(m.name))}<small class="fd-air">${esc(m.airline)}</small>${tel(m)}</span>`).join("") + "</span>";
+      p.matches.map(m => `<span class="fd-pick">${esc(person(m.name))}<small class="fd-air">${esc(who(m))}</small>${tel(m)}</span>`).join("") + "</span>";
   });
   note(any ? "" : "No phone numbers found for these pilots.");
 }

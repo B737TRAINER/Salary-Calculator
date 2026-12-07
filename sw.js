@@ -1,5 +1,5 @@
-const V='salary-sr-cmdr-v46'; // app version 46: keep APP_VERSION in app.js the same
-const NAME='Beta v42'; // the version name pilots see: keep VERSION_NAME in app.js the same; raise it with every release
+const V='salary-sr-cmdr-v47'; // app version 47: keep APP_VERSION in app.js the same
+const NAME='Beta v43'; // the version name pilots see: keep VERSION_NAME in app.js the same; raise it with every release
 const FILES=['./','./index.html','./roster.js','./report.js','./fixedblock.js','./engine.js','./app.js','./app.css','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));}); // a new version waits until the pilot taps Update (or every window of the app is closed)
 self.addEventListener('message',e=>{const d=e.data||{};

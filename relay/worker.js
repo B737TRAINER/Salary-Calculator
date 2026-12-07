@@ -1,4 +1,4 @@
-// Calendar relay and error reports for Salary Calculator (Cloudflare Worker).
+// Calendar relay and error reports for CrewVault (Cloudflare Worker).
 // GET  /?url=…  fetches your roster calendar link and passes it straight back to the app.
 //               Nothing is stored or logged. Only calendar hosts in HOSTS can be fetched,
 //               so it can't be used as an open proxy.
@@ -195,7 +195,7 @@ export class CrewBook {
       const d = await req.json();
       if (!/^[0-9a-f]{64}$/.test(d.code_sha256 || "") || !Array.isArray(d.people)) return json({ error: "Bad directory" }, 400);
       const phonesOf = p => (Array.isArray(p.phones) ? p.phones : [p.phone]).filter(Boolean).map(x => String(x).slice(0, 30)).slice(0, 4);
-      const people = d.people.filter(p => p && p.name && phonesOf(p).length).map(p => ({ ids: (Array.isArray(p.ids) ? p.ids : [p.ids]).filter(Boolean).map(String).slice(0, 4), name: String(p.name).slice(0, 80), airline: String(p.airline || "").slice(0, 60), phones: phonesOf(p) }));
+      const people = d.people.filter(p => p && p.name && phonesOf(p).length).map(p => ({ ids: (Array.isArray(p.ids) ? p.ids : [p.ids]).filter(Boolean).map(String).slice(0, 4), name: String(p.name).slice(0, 80), rank: String(p.rank || "").slice(0, 40), airline: String(p.airline || "").slice(0, 60), phones: phonesOf(p) }));
       await this.storage.delete([...(await this.storage.list({ prefix: "p:" })).keys()]);
       for (let i = 0, n = 0; i < people.length; i += 400, n++) await this.storage.put("p:" + String(n).padStart(4, "0"), people.slice(i, i + 400));
       await this.storage.put("code", d.code_sha256); this.people = null;
@@ -216,7 +216,7 @@ export class CrewBook {
         const id = normId(a.sid), w = words(a.name);
         const byId = id ? people.filter(p => p.k.includes(id)) : [];
         const found = byId.length ? byId.map(p => ({ by: "id", p })) : w.length >= 2 ? byName(people, w).map(p => ({ by: "name", p })) : [];
-        out.push({ sid: a.sid || "", name: a.name || "", matches: found.map(({ by, p }) => ({ by, name: p.name, airline: p.airline, phones: p.phones })) });
+        out.push({ sid: a.sid || "", name: a.name || "", matches: found.map(({ by, p }) => ({ by, name: p.name, rank: p.rank || "", airline: p.airline, phones: p.phones })) });
       }
       return json({ pilots: out });
     }

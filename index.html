@@ -7,12 +7,12 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Salary Calculator">
+<meta name="apple-mobile-web-app-title" content="CrewVault">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Salary Calculator</title>
+<title>CrewVault</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
 
 <!-- Sidebar: iPad and desktop -->
 <nav class="sidebar" aria-label="Sections">
- <div class="sb-title">Salary Calculator</div>
+ <div class="sb-title">CrewVault</div>
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
  <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg>Calculator</a>
@@ -33,9 +33,9 @@
 
 <!-- HOME -->
 <section class="view" id="v-home" data-view="home" aria-labelledby="t-home">
- <header class="lt-head"><h1 id="t-home">Salary Calculator</h1>
+ <header class="lt-head"><h1 id="t-home">CrewVault</h1>
   <a class="icon-btn only-phone" href="#settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></a></header>
- <p class="lead">Monthly pay for Air India Group pilots, worked out from your rank, hours and allowances.</p>
+ <p class="lead tagline">Everything that matters, in one place.</p>
 
  <div class="card hero-card">
   <div class="eyebrow" id="h-label">Estimated monthly take-home</div>
@@ -63,6 +63,7 @@
 <!-- CALCULATOR -->
 <section class="view" id="v-calc" data-view="calc" aria-labelledby="t-calc">
  <header class="lt-head"><h1 id="t-calc">Calculator</h1></header>
+ <p class="lead">Monthly pay for Air India Group pilots, worked out from your rank, hours and allowances.</p>
  <div class="calc-grid">
  <form id="frm" autocomplete="off" novalidate>
   <h2 class="group-h"><span class="step">1</span>Rank</h2>
@@ -328,7 +329,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v42</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v43</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <label class="row" id="rep-row"><span class="row-main"><span>Send error reports</span><small>If the app hits a problem or can't read a roster, it tells the developer automatically. Reports hold the error and your phone type only: never your roster, pay, names or calendar link.</small></span><input type="checkbox" class="switch" id="rep-on" checked></label>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
@@ -354,7 +355,7 @@
 
 </main>
 
-<div class="upd" id="upd" role="alertdialog" aria-modal="true" aria-labelledby="upd-t" aria-describedby="upd-m" hidden><div class="upd-card" tabindex="-1"><img class="upd-ic" src="icon-192.png" alt="" width="76" height="76"><h2 id="upd-t">Update Available</h2><div class="upd-vb" id="upd-v">New version</div><p id="upd-m">A new version of Salary Calculator is ready. Update to continue.</p><button type="button" class="upd-pri" id="upd-go">Update</button><button type="button" class="upd-sec" id="upd-x">Later</button></div></div>
+<div class="upd" id="upd" role="alertdialog" aria-modal="true" aria-labelledby="upd-t" aria-describedby="upd-m" hidden><div class="upd-card" tabindex="-1"><img class="upd-ic" src="icon-192.png" alt="" width="76" height="76"><h2 id="upd-t">Update Available</h2><div class="upd-vb" id="upd-v">New version</div><p id="upd-m">A new version of CrewVault is ready. Update to continue.</p><button type="button" class="upd-pri" id="upd-go">Update</button><button type="button" class="upd-sec" id="upd-x">Later</button></div></div>
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">

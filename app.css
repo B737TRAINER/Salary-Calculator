@@ -1,4 +1,4 @@
-/* Salary Calculator — design system.
+/* CrewVault — design system.
    Grouped-list layout, system typography, tabular figures, light and dark themes.
    Secondary text and accent colours are darker than Apple's defaults so they meet WCAG AA. */
 
@@ -470,3 +470,12 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .fd-list{display:block}
 .fd-pick{display:block;padding:8px 0 4px;border-top:.5px solid var(--sep);margin-top:6px}
 .fd-note{margin:10px 0 0}
+
+.ph-row{display:block;margin-top:6px}
+.ph-num{font-weight:500;font-variant-numeric:tabular-nums}
+.ph-ic{display:flex;gap:10px;margin-top:6px}
+.ph-b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.ph-b svg{width:18px;height:18px;fill:currentColor}
+.ph-b.wa{background:rgba(37,211,102,.16);color:#25d366}
+#v-home .lt-head + .hero-card{margin-top:12px}
+#v-home .tagline{margin:2px 0 16px;font-size:1rem;font-weight:500;letter-spacing:-.005em}

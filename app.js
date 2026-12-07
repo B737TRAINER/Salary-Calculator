@@ -1,4 +1,4 @@
-// Salary Calculator — interface. Every figure shown comes from engine.js.
+// CrewVault — interface. Every figure shown comes from engine.js.
 (() => {
 "use strict";
 const E = window.Engine, {RANKS, FIELDS} = E;
@@ -91,7 +91,7 @@ function route(){
   if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = v === "home" ? "Salary Calculator" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",settings:"set"}[v]}`).textContent + " · Salary Calculator";
+  document.title = v === "home" ? "CrewVault" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",settings:"set"}[v]}`).textContent + " · CrewVault";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);
@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 46; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v42"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 47; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v43"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;

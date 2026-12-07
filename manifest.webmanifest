@@ -1,6 +1,6 @@
 {
- "name": "Salary Calculator",
- "short_name": "Salary Calc",
+ "name": "CrewVault",
+ "short_name": "CrewVault",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",

@@ -1,4 +1,4 @@
-// Automatic error reports for Salary Calculator.
+// Automatic error reports for CrewVault.
 // When something goes wrong (a crash, or a roster the app can't read), a short report is sent
 // to the app's relay, which files it for the developer. A report never holds roster text,
 // names, hotels, pay figures or calendar links: roster lines are sent as their layout only
