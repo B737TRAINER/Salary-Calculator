@@ -30,18 +30,19 @@ let rank = store.raw("aix-rank"); if (!LIVE.includes(rank)) rank = "sc";
 const vals = {};
 for (const k of LIVE){ vals[k] = Object.assign(E.defaults(k), store.get(RANKS[k].store, {}) || {}); }
 let sub = store.raw("aix-sc-sub");
-if (sub !== "line" && sub !== "trainer") sub = (E.amt(vals.sc.ta) > 0 || E.hrs(vals.sc.trh) > 0) ? "trainer" : "line";
+const TR = k => !!RANKS[k].trainer; // ranks with a Line / Trainer choice (Senior Commander, Commander)
+if (sub !== "line" && sub !== "trainer"){ const v = vals[TR(rank) ? rank : "sc"]; sub = (E.amt(v.ta) > 0 || E.hrs(v.trh) > 0) ? "trainer" : "line"; }
 let saved = store.get("aix-saved", []); if (!Array.isArray(saved)) saved = [];
 let editingId = null;
 let hist = store.get("aix-history", []); if (!Array.isArray(hist)) hist = [];
 let histTab = "months", histFY = null, planH = null;
 const touched = new Set(); let forceShow = false;
 
-const useOf = (k, s) => ({trainer: k === "sc" && s === "trainer"});
+const useOf = (k, s) => ({trainer: TR(k) && s === "trainer"});
 // Inputs handed to the engine. A Line Captain has no training hours or trainer allowance.
-const engineInputs = (k, v, s) => k === "sc" && s !== "trainer" ? Object.assign({}, v, {trh:"0", ta:"0"}) : v;
+const engineInputs = (k, v, s) => TR(k) && s !== "trainer" ? Object.assign({}, v, {trh:"0", ta:"0"}) : v;
 const calcFor = (k, v, s) => ({r: E.compute(k, engineInputs(k, v, s)), chk: E.validate(k, v, useOf(k, s))});
-const label = (k, s) => k === "sc" ? (s === "trainer" ? "Senior Commander · Trainer" : "Senior Commander · Line Captain") : RANKS[k].name;
+const label = (k, s) => TR(k) ? `${RANKS[k].name} · ${s === "trainer" ? "Trainer" : "Line Captain"}` : RANKS[k].name;
 const persist = () => { store.set(RANKS[rank].store, vals[rank]); };
 
 // ---------- Number animation ----------
@@ -100,7 +101,7 @@ function renderRanks(){
     const subTxt = x.soon ? "Coming soon" : `${inr(x.rates[0])}–${inr(x.rates[4]).slice(1)} / hr`;
     return `<button type="button" role="radio" class="rank${x.soon ? " soon" : ""}" data-k="${k}" aria-checked="${k === rank}"${x.soon ? ' aria-disabled="true"' : ""}><b>${esc(x.name)}</b><small>${subTxt}</small></button>`;
   }).join("");
-  $("sub-wrap").hidden = rank !== "sc";
+  $("sub-wrap").hidden = !TR(rank);
   qa("#sub button").forEach(b => b.setAttribute("aria-checked", b.dataset.sub === sub));
 }
 function loadInputs(){
@@ -109,7 +110,7 @@ function loadInputs(){
   const RK = RANKS[rank], R = RK.rates;
   $("sod-rate").textContent = inr(R[0] * 0.65); $("lay-rate").textContent = inr(RK.lay);
   $("intl-rate").textContent = `$${RK.intl}`;
-  $("trg-rate").textContent = inr(RANKS.sc.trg);
+  $("trg-rate").textContent = inr(RANKS[rank].trg || RANKS.sc.trg);
   $("g-trainer").hidden = !useOf(rank, sub).trainer;
   $("g-sr").hidden = !RK.sr;
   if (RK.sr) $("sr-hint").textContent = `${inr(RK.sr)} a year. Enter the amount paid this month.`;
@@ -195,7 +196,7 @@ function renderBreakdown(){
 function renderHome(){
   const {r, chk} = calcFor(rank, vals[rank], sub), last = store.get("aix-last", null);
   $("h-rank").textContent = RANKS[rank].name;
-  $("h-ranksub").textContent = rank === "sc" ? (sub === "trainer" ? "Trainer" : "Line Captain") : `${inr(RANKS[rank].rates[0])} an hour up to 40`;
+  $("h-ranksub").textContent = TR(rank) ? (sub === "trainer" ? "Trainer" : "Line Captain") : `${inr(RANKS[rank].rates[0])} an hour up to 40`;
   if (chk.ok){ setNum($("h-net"), r.net);
     $("h-meta").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours · gross ${inr(r.gross)}` + (r.intl ? ` · plus ${usd(r.intlUSD)} international allowance` : "") + (last && last.rank === rank ? ` · calculated ${fmtDate(last.ts)}` : "");
   } else { $("h-net")._v = null; $("h-net").textContent = "—"; $("h-meta").textContent = "Some entries need fixing in the Calculator."; }
@@ -319,7 +320,7 @@ async function addToHistory(){
 function openHistory(m){
   const h = hist.find(x => x.m === m); if (!h) return;
   const prev = {rank, sub, v: Object.assign({}, vals[h.rank])};
-  rank = h.rank; if (h.rank === "sc") sub = h.sub || "line";
+  rank = h.rank; if (TR(h.rank)) sub = h.sub || "line";
   vals[rank] = Object.assign(E.defaults(rank), h.v); editingId = null; planH = null;
   store.rawSet("aix-rank", rank); store.rawSet("aix-sc-sub", sub); persist(); renderRanks(); loadInputs(); go("breakdown");
   toast(`Opened ${mName(m)}`, {label: "Undo", run: () => { vals[h.rank] = prev.v; rank = prev.rank; sub = prev.sub;
@@ -341,7 +342,7 @@ function renderSaved(){
 function openSaved(id){
   const s = saved.find(x => x.id === id); if (!s) return;
   const prev = {rank, sub, v: Object.assign({}, vals[s.rank]), editingId};
-  rank = s.rank; if (s.rank === "sc") sub = s.sub || "line";
+  rank = s.rank; if (TR(s.rank)) sub = s.sub || "line";
   vals[rank] = Object.assign(E.defaults(rank), s.v); editingId = id;
   store.rawSet("aix-rank", rank); store.rawSet("aix-sc-sub", sub); persist();
   renderRanks(); loadInputs(); go("breakdown");
@@ -424,8 +425,8 @@ $("frm").addEventListener("input", e => {
   const k = e.target.id; if (!FIELDS.includes(k)) return;
   vals[rank][k] = e.target.value; persist();
   if (k === "bh") planH = null; // the Planner starts from the Calculator's hours
-  // Roster import fills training hours: a Senior Commander with training hours is a trainer.
-  if (!e.isTrusted && k === "trh" && rank === "sc" && sub === "line" && E.hrs(e.target.value) > 0){
+  // Roster import fills training hours: a (Senior) Commander with training hours is a trainer.
+  if (!e.isTrusted && k === "trh" && TR(rank) && sub === "line" && E.hrs(e.target.value) > 0){
     sub = "trainer"; store.rawSet("aix-sc-sub", sub); renderRanks(); loadInputs(); toast("Switched to Trainer: your roster has training hours");
   }
   render();
