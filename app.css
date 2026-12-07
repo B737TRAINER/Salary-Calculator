@@ -448,3 +448,14 @@ dialog.fd h2{font-size:1.2rem;text-align:left;margin-bottom:10px}
 .fd-row span{color:var(--text2)}
 .fd-row b{font-weight:500;font-variant-numeric:tabular-nums}
 dialog.fd .btn-tinted{width:100%;margin-top:14px}
+.rv-calc{width:100%;margin:2px 0 14px}
+.rv-ctl{gap:0 12px;margin:0 0 6px}
+.rv-ctl .chk{min-height:32px;font-size:.8rem;color:var(--text2)}
+.rv-ctl .chk input{width:18px;height:18px}
+.imp-go{display:grid;gap:8px;margin-bottom:12px}
+.imp-go #rapply{margin-bottom:0}
+.pbox{display:grid;gap:8px;margin:0 0 14px}
+.pbox textarea{margin:0}
+.imp-roster{width:100%;margin:2px 0 12px}
+.imp-calc{width:100%;margin:0 0 12px}
+.set-link{margin-top:10px}

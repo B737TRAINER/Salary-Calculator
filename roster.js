@@ -43,6 +43,7 @@ function rules(ev){
       e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; } // by default as per the list
     else if (e.kind === "off") e.f = {}; // off, standby and leave: shown as on the roster, not paid
     else e.f = {block: sim, trg: e.instr};
+    if (e.fu && e.kind !== "stay") Object.assign(e.f, e.fu); // ticks the pilot changed (import screen or Roster tab)
   }
   return ev;
 }
@@ -342,6 +343,10 @@ const fmtT = d => d.toLocaleString("en-GB", {day:"numeric", month:"short", hour:
 // Calendar feeds only show recent and upcoming days, so keep earlier days on this device.
 // Anything newer than the start of a fresh import comes from that import.
 const HIST_KEY = "srcdr-hist";
+// Saves the roster on this phone, with any ticks the pilot changed (layovers are worked out again each time).
+function saveHist(list){ try { localStorage.setItem(HIST_KEY, JSON.stringify(list.filter(e => e.kind !== "stay").map(({f, id, ...r}) => r))); } catch(e){} }
+// The same duty in an earlier import: same kind, name and route, within a day.
+const sameDuty = (a, b) => a.kind === b.kind && a.name === b.name && (a.route || "") === (b.route || "") && Math.abs(+new Date(a.date) - +new Date(b.date)) <= DAY;
 function mergeHistory(fresh){
   const props = {unread: fresh.unread, raw: fresh.raw, source: fresh.source, base: fresh.base};
   fresh = Object.assign(fresh.filter(e => e.kind !== "stay"), props); // layovers are worked out again from the flights
@@ -351,8 +356,11 @@ function mergeHistory(fresh){
   try { old = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   old = old.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined}))
            .filter(o => o.kind !== "stay" && (+o.date < first || +o.date > lastD)); // other months are kept
+  let prev = []; try { prev = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
+  for (const e of fresh){ const o = prev.find(o => (o.fu || o.basisUser) && sameDuty(o, e)); // keep the pilot's ticks when the roster is imported again
+    if (o){ if (o.fu) e.fu = o.fu; if (o.basisUser){ e.basisUser = true; e.basis = o.basis; } } }
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
-  try { localStorage.setItem(HIST_KEY, JSON.stringify(all.map(({f, id, ...r}) => r))); } catch(e){}
+  saveHist(all);
   all.forEach((e, i) => e.id = i);
   all.first = new Date(first); all.last = new Date(Math.max(...fresh.map(e => +e.date)));
   all.kept = old.length; setTimeout(() => { if (location.hash === "#roster") view(); }); all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source; all.base = fresh.base;
@@ -371,12 +379,13 @@ function diag(){
   $("rdiagtext").value = "UNREAD\n" + (u.join("\n") || "none") + "\n\n====\n\n" + r.join("\n\n----\n\n");
   $("rdiagcopy").textContent = "Copy details";
 }
-const inR = d => { const f = $("rfrom").value, t = $("rto").value, k = ymd(d); return (!f || k >= f) && (!t || k <= t); };
+let RANGE = null; // [from, to] while the Roster tab works out a month's totals; otherwise the import screen's dates
+const inR = d => { const f = RANGE ? RANGE[0] : $("rfrom").value, t = RANGE ? RANGE[1] : $("rto").value, k = ymd(d); return (!f || k >= f) && (!t || k <= t); };
 // Each domestic night is dated by the day it falls on, so a stay over the month end is split between the months.
 const nightDates = e => Array.from({length: e.nights}, (_, i) => new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate() + i));
 const nightsIn = e => nightDates(e).filter(inR).length;
-function inRange(){
-  return events.filter(e => e.kind === "stay" && !e.intl ? nightsIn(e) > 0 : inR(e.date));
+function inRange(list = events){
+  return list.filter(e => e.kind === "stay" && !e.intl ? nightsIn(e) > 0 : inR(e.date));
 }
 const trgOn = () => !window.isTrainer || window.isTrainer(); // Training counts only for a Trainer
 function totals(list){
@@ -409,13 +418,15 @@ function basisCell(e){
   const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : listedFor(e) != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
   return `<div class="chks bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
+const totsHTML = s => [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
+    .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
 function render(){
   const list = inRange();
-  $("rout").hidden = !events.length;
+  $("rout").hidden = $("rroster").hidden = !events.length;
   if (!events.length) return;
+  $("rpbox").hidden = true; // the paste box shows only while pasting
   const s = totals(list);
-  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
-    .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+  $("rtot").innerHTML = totsHTML(s);
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
@@ -460,6 +471,7 @@ const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } cat
 // Calendar links are read through the app's relay, because roster sites don't let other websites read them directly.
 const RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
 try { localStorage.removeItem(RELAY_KEY); } catch(e){} // relay addresses saved by earlier versions are no longer used
+const linkMsg = m => window.toast ? toast(m) : alert(m);
 function showLink(){
   const l = getLink();
   $("rsync").hidden = false; // always shown; with no link saved it opens the Calendar link box
@@ -482,8 +494,10 @@ function monthDefaults(force){
 }
 async function sync(){
   const link = getLink();
-  if (!link){ $("rlinkbox").open = true; $("rmsg").textContent = "Paste your calendar link below and tap Save link, then tap Update from calendar.";
-    $("rlinkbox").scrollIntoView({block: "nearest", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); return; }
+  if (!link){ // the link is saved in Settings
+    $("imp-close").click(); location.hash = "settings";
+    setTimeout(() => { $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); }, 350);
+    if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import roster."); return; }
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {
@@ -520,11 +534,13 @@ function loadText(text){
   events = rules(/AirRoster/.test(text) ? parseAR(lines) : parse(lines)); finish(lines, "paste");
 }
 
-function apply(){
-  const s = totals(inRange());
+function toCalc(s){
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", {bubbles:true})); };
   const t = m => m ? hm(m) : "0"; // hours:minutes, exactly as on the roster
-  set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(s.trg)); set("lay", s.lay); set("intl", String(s.intl));
+  set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(trgOn() ? s.trg : 0)); set("lay", s.lay); set("intl", String(s.intl));
+}
+function apply(){
+  toCalc(totals(inRange()));
   $("rmsg").textContent = "Done. The calculator now uses these hours.";
   $("bh").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"});
 }
@@ -533,15 +549,21 @@ $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) lo
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id;
-  if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; render(); return; } // picked by hand
+  if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; saveHist(events); render(); return; } // picked by hand
   if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
   if (e.target.checked && (k === "lay" || k === "intl")) ev.f[k === "lay" ? "intl" : "lay"] = false; // a stay is either domestic or international
+  if (ev.kind !== "stay"){ ev.fu = Object.assign({}, ev.f); saveHist(events); }
   render(); } });
 $("rapply").addEventListener("click", apply);
+$("rroster").addEventListener("click", () => {
+  const f = $("rfrom").value; const d = f ? new Date(f + "T00:00") : (events.first || new Date());
+  rvMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  $("imp-close").click(); if (location.hash === "#roster") view(); else location.hash = "roster";
+});
 $("rpaste").addEventListener("click", async () => {
   try { const t = await navigator.clipboard.readText(); if (t && t.trim()){ $("rtext").value = ""; loadText(t); return; } } catch(e){}
-  $("rpbox").open = true; $("rtext").focus();
-  $("rmsg").textContent = "Paste your roster into the box below, then tap Read pasted roster.";
+  $("rpbox").hidden = false; $("rtext").focus();
+  $("rmsg").textContent = "Paste your roster into the box above, then tap Read pasted roster.";
 });
 $("rread").addEventListener("click", () => loadText($("rtext").value));
 $("rsync").addEventListener("click", sync);
@@ -551,11 +573,11 @@ $("rdiagcopy").addEventListener("click", async () => {
 });
 $("rlinksave").addEventListener("click", () => {
   const v = $("rlink").value.trim();
-  if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ $("rmsg").textContent = "That doesn't look like a link. It should start with webcal:// or https://"; return; }
-  try { localStorage.setItem(LINK_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the link."; return; }
-  $("rlink").value = ""; showLink(); sync();
+  if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ linkMsg("That doesn't look like a link. It should start with webcal:// or https://"); return; }
+  try { localStorage.setItem(LINK_KEY, v); } catch(e){ linkMsg("This phone wouldn't save the link."); return; }
+  $("rlink").value = ""; showLink(); linkMsg("Calendar link saved. Open Import roster and tap Update from calendar.");
 });
-$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
+$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); linkMsg("Calendar link removed from this device."); });
 showLink();
 
 // ---------- Roster tab: every saved roster, month by month ----------
@@ -564,14 +586,25 @@ const two = n => String(n).padStart(2, "0"), clock = d => `${two(d.getHours())}:
 function saved(){
   let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined}));
-  return a.length ? withStays(a) : a;
+  return a.length ? rules(a) : a; // ticks and fixed block as on the import screen
 }
+let rvAll = [];
 const dayOf = e => { const t = e.start || e.date; return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
 let rvItems = [];
+// The same choices as the import screen: what a duty counts towards, and actual or fixed block for a flight.
+function ctlHTML(e){
+  if (e.kind !== "flight" && e.kind !== "ground") return "";
+  const i = rvAll.indexOf(e);
+  const ks = trgOn() ? ["block", "sod", "trg"] : ["block", "sod"];
+  let h = ks.map(k => `<label class="chk"><input type="checkbox" data-ri="${i}" data-k="${k}"${e.f[k] ? " checked" : ""}>${CATS[k]}</label>`).join("");
+  if (e.kind === "flight" && e.fixed != null)
+    h = ["actual", "fixed"].map(b => `<label class="chk basis"><input type="radio" name="rvb-${i}" data-ri="${i}" data-basis="${b}"${e.basis === b ? " checked" : ""}>${b === "actual" ? "Actual" : "Fixed"} ${hm(b === "actual" ? e.mins : e.fixed)}</label>`).join("") + h;
+  return `<div class="chks rv-ctl">${h}</div>`;
+}
 function itemHTML(e){
   const span = (k, main, sub) => k === "flight"
-    ? `<button type="button" class="rv-it k-flight" data-rv="${rvItems.push(e) - 1}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}<span class="chev" aria-hidden="true"></span></button>`
-    : `<span class="rv-it k-${k}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}</span>`;
+    ? `<button type="button" class="rv-it k-flight" data-rv="${rvItems.push(e) - 1}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}<span class="chev" aria-hidden="true"></span></button>${ctlHTML(e)}`
+    : `<span class="rv-it k-${k}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}</span>${ctlHTML(e)}`;
   const times = e.start && e.arr ? `${clock(e.start)}–${clock(e.arr)}` : e.start && e.mins ? `${clock(e.start)}–${clock(new Date(+e.start + e.mins * 60000))}` : "";
   if (e.kind === "flight") return span("flight", `${e.name} ${e.route}`, [times, /^DH/.test(e.role || "") ? "Deadhead" : e.role, e.instr ? "Instructor" : ""].filter(Boolean).join(" · "));
   if (e.kind === "ground") return span("ground", e.name.replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "), [times, e.instr ? "Instructor" : "", (e.codes || []).slice(0, 3).join(", ")].filter(Boolean).join(" · "));
@@ -581,7 +614,7 @@ function itemHTML(e){
   return "";
 }
 function view(){
-  const all = saved(), today = new Date();
+  const all = rvAll = saved(), today = new Date();
   if (!rvMonth){ const has = m => all.some(e => { const d = dayOf(e); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
     const cur = new Date(today.getFullYear(), today.getMonth(), 1);
     rvMonth = has(cur) || !all.length ? cur : (d => new Date(d.getFullYear(), d.getMonth(), 1))(dayOf(all[all.length - 1])); }
@@ -589,12 +622,14 @@ function view(){
   $("rv-mon").textContent = rvMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
   const mine = all.filter(e => { const d = dayOf(e); return d.getFullYear() === Y && d.getMonth() === M; });
   const empty = !mine.length;
-  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
+  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-tot").hidden = empty; $("rv-calc").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
   $("rv-clear").querySelector(".row-main").textContent = `Delete ${$("rv-mon").textContent} roster`;
   if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
   const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
   const offDays = new Set(mine.filter(e => e.kind === "off" && /^Off/.test(e.name)).map(e => +dayOf(e))).size;
   const sims = mine.filter(e => e.kind === "ground" && /SIM/i.test(e.name + (e.codes || []).join(" "))).length;
+  // Totals for the month, worked out as on the import screen (flights count on their UTC date)
+  $("rv-tot").innerHTML = totsHTML(monthTotals());
   $("rv-sum").textContent = [`${fl.length - dh} ${fl.length - dh === 1 ? "sector" : "sectors"}`, dh ? `${dh} deadhead` : "", sims ? `${sims} simulator` : "", `${offDays} ${offDays === 1 ? "day" : "days"} off`].filter(Boolean).join(" · ");
   let h = ""; rvItems = [];
   for (let d = 1; d <= n; d++){
@@ -618,6 +653,18 @@ function flightDetail(e){
 $("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });
 $("fd-x").addEventListener("click", () => $("fd").close());
 $("fd").addEventListener("click", e => { if (e.target === $("fd")) $("fd").close(); });
+// Totals for the month shown, worked out as on the import screen (flights count on their UTC date).
+function monthTotals(){
+  const Y = rvMonth.getFullYear(), M = rvMonth.getMonth();
+  try { RANGE = [ymd(new Date(Y, M, 1)), ymd(new Date(Y, M + 1, 0))]; return totals(inRange(rvAll)); } finally { RANGE = null; }
+}
+$("rv-list").addEventListener("change", ev => {
+  const t = ev.target, e = rvAll[+t.dataset.ri]; if (!e) return;
+  if (t.dataset.basis){ e.basis = t.dataset.basis; e.basisUser = true; }
+  else { e.f[t.dataset.k] = t.checked; e.fu = Object.assign({}, e.f); }
+  saveHist(rvAll); $("rv-tot").innerHTML = totsHTML(monthTotals());
+});
+$("rv-calc").addEventListener("click", () => { toCalc(monthTotals()); location.hash = "calc"; });
 const moveMonth = k => { rvMonth = new Date(rvMonth.getFullYear(), rvMonth.getMonth() + k, 1); view(); };
 $("rv-prev").addEventListener("click", () => moveMonth(-1));
 $("rv-next").addEventListener("click", () => moveMonth(1));

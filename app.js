@@ -66,6 +66,7 @@ function toast(msg, action){
   if (action) t.querySelector("button").onclick = () => { action.run(); t.classList.remove("on"); };
   t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), action ? 5000 : 2600);
 }
+window.toast = toast;
 function dialog({title, text = "", input = null, buttons}){
   return new Promise(res => {
     const d = $("dlg"); $("dlg-t").textContent = title; $("dlg-p").textContent = text;
@@ -104,7 +105,7 @@ function renderRanks(){
   }).join("");
   $("sub-wrap").hidden = !TR(rank);
   qa("#sub button").forEach(b => b.setAttribute("aria-checked", b.dataset.sub === sub));
-  window.__roster?.render(); // the roster shows Training only for a Trainer
+  window.__roster?.render(); if (location.hash === "#roster") window.__roster?.view(); // Training shows only for a Trainer
 }
 // Training hours are paid only to a Senior Commander or Commander who chose Trainer.
 window.isTrainer = () => useOf(rank, sub).trainer;
@@ -320,7 +321,7 @@ async function addToHistory(){
   hist = hist.filter(h => h.m !== m);
   hist.push({m, rank, sub, v: Object.assign({}, vals[rank]), bh: r.bh, net: r.net, gross: r.gross, taxA: r.taxA, ts: Date.now()});
   store.set("aix-history", hist); histFY = fyOf(m); histTab = "months"; haptic();
-  toast(`Added ${mName(m)} to History`, {label: "View", run: () => go("history")}); render();
+  toast(`Added ${mName(m)} to History`); render(); go("history");
 }
 function openHistory(m){
   const h = hist.find(x => x.m === m); if (!h) return;
@@ -501,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 43; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v39"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 44; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v40"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;

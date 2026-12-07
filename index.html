@@ -221,6 +221,8 @@
   <h2 id="rv-mon" aria-live="polite"></h2>
   <button type="button" class="icon-btn" id="rv-next" aria-label="Next month"><span class="chev" aria-hidden="true"></span></button>
  </div>
+ <div class="tots" id="rv-tot"></div>
+ <button type="button" class="btn-primary rv-calc" id="rv-calc">Calculate</button>
  <p class="lead" id="rv-sum"></p>
  <div class="list" id="rv-list"></div>
  <div class="rv-empty" id="rv-empty" hidden>
@@ -305,9 +307,14 @@
   <button type="button" role="radio" data-theme="dark">Dark</button>
  </div>
 
+ <h2 class="group-h" id="set-link">Calendar link</h2>
+ <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
+ <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
+ <p class="foot"><span id="rlinkstate"></span> If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. Then open Import roster and tap Update from calendar.</p>
+
  <h2 class="group-h">Data on this device</h2>
  <div class="list">
-  <button type="button" class="row link" data-open-import><span class="row-main">Roster import and calendar link</span><span class="chev" aria-hidden="true"></span></button>
+  <button type="button" class="row link" data-open-import><span class="row-main">Import roster</span><span class="chev" aria-hidden="true"></span></button>
   <button type="button" class="row link danger" id="reset-all"><span class="row-main">Reset all ranks to defaults</span></button>
   <button type="button" class="row link danger" id="del-saved"><span class="row-main">Delete all saved scenarios</span></button>
   <button type="button" class="row link danger" id="del-hist"><span class="row-main">Delete all history</span></button>
@@ -316,7 +323,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v39</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v40</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <label class="row" id="rep-row"><span class="row-main"><span>Send error reports</span><small>If the app hits a problem or can't read a roster, it tells the developer automatically. Reports hold the error and your phone type only: never your roster, pay, names or calendar link.</small></span><input type="checkbox" class="switch" id="rep-on" checked></label>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
@@ -360,31 +367,26 @@
  <div class="sheet-head" id="imp-head"><div class="grabber" aria-hidden="true"></div>
   <h2 id="imp-t">Import from roster</h2><button type="button" class="pill" id="imp-close">Done</button></div>
  <div class="sheet-body">
-  <p class="foot top">Open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. Your roster stays on this device: it is never uploaded, and earlier days are kept so a whole month adds up even after they drop off the calendar link.</p>
+  <p class="foot top">Open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. To use Update from calendar, save your calendar link once in Settings. Your roster stays on this device: it is never uploaded, and earlier days are kept so a whole month adds up even after they drop off the calendar link.</p>
   <div class="imp-actions">
    <button type="button" class="btn-primary" id="rsync" hidden>Update from calendar</button>
    <button type="button" class="btn-primary" id="rpaste">Paste roster</button>
    <label class="btn-tinted">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label>
   </div>
+  <div class="pbox" id="rpbox" hidden>
+   <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
+   <button type="button" class="btn-tinted" id="rread">Read pasted roster</button>
+  </div>
   <div class="list fields dates">
    <div class="field"><label for="rfrom">From</label><div class="ctl"><input type="date" id="rfrom"></div></div>
    <div class="field"><label for="rto">To</label><div class="ctl"><input type="date" id="rto"></div></div>
   </div>
-  <details class="disclosure" id="rpbox"><summary>Paste box</summary>
-   <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
-   <button type="button" class="btn-tinted" id="rread">Read pasted roster</button>
-  </details>
-  <details class="disclosure" id="rlinkbox"><summary>Calendar link</summary>
-   <p class="foot">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. After that, set the dates and tap Update from calendar.</p>
-   <p class="foot" id="rlinkstate"></p>
-   <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
-   <div class="imp-actions"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
-  </details>
+  <button type="button" class="btn-primary imp-roster" id="rroster" hidden>Open in Roster</button>
   <div id="rmsg" class="imp-msg" aria-live="polite"></div>
   <div id="rdiag" hidden><p class="foot" id="rdiagmsg"></p><button type="button" class="btn-tinted" id="rdiagcopy">Copy details</button><textarea id="rdiagtext" rows="6" readonly hidden></textarea></div>
   <div id="rout" hidden>
+   <button type="button" class="btn-tinted imp-calc" id="rapply">Use these in the calculator</button>
    <div class="tots" id="rtot"></div>
-   <button type="button" class="btn-primary" id="rapply">Use these in the calculator</button>
    <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Duty</th><th class="n">Time</th><th>Counts towards</th></tr></thead><tbody id="rtb"></tbody></table></div>
    <p class="foot">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Tick or untick any item if needed.</p>
    <p class="foot">From 1 Nov 2026, flights on the company's fixed block list are paid at the fixed block time, and every other flight at the actual block time in CAE. Each flight shows both, with the one being used selected. Tap the other to change it.</p>
