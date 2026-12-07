@@ -24,11 +24,22 @@ function rules(ev){
     const dh = /^DH/.test(e.role || ""), sim = !brief && (/SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c)));
     if (e.kind === "stay") e.f = {lay: !e.intl, intl: e.intl};
     else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
-    else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
+    else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
+      e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; }
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
 }
+
+// Fixed block payment: a sector on the company list, flown from the list's issue date, is paid at its fixed block time.
+// The list is read from the company PDF on this device and kept only here (it is not part of the app).
+const FB_KEY = "aix-fixed-block";
+let FB = {sectors: {}, from: ""};
+try { FB = Object.assign(FB, JSON.parse(localStorage.getItem(FB_KEY) || "{}")); } catch(e){}
+const fbCount = () => Object.keys(FB.sectors).length;
+const routeKey = e => (e.route || "").replace("–", "-");
+function fixedFor(e){ const m = FB.sectors[routeKey(e)]; return m != null && (!FB.from || ymd(e.date) >= FB.from) ? m : null; }
+const paid = e => e.kind === "flight" && e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins; // minutes that count for pay
 
 // Layovers worked out from the flights:
 // a stay away from base of 6 hours or more (from arrival to the next departure) is a layover.
@@ -286,7 +297,7 @@ function parseAR(lines){
 }
 
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const hm = m => `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,"0")}`;
+const hm = m => { m = Math.round(m); return `${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}`; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD = d => d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short"});
 const fmtT = d => d.toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"UTC"});
@@ -330,7 +341,7 @@ function inRange(){
   return events.filter(e => e.kind === "stay" && !e.intl ? nightsIn(e) > 0 : inR(e.date));
 }
 function totals(list){
-  const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0};
+  const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
   for (const e of list){
     if (e.kind === "stay"){
       if (e.f.lay) s.lay += e.intl ? Math.max(1, Math.ceil((e.mins - 75) / 1440)) : nightsIn(e);
@@ -339,7 +350,8 @@ function totals(list){
     }
     if (e.f.lay) s.lay++;
     if (e.f.intl) s.intl += 1;
-    for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += e.mins;
+    for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += paid(e);
+    if (e.kind === "flight"){ s.flights++; if (e.fixed != null && e.basis === "fixed") s.fixedN++; }
     if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
   }
   s.intl = Math.round(s.intl * 10) / 10;
@@ -353,12 +365,17 @@ function amountTxt(e){
   }
   return e.kind === "hotel" ? (e.intl ? "1 day" : "1 night") : hm(e.mins);
 }
+// Both block times for a flight, with a tick on the one that counts for pay.
+function basisCell(e){
+  const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : !fbCount() ? "(no list loaded)" : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
+  return `<div class="chks">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
+}
 function render(){
   const list = inRange();
   $("rout").hidden = !events.length;
   if (!events.length) return;
   const s = totals(list);
-  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layover nights", s.lay], ["International days", s.intl]]
+  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layover nights", s.lay], ["International days", s.intl]].concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
@@ -367,7 +384,7 @@ function render(){
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
     const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : ["block", "sod", "trg"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
-    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
+    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "flight" ? basisCell(e) : amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
@@ -457,7 +474,9 @@ function apply(){
 $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) load(f); e.target.value = ""; });
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
-$("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
+$("rtb").addEventListener("change", e => { const id = e.target.dataset.id;
+  if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; render(); return; }
+  if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
   if (e.target.checked && (k === "lay" || k === "intl")) ev.f[k === "lay" ? "intl" : "lay"] = false; // a stay is either domestic or international
   render(); } });
 $("rapply").addEventListener("click", apply);
@@ -480,5 +499,36 @@ $("rlinksave").addEventListener("click", () => {
 });
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
-window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
+
+// Fixed block list: read the sectors and the issue date from the company PDF, keep them on this device.
+const MONS = {Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
+function readFixedBlock(lines){
+  const sectors = {}, text = lines.join("\n");
+  for (const m of text.matchAll(/\b([A-Z][A-Z0-9]{2})\s*-\s*([A-Z][A-Z0-9]{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g))
+    sectors[m[1] + "-" + m[2]] = Math.round((+m[3] * 60 + +m[4] + (+m[5] || 0) / 60) * 100) / 100;
+  const d = text.match(/ISSUE DATE:?\s*(\d{1,2})[-\s]([A-Za-z]{3})[-\s](\d{2,4})/i);
+  const from = d && MONS[d[2][0].toUpperCase() + d[2].slice(1, 3).toLowerCase()] ? `${d[3].length === 2 ? "20" + d[3] : d[3]}-${MONS[d[2][0].toUpperCase() + d[2].slice(1, 3).toLowerCase()]}-${d[1].padStart(2, "0")}` : "";
+  return {sectors, from};
+}
+function showFB(){
+  const n = fbCount();
+  $("rfbstate").textContent = n ? `${n} sectors loaded on this device${FB.from ? `, used for flights from ${fmtD(new Date(FB.from + "T00:00"))} ${FB.from.slice(0, 4)}` : ""}.` : "No fixed block list on this device yet. Until you load one, every flight is paid at its actual block time.";
+  $("rfbdel").hidden = !n;
+}
+function refreshFB(){ if (events.length){ events = rules(events); render(); } showFB(); }
+$("rfbfile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("rmsg").textContent = "Reading the fixed block list…";
+  try {
+    const fb = readFixedBlock(await pdfLines(await f.arrayBuffer()));
+    const n = Object.keys(fb.sectors).length;
+    if (n < 10){ $("rmsg").textContent = "No fixed block sectors were found in that file. Choose the Fixed Block Payment PDF."; return; }
+    FB = fb; try { localStorage.setItem(FB_KEY, JSON.stringify(FB)); } catch(err){}
+    $("rmsg").textContent = `Fixed block list loaded: ${n} sectors${FB.from ? "" : ". No issue date was found, so it applies to every flight"}.`;
+    refreshFB();
+  } catch(err){ $("rmsg").textContent = "Could not read this file. " + (err.message || ""); }
+});
+$("rfbdel").addEventListener("click", () => { FB = {sectors: {}, from: ""}; try { localStorage.removeItem(FB_KEY); } catch(e){} $("rmsg").textContent = "Fixed block list removed from this device."; refreshFB(); });
+showFB();
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, readFixedBlock}; // for testing
 })();

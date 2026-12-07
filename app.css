@@ -354,6 +354,7 @@ td small{color:var(--text2)}
 .chks{display:flex;flex-wrap:wrap;gap:2px 12px}
 .chk{display:inline-flex;align-items:center;gap:6px;min-height:36px;cursor:pointer;font-size:.86rem}
 .chk input{width:20px;height:20px;accent-color:var(--accent)}
+.chks:has(.basis){flex-direction:column;align-items:flex-start;gap:0}.chk.basis input:disabled+*,.chk.basis:has(input:disabled){color:var(--text3);cursor:default}
 @media (max-width:600px){
   .tots{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:.5px solid var(--sep)}
