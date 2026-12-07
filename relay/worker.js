@@ -27,7 +27,8 @@ export default {
     if (origin && origin !== APP) return new Response("Forbidden", { status: 403 });
     if (req.method === "POST" && path === "/report") {
       if (origin !== APP) return new Response("Forbidden", { status: 403 });
-      const job = fileReport(req, env).catch(() => {});
+      const text = await req.text(); // read now: the body can't be read once the answer has gone back
+      const job = fileReport(req, env, text).catch(() => {});
       if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
       return new Response(null, { status: 204, headers: cors });
     }
@@ -61,8 +62,7 @@ const scrub = (v, n = 300) => String(v == null ? "" : v)
 // Roster lines arrive as their layout only (letters A, digits 9); anything else is dropped.
 const shapeOnly = v => typeof v === "string" && /^[A9\s:.,\-–\/|()+*#'&]*$/.test(v) ? v.slice(0, 200) : null;
 
-async function fileReport(req, env) {
-  const text = await req.text();
+async function fileReport(req, env, text) {
   if (text.length > 6000) return;
   let r; try { r = JSON.parse(text); } catch { return; }
   if (!r || typeof r !== "object") return;
