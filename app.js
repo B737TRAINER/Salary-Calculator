@@ -110,9 +110,12 @@ function loadInputs(){
   $("trg-rate").textContent = inr(RANKS.sc.trg);
   $("g-trainer").hidden = !useOf(rank, sub).trainer;
   $("g-sr").hidden = !RK.sr;
+  showIntl();
   if (RK.sr) $("sr-hint").textContent = `${inr(RK.sr)} a year. Enter the amount paid this month.`;
   $("ded-hint").textContent = `Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)} a month. Variable Pay: annual bonus ${inr(RK.bonus)} ÷ 12 if paid monthly. Tax is a flat estimate.`;
 }
+// The allowance fields show once there are international days (or a rate was entered before).
+function showIntl(){ const v = vals[rank]; $("g-intl").hidden = !(E.amt(v.intl) > 0 || E.amt(v.usd) > 0 || E.amt(v.fx) > 0); }
 function showChecks(chk){
   for (const k of FIELDS){
     const f = document.querySelector(`.field[data-f="${k}"]`); if (!f) continue;
@@ -145,7 +148,7 @@ const COLORS = ["var(--bar1)","var(--bar2)","var(--bar3)","var(--bar4)","var(--b
 function renderBreakdown(){
   const RK = RANKS[rank], {r, chk} = calcFor(rank, vals[rank], sub), R = RK.rates, use = useOf(rank, sub);
   $("bd-error").hidden = chk.ok; $("bd-body").hidden = !chk.ok; $("save-btn").disabled = !chk.ok;
-  $("bd-ctx").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours${r.sodh ? ` · ${hhmm(r.sodh)} SOD hours` : ""}${r.lay ? ` · ${r.lay} layover${r.lay > 1 ? "s" : ""}` : ""}`;
+  $("bd-ctx").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours${r.sodh ? ` · ${hhmm(r.sodh)} SOD hours` : ""}${r.lay ? ` · ${r.lay} layover${r.lay > 1 ? "s" : ""}` : ""}${r.intl ? ` · ${num(r.intl)} international day${r.intl === 1 ? "" : "s"}` : ""}`;
   if (!chk.ok) return;
   setNum($("b-net"), r.net); setNum($("b-gross"), r.gross); setNum($("b-tax"), -r.taxA);
 
@@ -154,6 +157,7 @@ function renderBreakdown(){
   if (!varItems.length) varItems.push(["Flying above 40 hours", r.bh < 40 ? "Below 40 hours: the 40-hour minimum still applies" : "No hours above 40", 0]);
   varItems.push(["SOD allowance", `${hhmm(r.sodh)} hrs × ${inr(r.sodRate)}`, r.sodA]);
   varItems.push(["Domestic layovers", `${r.lay} × ${inr(r.layRate)}`, r.layA]);
+  if (r.intl) varItems.push(["International allowance", `${num(r.intl)} days × $${num(r.usd)} × ₹${num(r.fx)}`, r.intlA]);
   if (use.trainer){ varItems.push(["Training allowance", `${hhmm(r.trh)} hrs × ${inr(r.trgRate)}`, r.trgA]); varItems.push(["Trainer allowance", "Monthly, as entered", r.taA]); }
   if (RK.sr) varItems.push(["Service Reward", "As entered", r.srA]);
   varItems.push(["Variable Pay", "As entered", r.add]);
@@ -171,7 +175,7 @@ function renderBreakdown(){
     line("Take-home, monthly", inr(r.net), {cls: "total grand"}) +
     line("Gross, yearly", inr(r.gross * 12), {small: "Estimate"}) + line("Take-home, yearly", inr(r.net * 12), {small: "Estimate", cls: "total"});
 
-  const parts = [["Fixed pay", r.fixed], ["Flying above 40", r.flyingAbove40], ["SOD", r.sodA], ["Layovers", r.layA], ["Training", r.trgA + r.taA], ["Service Reward", r.srA], ["Variable Pay", r.add]]
+  const parts = [["Fixed pay", r.fixed], ["Flying above 40", r.flyingAbove40], ["SOD", r.sodA], ["Layovers", r.layA + r.intlA], ["Training", r.trgA + r.taA], ["Service Reward", r.srA], ["Variable Pay", r.add]]
     .map((p, i) => [...p, COLORS[i]]).filter(p => p[1] > 0);
   $("b-bar").innerHTML = parts.map(p => `<span style="flex-grow:${p[1]};background:${p[2]}"></span>`).join("");
   $("b-leg").innerHTML = parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]} ${Math.round(p[1] / earnTotal * 100)}%</span>`).join("");
@@ -419,6 +423,7 @@ $("frm").addEventListener("input", e => {
   const k = e.target.id; if (!FIELDS.includes(k)) return;
   vals[rank][k] = e.target.value; persist();
   if (k === "bh") planH = null; // the Planner starts from the Calculator's hours
+  if (k === "intl") showIntl();
   // Roster import fills training hours: a Senior Commander with training hours is a trainer.
   if (!e.isTrusted && k === "trh" && rank === "sc" && sub === "line" && E.hrs(e.target.value) > 0){
     sub = "trainer"; store.rawSet("aix-sc-sub", sub); renderRanks(); loadInputs(); toast("Switched to Trainer: your roster has training hours");

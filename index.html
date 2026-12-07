@@ -86,11 +86,27 @@
    <div class="field" data-f="sod"><label for="sod">SOD hours</label>
     <div class="ctl"><input id="sod" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-describedby="sod-msg"><span class="unit">hrs</span></div>
     <div class="fmsg" id="sod-msg" aria-live="polite"></div></div>
-   <div class="field" data-f="lay"><label for="lay">Domestic layovers</label>
+   <div class="field" data-f="lay"><label for="lay">Domestic layover nights</label>
     <div class="ctl stepper"><button type="button" class="stp" data-step="-1" aria-label="One fewer layover">−</button><input id="lay" inputmode="numeric" enterkeyhint="next" aria-describedby="lay-msg"><button type="button" class="stp" data-step="1" aria-label="One more layover">+</button></div>
     <div class="fmsg" id="lay-msg" aria-live="polite"></div></div>
+   <div class="field" data-f="intl"><label for="intl">International layover days</label>
+    <div class="ctl"><input id="intl" inputmode="decimal" enterkeyhint="next" aria-describedby="intl-msg"><span class="unit">days</span></div>
+    <div class="fmsg" id="intl-msg" aria-live="polite"></div></div>
   </div>
-  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type hours and minutes, like 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> each.</p>
+  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type hours and minutes, like 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> a night.</p>
+
+  <div id="g-intl" hidden>
+   <h2 class="group-h">International allowance</h2>
+   <div class="list fields">
+    <div class="field" data-f="usd"><label for="usd">Allowance a day</label>
+     <div class="ctl"><span class="unit pre">$</span><input id="usd" inputmode="decimal" aria-describedby="usd-msg"><span class="unit">/ day</span></div>
+     <div class="fmsg" id="usd-msg" aria-live="polite"></div></div>
+    <div class="field" data-f="fx"><label for="fx">Exchange rate</label>
+     <div class="ctl"><span class="unit pre">₹</span><input id="fx" inputmode="decimal" aria-describedby="fx-msg"><span class="unit">per $</span></div>
+     <div class="fmsg" id="fx-msg" aria-live="polite"></div></div>
+   </div>
+   <p class="foot">Paid for each 24 hours abroad. The last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours, so a 30-hour stay is 1.3 days.</p>
+  </div>
 
   <div id="g-trainer" hidden>
    <h2 class="group-h">Training</h2>
@@ -356,7 +372,8 @@
    <div class="tots" id="rtot"></div>
    <button type="button" class="btn-primary" id="rapply">Use these in the calculator</button>
    <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Duty</th><th class="n">Time</th><th>Counts towards</th></tr></thead><tbody id="rtb"></tbody></table></div>
-   <p class="foot">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Hotels away from base count as layovers. Tick or untick any item if needed.</p>
+   <p class="foot">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Tick or untick any item if needed.</p>
+   <p class="foot">Layovers are worked out from the flights. A stay away from base of 6 hours or more is a layover. Domestic: 1:15 is taken off the stay, then each started 24 hours is one night (at least one), and each night counts in the month it falls on. International: one day for each 24 hours, and the last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours. The whole stay counts in the month you arrive. Dates are UTC: a flight counts in the month of its UTC departure date.</p>
   </div>
  </div>
 </section>

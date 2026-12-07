@@ -5,19 +5,70 @@ const $ = id => document.getElementById(id);
 const MON = {January:0,February:1,March:2,April:3,May:4,June:5,July:6,August:7,September:8,October:9,November:10,December:11};
 const DATE = /\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/;
 const TIME = /(\d{1,2})\s*:\s*(\d{2})\s*-\s*(\d{1,2})\s*:\s*(\d{2})(\s*\+\s*1)?/;
-const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover"};
+const CATS = {block:"Block", sod:"SOD", trg:"Training", lay:"Layover", intl:"International"};
+// Indian airports. A stay at any other station is an international layover.
+const INDIA = new Set(("AGR AGX AIP AJL AMD ATQ AYJ BBI BDQ BEK BEP BHJ BHO BHU BKB BLR BOM BUP CBD CCJ CCU CDP CJB CNN COH COK DBR DED DEL DGH DHM DIB DIU DMU GAU GAY GBI GDB GOI GOP GOX GWL HBX HDD HDO HGI HJR HSR HSS HYD IDR IMF ISK IXA IXB IXC IXD IXE IXG IXH IXI IXJ IXK IXL IXM IXN IXP IXQ IXR IXS IXT IXU IXV IXW IXY IXZ JAI JDH JGA JGB JLG JLR JRG JRH JSA KBK KJB KLH KNU KQH KTU KUU LDA LKO LUH MAA MOH MYQ MZU NAG NDC NMB NMI NVY PAB PAT PBD PGH PNQ PNY PUT PYB PYG RAJ RDP REW RJA RMD RPR RQY RRK RUP SAG SDW SHL SLV SSE STV SXR SXV TCR TEI TEZ TIR TJV TNI TRV TRZ UDR VDY VGA VNS VTZ WGC ZER").split(" "));
+const isIndia = s => !s || INDIA.has(s);
+const DAY = 864e5;
+const utcDay = t => new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); // flights count on their UTC date
+// Times read as the local clock at a station: Indian stations are 5:30 ahead of UTC. Abroad the offset isn't known,
+// which is fine for layovers because arrival and departure at one station use the same clock.
+const wall = (y, mo, d, h, mi, stn, plusDays = 0) => new Date(Date.UTC(y, mo, d + plusDays, h, mi) - (INDIA.has(stn) ? 330 : 0) * 60000);
 // AIX pay rules: flights (including OB) and simulator duties count as block hours (simulator briefings don't);
 // deadhead (DHP/DH) counts as SOD hours; any flight with training planned on it
 // (whatever role it shows, since roles can be wrong) and instructor simulator duties also count towards the training allowance; hotels away from base are layovers.
 function rules(ev){
+  ev = withStays(ev);
   for (const e of ev){
     const brief = /BRFG|BRIEF/i.test(e.name); // simulator briefings are not block hours
     const dh = /^DH/.test(e.role || ""), sim = !brief && (/SIM/i.test(e.name) || (e.codes || []).some(c => /SIM|FFS/i.test(c)));
-    if (e.kind === "hotel") e.f = {lay: e.cat === "lay"};
+    if (e.kind === "stay") e.f = {lay: !e.intl, intl: e.intl};
+    else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
     else if (e.kind === "flight") e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
+}
+
+// Layovers worked out from the flights:
+// a stay away from base of 6 hours or more (from arrival to the next departure) is a layover.
+// Domestic: take 1:15 off the stay (60 min before duty, 15 after), then one night for each started 24 hours, at least one;
+// each night counts in the month it falls in. International: full days, and the last part-day pays 30% up to 6 hours,
+// 70% up to 12 hours and 100% over that; the whole stay counts in the month of arrival.
+const dest = e => (e.route || "").split("–")[1] || "", orig = e => (e.route || "").split("–")[0] || "";
+function nightsFor(mins){ return Math.max(1, Math.ceil((mins - 75) / 1440)); }
+function intlDays(mins){ const full = Math.floor(mins / 1440), r = mins - full * 1440;
+  return Math.round((full + (r <= 0 ? 0 : r <= 360 ? 0.3 : r <= 720 ? 0.7 : 1)) * 10) / 10; }
+function guessBase(fl){
+  const c = {};
+  fl.forEach((f, i) => {
+    const p = fl[i - 1], n = fl[i + 1];
+    if (!p || f.start - p.arr > 10 * 36e5) c[orig(f)] = (c[orig(f)] || 0) + 1;
+    if (!n || n.start - f.arr > 10 * 36e5) c[dest(f)] = (c[dest(f)] || 0) + 1;
+  });
+  return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+}
+function withStays(ev){
+  const keep = ev.filter(e => e.kind !== "stay");
+  const fl = keep.filter(e => e.kind === "flight" && e.start && e.arr && dest(e)).sort((a, b) => a.start - b.start);
+  const base = ev.base || guessBase(fl), stays = [];
+  for (let i = 0; i + 1 < fl.length; i++){
+    const a = fl[i], b = fl[i + 1], x = dest(a);
+    if (x !== orig(b) || x === base) continue;
+    const mins = Math.round((b.start - a.arr) / 60000);
+    if (mins < 360 || mins > 45 * 1440) continue;
+    const intl = !isIndia(x), date = utcDay(a.arr);
+    stays.push({kind:"stay", stn:x, intl, start:a.arr, arr:a.arr, dep:b.start, mins, date, name:"Layover", route:"", role:"", codes:[], instr:false,
+      nights: intl ? 0 : nightsFor(mins), days: intl ? intlDays(mins) : 0});
+  }
+  // A hotel the flights already account for is shown as the stay instead. Hotels at base don't count.
+  const out = keep.filter(e => !(e.kind === "hotel" && stays.some(s => +e.date >= +s.date - DAY && +e.date <= +utcDay(s.dep))));
+  for (const e of out) if (e.kind === "hotel"){ if (base && e.stn === base) e.cat = "none"; e.intl = !!e.stn && !isIndia(e.stn); }
+  const all = [...out, ...stays].sort((a, b) => (a.start || a.date) - (b.start || b.date) || +a.date - +b.date);
+  all.forEach((e, i) => e.id = i);
+  for (const k of ["unread", "raw", "source", "kept"]) all[k] = ev[k];
+  all.base = base;
+  return all;
 }
 let events = [];
 
@@ -70,7 +121,11 @@ function parse(lines){
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
     const role = route ? ((rest.slice(route.index + route[0].length).match(/^\s+([A-Z]{2,3})\b/) || [])[1] || "") : "";
     const e = {date, name, stn, instr, trn, role, codes: [], route: route ? route[1] + "–" + route[2] : "", time: `${t[1]}:${t[2]}–${t[3]}:${t[4]}${t[5] ? " +1" : ""}`};
-    if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = "block"; }
+    if (ft){ e.kind = "flight"; e.mins = +ft[1]*60 + +ft[2]; e.cat = "block";
+      if (route){ const Y = date.getFullYear(), M = date.getMonth(), D = date.getDate();
+        e.start = wall(Y, M, D, +t[1], +t[2], route[1]);
+        e.arr = wall(Y, M, D, +t[3], +t[4], route[2], t[5] || (+t[3]*60 + +t[4]) < (+t[1]*60 + +t[2]) ? 1 : 0);
+        e.date = utcDay(e.start); } }
     else if (/^Ground\b/i.test(name)){ e.kind = "ground"; e.mins = mins; e.cat = instr ? "trg" : "none"; }
     else if (/^Hotel\b/i.test(name)){ e.kind = "hotel"; e.mins = 0; e.cat = "lay"; }
     else continue;
@@ -78,6 +133,8 @@ function parse(lines){
   }
   const base = Object.entries(bases).sort((a, b) => b[1] - a[1])[0]?.[0];
   for (const e of ev) if (e.kind === "hotel" && e.stn === base) e.cat = "none";
+  ev.sort((a, b) => +a.date - +b.date); ev.forEach((e, i) => e.id = i);
+  if (base) ev.base = base;
   return ev;
 }
 
@@ -85,7 +142,7 @@ function parse(lines){
 const MON3 = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 function parseICS(text){
   const unfolded = text.replace(/\r?\n[ \t]/g, "");
-  const ev = [], unread = [], raw = [];
+  const ev = [], unread = [], raw = [], checkin = {};
   // A flight line: optional airline code, number, times (with optional A/E marks or +days), route, role.
   const FL = /^(?:([A-Z]{2})\s?)?(\d{1,4}[A-Z]?)\s+(\d{1,2}):(\d{2})[A-Z]?\s+(\d{1,2}):(\d{2})[A-Z]?(?:\s*\/?\+(\d))?\s+([A-Z]{3})\s*(?:-|–|→)\s*([A-Z]{3})\b\s*([A-Z]{2,3})?/;
   for (const block of unfolded.split("BEGIN:VEVENT").slice(1)){
@@ -100,6 +157,7 @@ function parseICS(text){
       const d = l.match(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+(\d{1,2})\s+([A-Z][a-z]{2})\s+(\d{4})$/);
       if (d){ day = [+d[3], MON3[d[2]], +d[1]]; continue; }
       if (!day) continue;
+      const ci = l.match(/^Check-in\s+\d{1,2}:\d{2}\s+([A-Z]{3})\b/); if (ci) checkin[ci[1]] = (checkin[ci[1]] || 0) + 1;
       const tr = l.match(/^trainings:\s*(?:\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+)?([A-Z0-9_\-]+)(?:\s+(instructor)\b)?/i);
       const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)(?:\s+(instructor)\b)?/i);
       if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
@@ -108,7 +166,7 @@ function parseICS(text){
       if (f){
         let mins = (+f[5]*60 + +f[6]) - (+f[3]*60 + +f[4]) + (f[7] ? 1440 * +f[7] : 0);
         if (mins < 0) mins += 1440;
-        last = {start: at(+f[3], +f[4]), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: f[10] || "", mins, instr:false, codes:[], stn: f[8], cat:"block"};
+        last = {start: at(+f[3], +f[4]), arr: new Date(+at(+f[3], +f[4]) + mins * 60000), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: f[10] || "", mins, instr:false, codes:[], stn: f[8], cat:"block"};
         ev.push(last); continue;
       }
       const t = l.match(/^(\S+)\s+(\d{1,2}):(\d{2})\s+(\d{1,2}):(\d{2})(?:\/\+(\d))?\s*(.*)$/);
@@ -119,7 +177,7 @@ function parseICS(text){
       const rest = t[7], route = rest.match(/^([A-Z]{3})\s*-\s*([A-Z]{3})\s*([A-Z]{2,3})?/);
       last = null;
       if (/^\d{2,4}[A-Z]?$/.test(t[1]) && route){
-        last = {start, kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: route[3] || "", mins, instr:false, codes:[], stn: route[1]};
+        last = {start, arr: new Date(+start + mins * 60000), kind:"flight", name:"IX" + t[1], route: route[1] + "–" + route[2], role: route[3] || "", mins, instr:false, codes:[], stn: route[1]};
         last.cat = "block";
       } else if (/^Ground$/i.test(t[1])){
         last = {start, kind:"ground", name:"Ground (" + (((rest.match(/\b([A-Z][A-Z0-9_]*DUTY|[A-Z][A-Z0-9_]{2,})\s*$/) || [])[1]) || "GROUND") + ")", route:"", role:"", mins, instr:false, codes:[], stn:(rest.match(/^[A-Z]{3}/) || [""])[0]};
@@ -147,7 +205,8 @@ function parseICS(text){
   }
   ev.sort((a, b) => a.start - b.start);
   ev.unread = unread; ev.raw = raw;
-  ev.forEach((e, i) => { e.id = i; e.date = new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()); if (e.kind === "ground") e.cat = e.instr ? "trg" : "none"; });
+  const cb = Object.entries(checkin).sort((a, b) => b[1] - a[1])[0]; if (cb) ev.base = cb[0];
+  ev.forEach((e, i) => { e.id = i; e.date = e.utc === false ? new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()) : utcDay(e.start); if (e.kind === "ground") e.cat = e.instr ? "trg" : "none"; });
   return ev;
 }
 
@@ -167,7 +226,8 @@ function parseGenericICS(text){
     const st = icsTime(field(b, "DTSTART")), en = icsTime(field(b, "DTEND"));
     if (!st) continue;
     const mins = en ? Math.max(0, Math.round((en - st) / 60000)) : 0;
-    const date = new Date(st.getFullYear(), st.getMonth(), st.getDate());
+    const utc = /Z$/.test(field(b, "DTSTART"));
+    const date = utc ? utcDay(st) : new Date(st.getFullYear(), st.getMonth(), st.getDate());
     const instr = /\binstructor\b/i.test(all);
     const pos = (desc.match(/Position:\s*([A-Z]{2,4})\b/i) || [])[1] || "";
     const dh = /^DH/i.test(pos) || /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(sum);
@@ -177,10 +237,10 @@ function parseGenericICS(text){
     const fnum = ((desc.match(/Flight Number:\s*([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)/i) || [])[1] || (sum.match(/\b([A-Z]{2}\s?\d{2,4}[A-Z]?|\d{3,4})\b/) || [])[1] || "").replace(/\s/g, "");
     const codes = [...desc.matchAll(/Training Code:\s*([A-Z0-9_\-]+)/gi)].map(m => m[1]);
     let e = null;
-    if (/\b(hotel|layover)\b/i.test(sum)) e = {kind:"hotel", name:"Hotel", mins:0, cat:"lay"};
+    if (/\b(hotel|layover)\b/i.test(sum)) e = {kind:"hotel", name:"Hotel", mins:0, cat:"lay", stn:(sum.match(/\(([A-Z]{3})\)/) || [, ""])[1]};
     else if (sby || /\b(check.?in|check.?out|leave|day off|off|w-off|report|release)\b/i.test(sum)) e = null;
     else if (rt && (fnum || /\bflight\b/i.test(sum)) && !/\b(SIM|TRAINING|GROUND)\b/i.test(sum))
-      e = {kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh};
+      e = {kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], stn:rt[1], arr: en || new Date(+st + mins * 60000), role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh};
     else if (/\b(SIM|SIM_DUTY|TRAINING|FFS)\b/i.test(sum)) e = {kind:"ground", name:"Ground (SIM_DUTY)", mins, instr: instr || /SIM/i.test(sum), assumed: !instr};
     if (!e) continue;
     ev.push(Object.assign({date, start: st, route:"", role:"", instr:false, codes, stn:""}, e));
@@ -210,7 +270,8 @@ function parseAR(lines){
     const f = rest.match(/^([A-Z0-9]{2}\d{1,4}[A-Z]?)\b.*?([A-Z]{3})\s*→\s*([A-Z]{3})\b(.*?)(\d{1,2}):(\d{2}):\d{2}\s*$/);
     if (f){
       const dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(rest);
-      last = {date, kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: +f[5]*60 + +f[6], instr:false, codes:[], stn:f[2], cat:"block"};
+      const e0 = +t[3]*60 + +t[4], Y = date.getFullYear(), M = date.getMonth(), D = date.getDate(), start = wall(Y, M, D, +t[1], +t[2], f[2]);
+      last = {date: utcDay(start), start, arr: wall(Y, M, D, +t[3], +t[4], f[3], e0 < s0 ? 1 : 0), kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: +f[5]*60 + +f[6], instr:false, codes:[], stn:f[2], cat:"block"};
     } else if (/^TRAINING\b/i.test(rest)){
       const code = (rest.match(/·\s*([A-Z][A-Z0-9_]+)\s*·/) || [, "TRAINING"])[1];
       last = {date, kind:"ground", name:"Ground (" + code + ")", route:"", role:"", mins, instr: /SIM/i.test(code), assumed:true, codes:[], stn:""};
@@ -219,7 +280,7 @@ function parseAR(lines){
     }
     if (last) ev.push(last);
   }
-  ev.forEach((e, i) => e.id = i);
+  ev.sort((a, b) => +a.date - +b.date); ev.forEach((e, i) => e.id = i);
   ev.source = "airroster";
   return ev;
 }
@@ -228,21 +289,24 @@ const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 const hm = m => `${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,"0")}`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtD = d => d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short"});
+const fmtT = d => d.toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"UTC"});
 
 // Calendar feeds only show recent and upcoming days, so keep earlier days on this device.
 // Anything newer than the start of a fresh import comes from that import.
 const HIST_KEY = "srcdr-hist";
 function mergeHistory(fresh){
+  const props = {unread: fresh.unread, raw: fresh.raw, source: fresh.source, base: fresh.base};
+  fresh = Object.assign(fresh.filter(e => e.kind !== "stay"), props); // layovers are worked out again from the flights
   if (!fresh.length) return fresh;
   const first = Math.min(...fresh.map(e => +e.date)), cutoff = Date.now() - 400 * 864e5;
   let old = [];
   try { old = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
-  old = old.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined}))
-           .filter(o => +o.date < first && +o.date > cutoff);
+  old = old.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined}))
+           .filter(o => o.kind !== "stay" && +o.date < first && +o.date > cutoff);
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   try { localStorage.setItem(HIST_KEY, JSON.stringify(all.map(({f, id, ...r}) => r))); } catch(e){}
   all.forEach((e, i) => e.id = i);
-  all.kept = old.length; all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source;
+  all.kept = old.length; all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source; all.base = fresh.base;
   return all;
 }
 const keptNote = () => events.kept ? ` Includes ${events.kept} earlier ${events.kept === 1 ? "item" : "items"} saved on this phone from previous imports.` : "";
@@ -258,33 +322,52 @@ function diag(){
   $("rdiagtext").value = "UNREAD\n" + (u.join("\n") || "none") + "\n\n====\n\n" + r.join("\n\n----\n\n");
   $("rdiagcopy").textContent = "Copy details";
 }
+const inR = d => { const f = $("rfrom").value, t = $("rto").value, k = ymd(d); return (!f || k >= f) && (!t || k <= t); };
+// Each domestic night is dated by the day it falls on, so a stay over the month end is split between the months.
+const nightDates = e => Array.from({length: e.nights}, (_, i) => new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate() + i));
+const nightsIn = e => nightDates(e).filter(inR).length;
 function inRange(){
-  const f = $("rfrom").value, t = $("rto").value;
-  return events.filter(e => { const k = ymd(e.date); return (!f || k >= f) && (!t || k <= t); });
+  return events.filter(e => e.kind === "stay" && !e.intl ? nightsIn(e) > 0 : inR(e.date));
 }
 function totals(list){
-  const s = {block:0, sod:0, trg:0, lay:0, sim:0};
+  const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0};
   for (const e of list){
+    if (e.kind === "stay"){
+      if (e.f.lay) s.lay += e.intl ? Math.max(1, Math.ceil((e.mins - 75) / 1440)) : nightsIn(e);
+      if (e.f.intl) s.intl += e.intl ? e.days : intlDays(e.mins);
+      continue;
+    }
     if (e.f.lay) s.lay++;
+    if (e.f.intl) s.intl += 1;
     for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += e.mins;
     if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
   }
+  s.intl = Math.round(s.intl * 10) / 10;
   return s;
+}
+const daysTxt = d => `${d} ${d === 1 ? "day" : "days"}`, nightsTxt = n => `${n} ${n === 1 ? "night" : "nights"}`;
+function amountTxt(e){
+  if (e.kind === "stay"){
+    if (e.intl) return daysTxt(e.days);
+    const n = nightsIn(e); return n === e.nights ? nightsTxt(n) : `${n} of ${nightsTxt(e.nights)}`;
+  }
+  return e.kind === "hotel" ? (e.intl ? "1 day" : "1 night") : hm(e.mins);
 }
 function render(){
   const list = inRange();
   $("rout").hidden = !events.length;
   if (!events.length) return;
   const s = totals(list);
-  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layovers", s.lay]]
+  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layover nights", s.lay], ["International days", s.intl]]
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
-      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
+      : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
+      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
-    const opts = (e.kind === "hotel" ? ["lay"] : ["block", "sod", "trg"])
+    const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : ["block", "sod", "trg"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
-    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "hotel" ? "1 night" : hm(e.mins)}</td><td><div class="chks">${opts}</div></td></tr>`;
+    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
@@ -366,7 +449,7 @@ function apply(){
   const s = totals(inRange());
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", {bubbles:true})); };
   const t = m => m ? hm(m) : "0"; // hours:minutes, exactly as on the roster
-  set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(s.trg)); set("lay", s.lay);
+  set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(s.trg)); set("lay", s.lay); set("intl", String(s.intl));
   $("rmsg").textContent = "Done. The calculator now uses these hours.";
   $("bh").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"});
 }
@@ -374,7 +457,9 @@ function apply(){
 $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) load(f); e.target.value = ""; });
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
-$("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ events[+id].f[e.target.dataset.k] = e.target.checked; render(); } });
+$("rtb").addEventListener("change", e => { const id = e.target.dataset.id; if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
+  if (e.target.checked && (k === "lay" || k === "intl")) ev.f[k === "lay" ? "intl" : "lay"] = false; // a stay is either domestic or international
+  render(); } });
 $("rapply").addEventListener("click", apply);
 $("rpaste").addEventListener("click", async () => {
   try { const t = await navigator.clipboard.readText(); if (t && t.trim()){ $("rtext").value = ""; loadText(t); return; } } catch(e){}
