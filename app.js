@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 47; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v43"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 48; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v44"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;
@@ -557,4 +557,78 @@ $("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ updHidden =
 $("ver-check").addEventListener("click", () => checkUpdate(true));
 
 window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
+
+// Moving to a new home-screen icon. iPhone keeps the name and icon a home-screen app had when it was
+// added, and each icon has its own storage, so the data is copied from the old icon and pasted into the new one.
+(() => {
+  const MINE = k => /^(aix-|srcdr)/.test(k) && !/^aix-mv-/.test(k);
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const alone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  const keys = () => { const a = []; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k)) a.push(k); } } catch(e){} return a; };
+  const pack = () => { const o = {}; keys().forEach(k => o[k] = store.raw(k)); return "CREWVAULT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))); };
+  const unpack = t => { const m = String(t || "").replace(/\s+/g, "").match(/CREWVAULT1:([A-Za-z0-9+/=]+)/); if (!m) return null;
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))); return o && typeof o === "object" ? o : null; } catch(e){ return null; } };
+  const load = t => {
+    const o = unpack(t); if (!o){ toast("That isn't CrewVault data. Copy it again from the old icon."); return; }
+    const ks = Object.keys(o).filter(k => MINE(k) && typeof o[k] === "string");
+    if (!ks.length){ toast("The copied data is empty."); return; }
+    if (keys().some(k => k !== "aix-theme") && !confirm("Replace the data in this icon with the copied data?")) return;
+    keys().forEach(k => store.del(k)); ks.forEach(k => store.rawSet(k, o[k])); store.rawSet("aix-mv-new", "1"); store.rawSet("aix-mv-done", "1");
+    toast("Data loaded. Restarting…"); setTimeout(() => location.reload(), 700);
+  };
+  const copy = async () => {
+    const t = pack();
+    try { await navigator.clipboard.writeText(t); toast("Copied. Now add CrewVault to the Home Screen again and paste it there."); }
+    catch(e){ $("mv-box").hidden = $("mv-box2").hidden = false; $("mv-txt").value = t; $("mv-txt").select(); toast("Select the text and tap Copy."); }
+  };
+  const paste = async () => {
+    try { const t = await navigator.clipboard.readText(); if (t && /CREWVAULT1:/.test(t)) return load(t); } catch(e){}
+    if (!/settings/.test(location.hash)) location.hash = "#settings";
+    $("mv-box").hidden = $("mv-box2").hidden = false; $("mv-txt").value = "";
+    setTimeout(() => { $("mv-box").scrollIntoView({block: "center"}); $("mv-txt").focus(); }, 300);
+    toast("Paste the copied data into the box, then tap Load data.");
+  };
+  $("mv-copy").addEventListener("click", copy);
+  $("mv-paste").addEventListener("click", paste);
+  $("mv-load").addEventListener("click", () => load($("mv-txt").value));
+
+  // One-time card on the home page (iPhone/iPad only).
+  if (!ios) return;
+  const card = $("mv-card"), t = $("mv-t"), m = $("mv-m"), go = $("mv-go"), x = $("mv-x");
+  const show = (title, msg, btn, later) => { t.textContent = title; m.textContent = msg; go.textContent = btn; go.hidden = !btn; x.textContent = later || ""; x.hidden = !later; card.hidden = false; };
+  const hide = () => { card.hidden = true; };
+  const SITE = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const hasData = keys().some(k => k !== "aix-theme");
+  if (!alone){
+    // Safari, opened from the old icon's Update now.
+    if (!/[?&]add=1/.test(location.search)) return;
+    show("Add the new icon", "Tap the Share button below, then Add to Home Screen, then Add. Open the new CrewVault icon and tap Restore my data.", "", "OK");
+    x.onclick = hide; return;
+  }
+  // An icon that starts with no data is a new one: it never asks to be replaced.
+  if (!hasData && !store.raw("aix-mv-sent")) store.rawSet("aix-mv-new", "1");
+  if (store.raw("aix-mv-done") === "1"){
+    show("All set", "Your data is in the new icon. Now delete the old one: touch and hold the old icon, then Remove App.", "", "OK");
+    x.onclick = () => { store.rawSet("aix-mv-done", "2"); hide(); }; return;
+  }
+  x.hidden = true;
+  if (store.raw("aix-mv-new")){
+    if (hasData) return;
+    show("Finish updating", "Bring your rosters, history, scenarios and settings across from the old icon.", "Restore my data");
+    go.onclick = paste; return;
+  }
+  const sent = () => show("Data copied", "Safari is opening: tap Share, then Add to Home Screen. Open the new icon and tap Restore my data, then delete this one.", "Copy again");
+  show("Get the new CrewVault icon", "Update now copies all your data, including the crew code and calendar link, and opens Safari to add the new icon.", "Update now");
+  if (store.raw("aix-mv-sent")) sent();
+  go.onclick = async () => {
+    const data = pack();
+    try { await navigator.clipboard.writeText(data); }
+    catch(e){ toast("Couldn't copy automatically. Use Copy my data in Settings."); location.hash = "#settings"; return; }
+    store.rawSet("aix-mv-sent", "1"); sent();
+    const before = Date.now();
+    location.href = "x-safari-" + SITE + "?add=1";
+    setTimeout(() => { if (document.visibilityState === "visible" && Date.now() - before < 4000)
+      m.textContent = "Your data is copied. Open Safari, go to " + SITE.replace(/^https?:\/\//, "") + ", tap Share, then Add to Home Screen. Open the new icon and tap Restore my data."; }, 1800);
+  };
+})();
 })();

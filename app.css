@@ -479,3 +479,10 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .ph-b.wa{background:rgba(37,211,102,.16);color:#25d366}
 #v-home .lt-head + .hero-card{margin-top:12px}
 #v-home .tagline{margin:2px 0 16px;font-size:1rem;font-weight:500;letter-spacing:-.005em}
+
+.mv-card{display:flex;gap:14px;align-items:flex-start;margin:0 0 16px;padding:16px}
+.mv-card img{border-radius:12px;flex:none}
+.mv-card p{margin:4px 0 10px;color:var(--text2);font-size:.9rem}
+.mv-btns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mv-btns .btn-tinted{text-decoration:none}
+#mv-txt{width:100%;font:inherit;font-size:.8rem;background:transparent;color:inherit;border:0;resize:vertical}

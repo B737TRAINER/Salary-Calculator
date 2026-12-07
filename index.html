@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="CrewVault">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="cv-icon-180.png">
+<link rel="icon" href="cv-icon-192.png">
 <title>CrewVault</title>
 <link rel="stylesheet" href="app.css">
 </head>
@@ -36,6 +36,11 @@
  <header class="lt-head"><h1 id="t-home">CrewVault</h1>
   <a class="icon-btn only-phone" href="#settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></a></header>
  <p class="lead tagline">Everything that matters, in one place.</p>
+ <div class="card mv-card" id="mv-card" hidden>
+  <img src="cv-icon-192.png" alt="" width="52" height="52">
+  <div><b id="mv-t">Get the new CrewVault icon</b><p id="mv-m"></p>
+  <div class="mv-btns"><button type="button" class="btn-tinted" id="mv-go">Update now</button><button type="button" class="pill" id="mv-x" hidden>OK</button></div></div>
+ </div>
 
  <div class="card hero-card">
   <div class="eyebrow" id="h-label">Estimated monthly take-home</div>
@@ -327,9 +332,18 @@
  </div>
  <p class="foot">Everything you enter stays on this device. Your pay figures and roster are never uploaded.</p>
 
+ <h2 class="group-h" id="set-move">Move to a new home-screen icon</h2>
+ <div class="list">
+  <button type="button" class="row link" id="mv-copy"><span class="row-main"><span>Copy my data</span><small>Copies your rosters, history, scenarios and settings, ready to paste into the new icon.</small></span></button>
+  <button type="button" class="row link" id="mv-paste"><span class="row-main"><span>Paste my data</span><small>Use this in the new icon, after Copy my data in the old one.</small></span></button>
+ </div>
+ <div class="list fields" id="mv-box" hidden><div class="field"><label for="mv-txt">Data</label><div class="ctl"><textarea id="mv-txt" rows="3" placeholder="Paste the copied data here"></textarea></div></div></div>
+ <div class="imp-actions set-link" id="mv-box2" hidden><button type="button" class="btn-tinted" id="mv-load">Load data</button></div>
+ <p class="foot"><b>iPhone and iPad keep the old name and icon</b> until the app is added to the Home Screen again. To move without losing anything:<br>1. In the old icon, tap <b>Copy my data</b>.<br>2. Open the app's page in Safari, tap Share, then Add to Home Screen.<br>3. Open the new CrewVault icon, go to Settings and tap <b>Paste my data</b>.<br>4. Check your roster and history are there, then delete the old icon.<br>Android phones update the name and icon by themselves the next time the app is opened with internet. If yours hasn't changed after a day, do the same steps in Chrome.</p>
+
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v43</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v44</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <label class="row" id="rep-row"><span class="row-main"><span>Send error reports</span><small>If the app hits a problem or can't read a roster, it tells the developer automatically. Reports hold the error and your phone type only: never your roster, pay, names or calendar link.</small></span><input type="checkbox" class="switch" id="rep-on" checked></label>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
@@ -355,7 +369,7 @@
 
 </main>
 
-<div class="upd" id="upd" role="alertdialog" aria-modal="true" aria-labelledby="upd-t" aria-describedby="upd-m" hidden><div class="upd-card" tabindex="-1"><img class="upd-ic" src="icon-192.png" alt="" width="76" height="76"><h2 id="upd-t">Update Available</h2><div class="upd-vb" id="upd-v">New version</div><p id="upd-m">A new version of CrewVault is ready. Update to continue.</p><button type="button" class="upd-pri" id="upd-go">Update</button><button type="button" class="upd-sec" id="upd-x">Later</button></div></div>
+<div class="upd" id="upd" role="alertdialog" aria-modal="true" aria-labelledby="upd-t" aria-describedby="upd-m" hidden><div class="upd-card" tabindex="-1"><img class="upd-ic" src="cv-icon-192.png" alt="" width="76" height="76"><h2 id="upd-t">Update Available</h2><div class="upd-vb" id="upd-v">New version</div><p id="upd-m">A new version of CrewVault is ready. Update to continue.</p><button type="button" class="upd-pri" id="upd-go">Update</button><button type="button" class="upd-sec" id="upd-x">Later</button></div></div>
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">
