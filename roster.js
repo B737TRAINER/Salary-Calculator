@@ -35,7 +35,9 @@ function rules(ev){
 // any other sector is paid at the actual block time.
 const FB = window.FIXED_BLOCK || {sectors: {}, from: "9999"};
 const routeKey = e => (e.route || "").replace("–", "-");
-function fixedFor(e){ const m = FB.sectors[routeKey(e)]; return m != null && ymd(e.date) >= FB.from ? m : null; }
+const aiKey = e => { const n = (e.name || "").replace(/\s/g, "").match(/^AI(\d{1,4})[A-Z]?$/i); return n ? "AI" + n[1].padStart(4, "0") + " " + routeKey(e) : null; };
+const listedFor = e => { const k = aiKey(e); return k ? (FB.ai || {})[k] : FB.sectors[routeKey(e)]; }; // AI flights: Air India list only; others: IX list
+function fixedFor(e){ const m = listedFor(e); return m != null && ymd(e.date) >= FB.from ? m : null; }
 const paid = e => e.kind === "flight" && e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins; // minutes that count for pay
 
 // Layovers worked out from the flights:
@@ -365,7 +367,7 @@ function amountTxt(e){
 }
 // Both block times for a flight, with a tick on the one that counts for pay.
 function basisCell(e){
-  const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
+  const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : listedFor(e) != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
   return `<div class="chks bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
 function render(){
