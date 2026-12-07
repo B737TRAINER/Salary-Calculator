@@ -13,6 +13,9 @@ const isIndia = s => !s || INDIA.has(s);
 const OFFW = /^(Off|Day Off|Standby|Reserve|Leave|W-OFF|GOFF)$/i;
 const offItem = (word, code) => { code = (code || "").trim();
   const w = /^(Reserve|Standby)$/i.test(word) ? "Standby" : /Leave/i.test(word) || /^(PL|SL|CL|EL|UCL|ML|LWP)$/i.test(code) ? "Leave" : "Off"; return {kind:"off", name: w + (code && code.toUpperCase() !== w.toUpperCase() ? " (" + code + ")" : ""), route:"", role:"", instr:false, codes:[], stn:"", cat:"none"}; };
+// A trainer rostered as FO with an instructor code is the captain of a training flight, flying from the FO seat.
+const fromFOseat = e => e.role === "FO" && !!e.instr;
+const roleShort = e => /^DH/.test(e.role || "") ? "Deadhead" : fromFOseat(e) ? "CP (FO seat)" : e.role || "";
 // The role on a flight; a deadhead (DHP, DH, DEADHEAD, PAX, POSITIONING) is shown as DHP.
 const roleOf = r => !r ? "" : /^(DH|DEADHEAD|PAX|POSITIONING)/i.test(r) ? "DHP" : r.length > 4 ? "" : r;
 // An off, standby or leave lasting more than one day is shown on each day it covers, as on the roster.
@@ -116,7 +119,7 @@ async function pdfLines(buf){
   await loadReader();
   pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
   const doc = await pdfjsLib.getDocument({data: buf}).promise;
-  const out = [];
+  const out = []; out.rows = []; // rows keep each word's position, for the newer Schedule Summary layout
   for (let p = 1; p <= doc.numPages; p++){
     const tc = await (await doc.getPage(p)).getTextContent();
     const rows = [];
@@ -128,7 +131,7 @@ async function pdfLines(buf){
       r.items.push({x, s: it.str});
     }
     rows.sort((a, b) => b.y - a.y);
-    for (const r of rows){ r.items.sort((a, b) => a.x - b.x); out.push(r.items.map(i => i.s).join("  ").replace(/\s+/g, " ").trim()); }
+    for (const r of rows){ r.items.sort((a, b) => a.x - b.x); out.push(r.items.map(i => i.s).join("  ").replace(/\s+/g, " ").trim()); out.rows.push({p, y: r.y, items: r.items}); }
   }
   return out;
 }
@@ -171,6 +174,91 @@ function parse(lines){
   for (const e of ev) if (e.kind === "hotel" && e.stn === base) e.cat = "none";
   ev.sort((a, b) => +a.date - +b.date); ev.forEach((e, i) => e.id = i);
   if (base) ev.base = base;
+  return ev;
+}
+
+// Newer Crew Access Schedule Summary PDF ("All activities times are in their local time", with crew lists).
+// Read by column: the duty name on the left, then times, station or route, details and codes.
+// For a flight that has flown, the actual times (in brackets) and the Flight Time are used, as in the calendar file.
+// The crew on each flight is kept on this device only, to show in the flight's details.
+const isCA2 = lines => /All activities times are in their local time/i.test(lines.join(" ")) && /Check-In|Position:/.test(lines.join(" "));
+function parseCA2(rows){
+  const col = (r, a, b) => r ? r.items.filter(i => i.x >= a && i.x < b).map(i => i.s).join(" ").replace(/\s+/g, " ").trim() : "";
+  const T2 = /(\d{1,2}):(\d{2})(?:\s*\/\s*\+\s*(\d))?\s*-\s*(\d{1,2}):(\d{2})(?:\s*\/\s*\+\s*(\d))?/;
+  const HDR = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})(?:st|nd|rd|th)?\s+([A-Z][a-z]{2})[a-z]*\s+(\d{4})\s*(?:\(([A-Z]{3})\))?/;
+  const ROLEW = /^([A-Z0-9][A-Z0-9_]*)\s+-\s+([A-Za-z]+)$/;
+  rows = rows.filter(r => !/^(https?:|Page \d+ of)/.test(col(r, 0, 999)) && !/^Page \d+ of/.test(col(r, 400, 999)));
+  const ev = [], bases = {}; let day = null, dayStn = "", last = null, table = null;
+  const span = (r, ref) => { const t = col(r, 170, 300).match(T2); if (!t) return null;
+    const Y = ref.getFullYear(), M = ref.getMonth(), D = ref.getDate();
+    const s0 = +t[1]*60 + +t[2] + (+t[3] || 0) * 1440; let e0 = +t[4]*60 + +t[5] + (+t[6] || 0) * 1440; if (e0 < s0) e0 += 1440;
+    return {t, s0, mins: e0 - s0, Y, M, D, plusS: +t[3] || 0, plusE: Math.floor(e0 / 1440)}; };
+  const codeNear = i => { for (let j = i; j <= i + 2 && j < rows.length; j++){ const t = col(rows[j], 490, 999);
+    if (/Code:/.test(t)){ const v = t.replace(/.*Code:\s*/, "").trim(); return v || col(rows[j + 1], 490, 999).split(" ")[0]; } } return ""; };
+  for (let i = 0; i < rows.length; i++){
+    const r = rows[i], lab = col(r, 0, 170), all = col(r, 0, 999);
+    const h = col(r, 0, 300).match(HDR);
+    if (h && r.items[0].x < 50){ day = new Date(+h[3], MON3[h[2]], +h[1]); dayStn = h[4] || ""; table = null; continue; }
+    if (r.items[0].x < 50) { table = null; continue; } // the duty period line, page heading and the like
+    if (!day) continue;
+    // crew lists
+    const tb = col(r, 170, 300).match(/^(COCKPIT|CABIN) CREW/);
+    if (tb && last && last.kind === "flight"){ last.crew = last.crew || {cockpit: [], cabin: []}; table = {list: last.crew[tb[1] === "COCKPIT" ? "cockpit" : "cabin"], frags: [], members: []}; last._tables = (last._tables || []).concat(table); continue; }
+    if (table && (!lab || /^Crew On Flight/.test(lab)) && !T2.test(col(r, 170, 300))){
+      const num = r.items.find(x => x.x >= 170 && x.x < 200 && /^\d+$/.test(x.s)), pos = col(r, 200, 285), nm = col(r, 285, 425);
+      if (/^#/.test(col(r, 170, 200))) continue; // column headings
+      if (num && /^[A-Z]{1,4}$/.test(pos)) table.members.push({p: r.p, y: r.y, pos, parts: nm ? [{p: r.p, y: r.y, s: nm}] : []});
+      else if (nm && !col(r, 170, 285)) table.frags.push({p: r.p, y: r.y, s: nm});
+      continue;
+    }
+    table = null;
+    // training codes: "SLF - Instructor", "3_LDGS737 - instructor"
+    const cw = col(r, 395, 490).match(ROLEW);
+    if (cw && last && (last.kind === "flight" || last.kind === "ground")){ if (!last.codes.includes(cw[1])) last.codes.push(cw[1]);
+      if (/^instructor$/i.test(cw[2])) last.instr = true; else if (/^(trainee|student|check|training)$/i.test(cw[2])) last.trn = true; continue; }
+    if (!lab || /^(Training\(S\)|Crew On Flight|Activity)/.test(lab)) continue;
+    const name = lab.replace(/^([A-Z0-9]{2})\s+(\d{1,4}[A-Z]?)$/, "$1$2");
+    const route = col(r, 300, 395).match(/^([A-Z]{3})\s*>\s*([A-Z]{3})$/);
+    if (/^Check-In$/i.test(name)){ const st = col(r, 300, 395); if (/^[A-Z]{3}$/.test(st)) bases[st] = (bases[st] || 0) + 1; last = null; continue; }
+    if (/^Release$/i.test(name)){ last = null; continue; }
+    if (FNUM.test(name) && route){
+      // scheduled times are on this row or the row above; actual times in brackets on the row below
+      const near = [rows[i - 1], r, rows[i + 1]].filter(x => x && x.p === r.p);
+      const act = near.find(x => /^\(/.test(col(x, 170, 300)) && T2.test(col(x, 170, 300)));
+      const tRow = act || (T2.test(col(r, 170, 300)) ? r : near.find(x => x !== r && T2.test(col(x, 170, 300)) && !col(x, 0, 170)));
+      const sp = tRow && span(tRow, day); if (!sp) continue;
+      const ftm = near.map(x => col(x, 490, 999).match(/(\d+)\s*h\s*(\d+)\s*m/)).find(Boolean);
+      const role = roleOf((col(r, 395, 490).match(/Position:\s*([A-Z]+)/) || [])[1]);
+      const start = wall(sp.Y, sp.M, sp.D, +sp.t[1], +sp.t[2], route[1], sp.plusS);
+      const mins = ftm ? +ftm[1]*60 + +ftm[2] : sp.mins;
+      last = {kind:"flight", name, route: route[1] + "–" + route[2], role, start, arr: new Date(+start + sp.mins * 60000), date: utcDay(start), mins, cat:"block", instr:false, codes:[], stn: route[1]};
+      ev.push(last); continue;
+    }
+    const sp = span(r, day); if (!sp){ last = null; continue; }
+    const st = col(r, 300, 395).match(/^[A-Z]{3}$/), stn = st ? st[0] : dayStn;
+    const start = wall(sp.Y, sp.M, sp.D, +sp.t[1], +sp.t[2], stn, sp.plusS);
+    if (/^Ground$/i.test(name)){ const code = codeNear(i) || "GROUND";
+      last = {kind:"ground", name: "Ground (" + code + ")", start, date: utcDay(start), mins: sp.mins, cat:"none", instr:false, codes:[], route:"", role:"", stn}; ev.push(last); continue; }
+    if (/^Hotel$/i.test(name)){ last = null; ev.push({kind:"hotel", name:"Hotel", start, date: utcDay(start), mins:0, cat:"lay", instr:false, codes:[], route:"", role:"", stn: dayStn || stn}); continue; }
+    if (OFFW.test(name)){ last = null; const e = Object.assign(offItem(name, codeNear(i)), {mins: sp.mins, start, date: new Date(sp.Y, sp.M, sp.D + sp.plusS)});
+      for (const o of offDays(e, +sp.t[1]*60 + +sp.t[2], sp.mins, e.date)) ev.push(o); continue; }
+    last = null;
+  }
+  // put each crew member's name together (a long name wraps onto the lines above and below its number)
+  for (const e of ev) if (e._tables){
+    for (const t of e._tables){
+      for (const f of t.frags){ const m = t.members.filter(m => m.p === f.p).sort((a, b) => Math.abs(a.y - f.y) - Math.abs(b.y - f.y))[0]; if (m && Math.abs(m.y - f.y) < 24) m.parts.push(f); }
+      for (const m of t.members){ const txt = m.parts.sort((a, b) => a.p - b.p || b.y - a.y).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
+        t.list.push({pos: m.pos, name: txt.replace(/\s*\(DH[A-Z]*\)\s*/i, " ").replace(/^[.,\s]+/, "").trim(), dh: /\(DH[A-Z]*\)/i.test(txt)}); } // (DHP), (DHUP): travelling as deadhead
+    }
+    delete e._tables;
+  }
+  for (const e of ev) if (e.kind === "ground"){ e.cat = e.instr ? "trg" : "none"; }
+  const base = Object.entries(bases).sort((a, b) => b[1] - a[1])[0]?.[0];
+  for (const e of ev) if (e.kind === "hotel" && e.stn === base) e.cat = "none";
+  ev.sort((a, b) => (a.start || a.date) - (b.start || b.date) || +a.date - +b.date); ev.forEach((e, k) => e.id = k);
+  if (base) ev.base = base;
+  ev.source = "summary";
   return ev;
 }
 
@@ -358,7 +446,8 @@ function mergeHistory(fresh){
            .filter(o => o.kind !== "stay" && (+o.date < first || +o.date > lastD)); // other months are kept
   let prev = []; try { prev = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   for (const e of fresh){ const o = prev.find(o => (o.fu || o.basisUser) && sameDuty(o, e)); // keep the pilot's ticks when the roster is imported again
-    if (o){ if (o.fu) e.fu = o.fu; if (o.basisUser){ e.basisUser = true; e.basis = o.basis; } } }
+    if (o){ if (o.fu) e.fu = o.fu; if (o.basisUser){ e.basisUser = true; e.basis = o.basis; } }
+    if (e.kind === "flight" && !e.crew){ const c = prev.find(o => o.crew && sameDuty(o, e)); if (c) e.crew = c.crew; } } // crew from an earlier Schedule Summary
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   saveHist(all);
   all.forEach((e, i) => e.id = i);
@@ -428,7 +517,7 @@ function render(){
   const s = totals(list);
   $("rtot").innerHTML = totsHTML(s);
   $("rtb").innerHTML = list.length ? list.map(e => {
-    const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
+    const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(fromFOseat(e) ? roleShort(e) : e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
@@ -458,7 +547,7 @@ async function load(file){
     const head = await file.slice(0, 64).text();
     let lines = [];
     if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(readICS(await file.text()));
-    else { lines = await pdfLines(await file.arrayBuffer()); events = rules(/AirRoster/.test(lines.join(" ")) ? parseAR(lines) : parse(lines)); }
+    else { lines = await pdfLines(await file.arrayBuffer()); events = rules(isCA2(lines) ? parseCA2(lines.rows) : /AirRoster/.test(lines.join(" ")) ? parseAR(lines) : parse(lines)); }
     finish(lines, "file");
   } catch(err){ events = []; R("Could not read the file: " + (err && err.message || err), {source: /\.ics$/i.test(file.name) ? "ics" : /\.pdf$/i.test(file.name) ? "pdf" : (file.type || "unknown")});
     $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
@@ -606,7 +695,7 @@ function itemHTML(e){
     ? `<button type="button" class="rv-it k-flight" data-rv="${rvItems.push(e) - 1}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}<span class="chev" aria-hidden="true"></span></button>${ctlHTML(e)}`
     : `<span class="rv-it k-${k}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}</span>${ctlHTML(e)}`;
   const times = e.start && e.arr ? `${clock(e.start)}–${clock(e.arr)}` : e.start && e.mins ? `${clock(e.start)}–${clock(new Date(+e.start + e.mins * 60000))}` : "";
-  if (e.kind === "flight") return span("flight", `${e.name} ${e.route}`, [times, /^DH/.test(e.role || "") ? "Deadhead" : e.role, e.instr ? "Instructor" : ""].filter(Boolean).join(" · "));
+  if (e.kind === "flight") return span("flight", `${e.name} ${e.route}`, [times, roleShort(e), e.instr ? "Instructor" : ""].filter(Boolean).join(" · "));
   if (e.kind === "ground") return span("ground", e.name.replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "), [times, e.instr ? "Instructor" : "", (e.codes || []).slice(0, 3).join(", ")].filter(Boolean).join(" · "));
   if (e.kind === "stay") return span("stay", `${e.intl ? "International layover" : "Layover"} ${e.stn}`, "");
   if (e.kind === "hotel") return span("stay", `Hotel ${e.stn || ""}`.trim(), "");
@@ -646,8 +735,10 @@ function flightDetail(e){
   $("fd-t").textContent = `${e.name} ${e.route}`;
   let h = row("Date", esc(dayOf(e).toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"})));
   if (e.start && arr){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
-  h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
+  h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
+  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map(c => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(c.name)}${c.dh ? " <small>(Deadhead)</small>" : ""}</b></div>`).join("") : "";
+  if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew") + crew(e.crew.cabin, "Cabin crew");
   $("fd-body").innerHTML = h; fd.showModal();
 }
 $("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });

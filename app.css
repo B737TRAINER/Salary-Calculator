@@ -459,3 +459,7 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .imp-roster{width:100%;margin:2px 0 12px}
 .imp-calc{width:100%;margin:0 0 12px}
 .set-link{margin-top:10px}
+.fd-h{font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text2);margin:14px 0 2px}
+.fd-crew{grid-template-columns:3.5em minmax(0,1fr)}
+.fd-crew small{color:var(--text2);font-weight:400}
+#fd-body{max-height:65vh;overflow-y:auto}
