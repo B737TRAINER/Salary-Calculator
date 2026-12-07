@@ -8,7 +8,7 @@
 // rates = flying allowance per hour for 0–40, 40–70, 70–80, 80–90, 90+ (PAC/SOP/27, from 1 Oct 2026).
 // SOD = 65% of the 0–40 hourly rate. pfm and grm are monthly; bonus and sr are annual.
 // trg = training allowance per instructor hour (0 = not paid for this rank).
-// intl = international layover allowance in USD for each 24 hours (Captain 150, First Officer 115).
+// intl = international layover allowance in USD for each 24 hours (Captain 150, First Officers 115).
 // trainer = whether a fixed monthly trainer allowance applies. sr = annual Service Reward (entered monthly).
 const RANKS = {
   sc:  {name:"Senior Commander", short:"Sr Commander", base:731042, rates:[7800,8200,8300,8875,9230], lay:2200, intl:150, trg:1950,
@@ -19,7 +19,10 @@ const RANKS = {
         pfm:93234/12, grm:37371/12, bonus:60000, store:"aix-sfo", trainer:false},
   fo:  {name:"First Officer", short:"First Officer", base:3303486/12, rates:[3100,3300,3400,3700,3800], lay:1600, intl:115, trg:0,
         pfm:71210/12, grm:28544/12, bonus:60000, store:"aix-fo", trainer:false},
-  jfo: {name:"Junior First Officer", soon:true}
+  // Junior First Officer: Annexure A (Total Fixed Pay 24,51,700 a year, includes the 40-hour GFA of 64,000 a month).
+  // Layover, international rate and SOD rule as for First Officers; no training or trainer allowance.
+  jfo: {name:"Junior First Officer", short:"Junior First Officer", base:2451700/12, rates:[1600,1700,1800,1900,2000], lay:1600, intl:115, trg:0,
+        pfm:64588/12, grm:25889/12, bonus:42000, store:"aix-jfo", trainer:false}
 };
 const FIELDS = ["bh","sod","lay","intl","trh","ta","sr","ded","add","tax"];
 

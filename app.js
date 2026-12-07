@@ -500,8 +500,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 36; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v32"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 37; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v33"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;
@@ -538,7 +538,8 @@ async function checkUpdate(manual){
 if ("serviceWorker" in navigator){
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (wantReload) location.reload(); });
   addEventListener("load", async () => {
-    try { swReg = await navigator.serviceWorker.register("sw.js"); } catch(e){ $("ver-state").textContent = "Updates aren't available in this browser."; return; }
+    try { swReg = await navigator.serviceWorker.register("sw.js"); } catch(e){ swReg = null; }
+    if (!swReg){ $("ver-state").textContent = "Updates aren't available in this browser."; return; }
     swReg.addEventListener("updatefound", () => { const w = swReg.installing; if (!w) return;
       $("ver-state").textContent = "Downloading an update…";
       w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) onWaiting(w); else if (w.state === "activated" || w.state === "redundant") showUpdate(); }); });
