@@ -500,13 +500,15 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 31; // keep the same as the version in sw.js. Shown only as "Beta" (the number is used to spot updates).
+const APP_VERSION = 32; // keep the same as the version in sw.js. Shown only as "Beta" (the number is used to spot updates).
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 $("ver-now").textContent = APP_VERSION;
 function swVersion(sw){ return new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); try { sw.postMessage({type: "version"}, [ch.port2]); } catch(e){ res(null); } setTimeout(() => res(null), 3000); }); }
 function showUpdate(){
   const on = !!newVer;
-  $("upd").hidden = !on || updHidden; $("upd-v").textContent = newVer || ""; $("ver-go").hidden = !on; $("ver-new").textContent = newVer || "";
+  const show = on && !updHidden, was = !$("upd").hidden;
+  $("upd").hidden = !show; if (show && !was) setTimeout(() => $("upd").querySelector(".upd-card").focus(), 50);
+  $("upd-v").textContent = newVer || ""; $("ver-go").hidden = !on; $("ver-new").textContent = newVer || "";
   $("ver-state").innerHTML = on ? `A new <span class="beta">Beta</span> version is ready to install.` : navigator.onLine === false ? "You're offline. Connect to check for updates." : "You have the latest version.";
 }
 async function onWaiting(sw){
@@ -516,7 +518,7 @@ async function onWaiting(sw){
   waitingSW = sw; newVer = v || APP_VERSION + 1; showUpdate();
 }
 function applyUpdate(){
-  haptic(); wantReload = true;
+  haptic(); wantReload = true; $("upd-go").disabled = true; $("upd-go").textContent = "Updating…";
   if (waitingSW) waitingSW.postMessage({type: "update"}); else location.reload();
   setTimeout(() => location.reload(), 4000); // in case the switch-over isn't reported
 }
@@ -541,6 +543,7 @@ if ("serviceWorker" in navigator){
 $("upd-go").addEventListener("click", applyUpdate);
 $("ver-go").addEventListener("click", applyUpdate);
 $("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });
+$("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ updHidden = true; showUpdate(); } });
 $("ver-check").addEventListener("click", () => checkUpdate(true));
 
 window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
