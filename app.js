@@ -507,7 +507,7 @@ function swVersion(sw){ return new Promise(res => { const ch = new MessageChanne
 function showUpdate(){
   const on = !!newVer;
   $("upd").hidden = !on || updHidden; $("upd-v").textContent = newVer || ""; $("ver-go").hidden = !on; $("ver-new").textContent = newVer || "";
-  $("ver-state").textContent = on ? `Version ${newVer} is ready to install.` : navigator.onLine === false ? "You're offline. Connect to check for updates." : "You have the latest version.";
+  $("ver-state").innerHTML = on ? `<span class="beta">Beta</span> ${Number(newVer)} is ready to install.` : navigator.onLine === false ? "You're offline. Connect to check for updates." : "You have the latest version.";
 }
 async function onWaiting(sw){
   if (!sw) return;

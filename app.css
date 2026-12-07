@@ -403,3 +403,4 @@ dialog p:empty{display:none}
 .pill.solid{background:var(--accent);color:#fff}
 .upd-x{border:0;background:none;color:var(--text3);font-size:1.4rem;width:36px;height:36px;border-radius:50%;cursor:pointer}
 .row.link.accent .row-main{color:var(--accent);font-weight:600}
+.beta{color:#1f9d3a;font-weight:700}@media (prefers-color-scheme:dark){.beta{color:#32d74b}}:root[data-theme="dark"] .beta{color:#32d74b}:root[data-theme="light"] .beta{color:#1f9d3a}
