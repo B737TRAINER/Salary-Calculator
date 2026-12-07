@@ -354,11 +354,6 @@
    <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
    <div class="imp-actions"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
   </details>
-  <details class="disclosure" id="rfbbox"><summary>Fixed block list</summary>
-   <p class="foot">Load the company's Fixed Block Payment PDF once. It is read on this device and kept only here: it is never uploaded and isn't part of the app. Listed sectors are then paid at their fixed block time, from the list's issue date.</p>
-   <p class="foot" id="rfbstate"></p>
-   <div class="imp-actions"><label class="btn-tinted">Load fixed block PDF<input type="file" id="rfbfile" accept="application/pdf,.pdf"></label><button type="button" class="btn-tinted danger" id="rfbdel" hidden>Remove list</button></div>
-  </details>
   <div id="rmsg" class="imp-msg" aria-live="polite"></div>
   <div id="rdiag" hidden><p class="foot" id="rdiagmsg"></p><button type="button" class="btn-tinted" id="rdiagcopy">Copy details</button><textarea id="rdiagtext" rows="6" readonly hidden></textarea></div>
   <div id="rout" hidden>
@@ -366,7 +361,7 @@
    <button type="button" class="btn-primary" id="rapply">Use these in the calculator</button>
    <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Duty</th><th class="n">Time</th><th>Counts towards</th></tr></thead><tbody id="rtb"></tbody></table></div>
    <p class="foot">Flights (including OB) and simulator duties count towards block hours. Deadhead (DHP) counts towards SOD hours. Any flight with training planned on it (whatever role it shows) and instructor simulator duties also count towards the training allowance by default. Tick or untick any item if needed.</p>
-   <p class="foot">Flights on the fixed block list you loaded (from its issue date) are paid at the fixed block time; every other flight is paid at the actual block time in CAE. Each flight shows both, with a tick on the one being used. Tap the other to change it.</p>
+   <p class="foot">From 1 Nov 2026, flights on the company's fixed block list are paid at the fixed block time, and every other flight at the actual block time in CAE. Each flight shows both, with a tick on the one being used.</p>
    <p class="foot">Layovers are worked out from the flights. A stay away from base of 6 hours or more is a layover. Domestic: 1:15 is taken off the stay, then each started 24 hours is one night (at least one), and each night counts in the month it falls on. International: a stay up to 24 hours is one day; after that, one day for each 24 hours, and the last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours. The whole stay counts in the month you arrive. Dates are UTC: a flight counts in the month of its UTC departure date.</p>
   </div>
  </div>
@@ -397,6 +392,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="fixedblock.js"></script>
 <script src="roster.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>

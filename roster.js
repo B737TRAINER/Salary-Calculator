@@ -25,20 +25,17 @@ function rules(ev){
     if (e.kind === "stay") e.f = {lay: !e.intl, intl: e.intl};
     else if (e.kind === "hotel") e.f = {lay: e.cat === "lay" && !e.intl, intl: e.cat === "lay" && !!e.intl};
     else if (e.kind === "flight"){ e.f = {block: !dh, sod: dh, trg: !dh && (e.instr || !!e.trn || (e.codes || []).length > 0)};
-      e.fixed = fixedFor(e); if (!e.basisUser || e.fixed == null) e.basis = e.fixed != null ? "fixed" : "actual"; }
+      e.fixed = fixedFor(e); e.basis = e.fixed != null ? "fixed" : "actual"; }
     else e.f = {block: sim, trg: e.instr};
   }
   return ev;
 }
 
-// Fixed block payment: a sector on the company list, flown from the list's issue date, is paid at its fixed block time.
-// The list is read from the company PDF on this device and kept only here (it is not part of the app).
-const FB_KEY = "aix-fixed-block";
-let FB = {sectors: {}, from: ""};
-try { FB = Object.assign(FB, JSON.parse(localStorage.getItem(FB_KEY) || "{}")); } catch(e){}
-const fbCount = () => Object.keys(FB.sectors).length;
+// Fixed block payment: from the list's start date, a sector on the company list is paid at its fixed block time;
+// any other sector is paid at the actual block time.
+const FB = window.FIXED_BLOCK || {sectors: {}, from: "9999"};
 const routeKey = e => (e.route || "").replace("–", "-");
-function fixedFor(e){ const m = FB.sectors[routeKey(e)]; return m != null && (!FB.from || ymd(e.date) >= FB.from) ? m : null; }
+function fixedFor(e){ const m = FB.sectors[routeKey(e)]; return m != null && ymd(e.date) >= FB.from ? m : null; }
 const paid = e => e.kind === "flight" && e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins; // minutes that count for pay
 
 // Layovers worked out from the flights:
@@ -367,8 +364,9 @@ function amountTxt(e){
 }
 // Both block times for a flight, with a tick on the one that counts for pay.
 function basisCell(e){
-  const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : !fbCount() ? "(no list loaded)" : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
-  return `<div class="chks">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
+  const opt = (b, label, m) => { const on = e.basis === b, v = m != null ? hm(m) : FB.sectors[routeKey(e)] != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed";
+    return `<span class="basis${on ? " on" : ""}"><i aria-hidden="true">${on ? "✓" : ""}</i>${label} ${v}${on ? '<span class="vh"> (used)</span>' : ""}</span>`; };
+  return `<div class="bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
 function render(){
   const list = inRange();
@@ -475,7 +473,6 @@ $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) lo
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id;
-  if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; render(); return; }
   if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
   if (e.target.checked && (k === "lay" || k === "intl")) ev.f[k === "lay" ? "intl" : "lay"] = false; // a stay is either domestic or international
   render(); } });
@@ -500,35 +497,5 @@ $("rlinksave").addEventListener("click", () => {
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 
-// Fixed block list: read the sectors and the issue date from the company PDF, keep them on this device.
-const MONS = {Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
-function readFixedBlock(lines){
-  const sectors = {}, text = lines.join("\n");
-  for (const m of text.matchAll(/\b([A-Z][A-Z0-9]{2})\s*-\s*([A-Z][A-Z0-9]{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g))
-    sectors[m[1] + "-" + m[2]] = Math.round((+m[3] * 60 + +m[4] + (+m[5] || 0) / 60) * 100) / 100;
-  const d = text.match(/ISSUE DATE:?\s*(\d{1,2})[-\s]([A-Za-z]{3})[-\s](\d{2,4})/i);
-  const from = d && MONS[d[2][0].toUpperCase() + d[2].slice(1, 3).toLowerCase()] ? `${d[3].length === 2 ? "20" + d[3] : d[3]}-${MONS[d[2][0].toUpperCase() + d[2].slice(1, 3).toLowerCase()]}-${d[1].padStart(2, "0")}` : "";
-  return {sectors, from};
-}
-function showFB(){
-  const n = fbCount();
-  $("rfbstate").textContent = n ? `${n} sectors loaded on this device${FB.from ? `, used for flights from ${fmtD(new Date(FB.from + "T00:00"))} ${FB.from.slice(0, 4)}` : ""}.` : "No fixed block list on this device yet. Until you load one, every flight is paid at its actual block time.";
-  $("rfbdel").hidden = !n;
-}
-function refreshFB(){ if (events.length){ events = rules(events); render(); } showFB(); }
-$("rfbfile").addEventListener("change", async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  $("rmsg").textContent = "Reading the fixed block list…";
-  try {
-    const fb = readFixedBlock(await pdfLines(await f.arrayBuffer()));
-    const n = Object.keys(fb.sectors).length;
-    if (n < 10){ $("rmsg").textContent = "No fixed block sectors were found in that file. Choose the Fixed Block Payment PDF."; return; }
-    FB = fb; try { localStorage.setItem(FB_KEY, JSON.stringify(FB)); } catch(err){}
-    $("rmsg").textContent = `Fixed block list loaded: ${n} sectors${FB.from ? "" : ". No issue date was found, so it applies to every flight"}.`;
-    refreshFB();
-  } catch(err){ $("rmsg").textContent = "Could not read this file. " + (err.message || ""); }
-});
-$("rfbdel").addEventListener("click", () => { FB = {sectors: {}, from: ""}; try { localStorage.removeItem(FB_KEY); } catch(e){} $("rmsg").textContent = "Fixed block list removed from this device."; refreshFB(); });
-showFB();
-window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, readFixedBlock}; // for testing
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
 })();
