@@ -386,8 +386,12 @@ function render(){
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
 }
 
+const R = (p, i) => { try { window.AppReport && window.AppReport.roster(p, i); } catch(e){} };
 function finish(lines, what){
     if (events.length) events = rules(mergeHistory(events));
+    const src = what + (events.source ? " " + events.source : "") + (lines.length ? " pdf/text" : " ics");
+    if (!events.length) R("Nothing recognised in the roster", {source: src, unread: lines.filter(l => /\d{1,2}:\d{2}/.test(l)).slice(0, 6)});
+    else if (events.unread && events.unread.length) R("Some flight lines couldn't be read", {source: src, unread: events.unread, items: events.length});
     if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
     newRange();
@@ -403,7 +407,8 @@ async function load(file){
     if (/BEGIN:VCALENDAR/.test(head) || /\.ics$/i.test(file.name)) events = rules(readICS(await file.text()));
     else { lines = await pdfLines(await file.arrayBuffer()); events = rules(/AirRoster/.test(lines.join(" ")) ? parseAR(lines) : parse(lines)); }
     finish(lines, "file");
-  } catch(err){ events = []; $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
+  } catch(err){ events = []; R("Could not read the file: " + (err && err.message || err), {source: /\.ics$/i.test(file.name) ? "ics" : /\.pdf$/i.test(file.name) ? "pdf" : (file.type || "unknown")});
+    $("rmsg").textContent = "Could not read this file. " + (err.message || ""); render(); }
 }
 // Calendar subscription link (from Crew Access "Apple Calendar" or another roster app).
 // The link is kept on this device only.
@@ -446,14 +451,16 @@ async function sync(){
     if (!r.ok) throw new Error((await r.text().catch(() => "")) || "HTTP " + r.status);
     text = await r.text();
   } catch(err){
+    if (navigator.onLine !== false) R("Calendar link fetch failed: " + (err && err.message || err), {source: "link"});
     $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
       : "The app couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the calendar link (copy it again from Crew Access or AirRoster), or use Paste roster or Choose file instead.";
     return;
   }
   if (!/BEGIN:VCALENDAR/.test(text)){ $("rmsg").textContent = "That link didn't return a calendar. Check it's the calendar subscription link, not a web page."; return; }
   events = rules(readICS(text));
-  if (!events.length){ $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); diag(); return; }
+  if (!events.length){ R("Nothing recognised in the calendar link", {source: "link"}); $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); diag(); return; }
   events = rules(mergeHistory(events));
+  if (events.unread && events.unread.length) R("Some flight lines couldn't be read", {source: "link", unread: events.unread, items: events.length});
   // A calendar link covers several months: keep the chosen dates if the calendar has items in them, otherwise show this month
   const f = $("rfrom").value, t = $("rto").value, a = ymd(events.first || events[0].date), b = ymd(events.last || events[events.length-1].date);
   monthDefaults(!f || !t || t < a || f > b);

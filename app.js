@@ -500,7 +500,10 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 33; // keep the same as the version in sw.js. Shown only as "Beta" (the number is used to spot updates).
+const APP_VERSION = 34; // keep the same as the version in sw.js. Shown only as "Beta" (the number is used to spot updates).
+window.APP_VERSION_NUM = APP_VERSION; // for error reports
+if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
+else $("rep-row").hidden = true;
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 $("ver-now").textContent = APP_VERSION;
 function swVersion(sw){ return new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); try { sw.postMessage({type: "version"}, [ch.port2]); } catch(e){ res(null); } setTimeout(() => res(null), 3000); }); }

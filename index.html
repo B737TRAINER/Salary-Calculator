@@ -296,12 +296,13 @@
   <button type="button" class="row link danger" id="del-saved"><span class="row-main">Delete all saved scenarios</span></button>
   <button type="button" class="row link danger" id="del-hist"><span class="row-main">Delete all history</span></button>
  </div>
- <p class="foot">Everything you enter stays on this device. Nothing is uploaded.</p>
+ <p class="foot">Everything you enter stays on this device. Your pay figures and roster are never uploaded.</p>
 
  <h2 class="group-h">App version</h2>
  <div class="list">
   <div class="row"><span class="row-main"><span><span class="beta">Beta</span><span id="ver-now" hidden></span></span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
+  <label class="row" id="rep-row"><span class="row-main"><span>Send error reports</span><small>If the app hits a problem or can't read a roster, it tells the developer automatically. Reports hold the error and your phone type only: never your roster, pay, names or calendar link.</small></span><input type="checkbox" class="switch" id="rep-on" checked></label>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new <span class="beta">Beta</span> version<span id="ver-new" hidden></span></span></span></button>
  </div>
 
@@ -399,6 +400,7 @@
 </svg>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="report.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 <script src="fixedblock.js"></script>
