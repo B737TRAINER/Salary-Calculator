@@ -300,9 +300,9 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span><span class="beta">Beta</span> <span id="ver-now"></span></span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span><span class="beta">Beta</span><span id="ver-now" hidden></span></span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
-  <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Update to <span class="beta">Beta</span> <span id="ver-new"></span></span></span></button>
+  <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new <span class="beta">Beta</span> version<span id="ver-new" hidden></span></span></span></button>
  </div>
 
  <h2 class="group-h">How pay is worked out</h2>
@@ -325,7 +325,7 @@
 
 </main>
 
-<div class="upd" id="upd" role="status" hidden><span><b>Update available</b><small><span class="beta">Beta</span> <span id="upd-v"></span></small></span><button type="button" class="pill solid" id="upd-go">Update</button><button type="button" class="upd-x" id="upd-x" aria-label="Later">×</button></div>
+<div class="upd" id="upd" role="status" hidden><span><b>Update available</b><small>New <span class="beta">Beta</span> version<span id="upd-v" hidden></span></small></span><button type="button" class="pill solid" id="upd-go">Update</button><button type="button" class="upd-x" id="upd-x" aria-label="Later">×</button></div>
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">
