@@ -34,11 +34,11 @@ function rules(ev){
 // a stay away from base of 6 hours or more (from arrival to the next departure) is a layover.
 // Domestic: take 1:15 off the stay (60 min before duty, 15 after), then one night for each started 24 hours, at least one;
 // each night counts in the month it falls in. International: full days, and the last part-day pays 30% up to 6 hours,
-// 70% up to 12 hours and 100% over that; the whole stay counts in the month of arrival.
+// 70% up to 12 hours and 100% over that, with at least one full day; the whole stay counts in the month of arrival.
 const dest = e => (e.route || "").split("–")[1] || "", orig = e => (e.route || "").split("–")[0] || "";
 function nightsFor(mins){ return Math.max(1, Math.ceil((mins - 75) / 1440)); }
 function intlDays(mins){ const full = Math.floor(mins / 1440), r = mins - full * 1440;
-  return Math.round((full + (r <= 0 ? 0 : r <= 360 ? 0.3 : r <= 720 ? 0.7 : 1)) * 10) / 10; }
+  return Math.max(1, Math.round((full + (r <= 0 ? 0 : r <= 360 ? 0.3 : r <= 720 ? 0.7 : 1)) * 10) / 10); } // a stay up to 24 hours is one full day
 function guessBase(fl){
   const c = {};
   fl.forEach((f, i) => {
