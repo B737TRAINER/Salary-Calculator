@@ -2,23 +2,30 @@
 // GET  /?url=…  fetches your roster calendar link and passes it straight back to the app.
 //               Nothing is stored or logged. Only calendar hosts in HOSTS can be fetched,
 //               so it can't be used as an open proxy.
-// POST /report  takes an automatic error report from the app and files it as a GitHub issue
-//               in REPORT_REPO (a repeat of the same error is added to its issue as a comment).
-//               Needs the Worker secret GH_TOKEN: a GitHub token allowed to write issues there.
-//               Without it, reports are accepted and dropped.
-// Only the app's website may use either.
+// POST /report  takes an automatic error report from the app and keeps it in the ReportBox
+//               (a Durable Object on Cloudflare's free plan) until it is collected.
+// GET  /reports and POST /reports/ack  let the scheduled job in the private repository
+//               B737TRAINER/Salary-Calculator-Reports collect the reports and file them as
+//               GitHub issues. The job proves who it is with GitHub's own sign-in token (OIDC),
+//               so no password or token is stored anywhere.
+// Only the app's website may send reports or use the calendar relay.
 const APP = "https://b737trainer.github.io";
 const HOSTS = [/(^|\.)icloud\.com$/i, /^calendar\.google\.com$/i, /(^|\.)cae\.com$/i, /(^|\.)airroster\.com$/i];
 
-const REPORT_REPO_DEFAULT = "B737TRAINER/Salary-Calculator-Reports"; // private
+// The only GitHub repository allowed to collect reports (its permanent id, so a renamed or
+// recreated repository can't take over).
+const REPORT_REPO_ID = "1486774294"; // B737TRAINER/Salary-Calculator-Reports (private)
+const AUDIENCE = "roster-relay";
 
 export default {
   async fetch(req, env = {}, ctx) {
     const cors = { "Access-Control-Allow-Origin": APP, "Vary": "Origin", "Cache-Control": "no-store" };
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
+    const path = new URL(req.url).pathname;
+    if (path === "/reports" || path === "/reports/ack") return collect(req, env, path);
     const origin = req.headers.get("Origin");
     if (origin && origin !== APP) return new Response("Forbidden", { status: 403 });
-    if (req.method === "POST" && new URL(req.url).pathname === "/report") {
+    if (req.method === "POST" && path === "/report") {
       if (origin !== APP) return new Response("Forbidden", { status: 403 });
       const job = fileReport(req, env).catch(() => {});
       if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
@@ -70,25 +77,64 @@ async function fileReport(req, env) {
   const sig = await hash(kind + "|" + msg.replace(/\d+/g, "9") + "|" + rep.where.split(" ")[0]);
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (await seen("sig/" + sig, 3600, 1) || await seen("ip/" + await hash(ip), 3600, 20)) return;
-  if (!env.GH_TOKEN) return;
-  const repo = env.REPORT_REPO || REPORT_REPO_DEFAULT;
-  const gh = (path, method = "GET", body) => fetch("https://api.github.com/repos/" + repo + path, { method,
-    headers: { "Authorization": "Bearer " + env.GH_TOKEN, "Accept": "application/vnd.github+json", "User-Agent": "salary-calculator-relay", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined });
-  const when = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
-  const details = [
-    `**When:** ${when}`, `**App version:** ${rep.ver}`, `**Device:** ${rep.device}`, `**Screen:** ${rep.page}`,
-    rep.where && `**Where in the code:** \`${rep.where}\``,
-    rep.source && `**Roster source:** ${rep.source}`, rep.items ? `**Items read:** ${rep.items}` : "",
-    rep.unread.length && "**Layout of the lines that couldn't be read** (letters shown as A, digits as 9):\n```\n" + rep.unread.join("\n") + "\n```"
-  ].filter(Boolean).join("\n");
-  const list = await gh("/issues?state=open&labels=auto-report&per_page=100");
-  const open = list.ok ? (await list.json()).find(i => i.title.includes("[" + sig + "]")) : null;
-  if (open) { await gh(`/issues/${open.number}/comments`, "POST", { body: "Happened again.\n\n" + details }); return; }
-  const label = { crash: "App error", roster: "Roster problem", calendar: "Calendar link problem", other: "Problem" }[kind];
-  await gh("/issues", "POST", { title: `${label}: ${msg.slice(0, 90)} [${sig}]`, labels: ["auto-report"],
-    body: `Automatic report from the Salary Calculator app.\n\n**Message:** ${msg}\n${details}\n\n_Sent automatically. It holds no roster text, names, pay or calendar links._` });
+  rep.sig = sig; rep.at = Date.now();
+  if (env.REPORTS) await box(env).fetch("https://box/add", { method: "POST", body: JSON.stringify(rep) });
 }
+const box = env => env.REPORTS.get(env.REPORTS.idFromName("reports"));
+
+// The scheduled job collects reports: GET /reports lists them, POST /reports/ack {ids} removes the filed ones.
+async function collect(req, env, path) {
+  const json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  if (!(await githubJob(req))) return json({ error: "Not allowed" }, 401);
+  if (!env.REPORTS) return json({ reports: [] });
+  if (path === "/reports" && req.method === "GET") return box(env).fetch("https://box/list");
+  if (path === "/reports/ack" && req.method === "POST") return box(env).fetch("https://box/ack", { method: "POST", body: await req.text() });
+  return json({ error: "Method not allowed" }, 405);
+}
+// Checks the GitHub Actions sign-in token (OIDC): signed by GitHub, for this relay, from the reports repository.
+const b64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function githubJob(req) {
+  try {
+    const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const [h, p, sig] = t.split(".");
+    if (!h || !p || !sig) return false;
+    const head = JSON.parse(new TextDecoder().decode(b64(h))), claims = JSON.parse(new TextDecoder().decode(b64(p)));
+    const now = Date.now() / 1000;
+    if (head.alg !== "RS256" || claims.iss !== "https://token.actions.githubusercontent.com" || claims.aud !== AUDIENCE ||
+        String(claims.repository_id) !== REPORT_REPO_ID || !(claims.exp > now) || (claims.nbf && claims.nbf > now + 60)) return false;
+    const jwks = await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks", { cf: { cacheTtl: 3600 } })).json();
+    const jwk = (jwks.keys || []).find(k => k.kid === head.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64(sig), new TextEncoder().encode(h + "." + p));
+  } catch { return false; }
+}
+
+// Where reports wait to be collected. Keeps at most 300; the oldest go first.
+export class ReportBox {
+  constructor(state) { this.storage = state.storage; }
+  async fetch(req) {
+    const u = new URL(req.url), json = v => new Response(JSON.stringify(v), { headers: { "Content-Type": "application/json" } });
+    if (u.pathname === "/add") {
+      const rep = await req.json(), id = String(Date.now()).padStart(15, "0") + "-" + Math.random().toString(36).slice(2, 8);
+      await this.storage.put("r:" + id, rep);
+      const all = await this.storage.list({ prefix: "r:" });
+      if (all.size > 300) await this.storage.delete([...all.keys()].slice(0, all.size - 300));
+      return json({ ok: true });
+    }
+    if (u.pathname === "/list") {
+      const all = await this.storage.list({ prefix: "r:", limit: 100 });
+      return json({ reports: [...all].map(([k, v]) => ({ id: k.slice(2), ...v })) });
+    }
+    if (u.pathname === "/ack") {
+      const { ids } = await req.json();
+      if (Array.isArray(ids) && ids.length) await this.storage.delete(ids.slice(0, 128).map(i => "r:" + String(i)));
+      return json({ ok: true });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+}
+
 async function hash(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].slice(0, 4).map(b => b.toString(16).padStart(2, "0")).join("");
