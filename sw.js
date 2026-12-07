@@ -1,8 +1,10 @@
-const V='salary-sr-cmdr-v34'; // app version 34: keep APP_VERSION in app.js the same
+const V='salary-sr-cmdr-v35'; // app version 35: keep APP_VERSION in app.js the same
+const NAME='Beta v31'; // the version name pilots see: keep VERSION_NAME in app.js the same
 const FILES=['./','./index.html','./roster.js','./report.js','./fixedblock.js','./engine.js','./app.js','./app.css','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));}); // a new version waits until the pilot taps Update (or every window of the app is closed)
 self.addEventListener('message',e=>{const d=e.data||{};
   if(d.type==='version'&&e.ports[0])e.ports[0].postMessage(+V.match(/v(\d+)$/)[1]);
+  if(d.type==='name'&&e.ports[0])e.ports[0].postMessage(NAME);
   if(d.type==='update')self.skipWaiting();
 });
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('salary-sr-cmdr')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
