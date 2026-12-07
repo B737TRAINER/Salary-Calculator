@@ -85,7 +85,7 @@ const box = env => env.REPORTS.get(env.REPORTS.idFromName("reports"));
 // The scheduled job collects reports: GET /reports lists them, POST /reports/ack {ids} removes the filed ones.
 async function collect(req, env, path) {
   const json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-  if (!(await githubJob(req))) return json({ error: "Not allowed" }, 401);
+  if (!(await githubJob(req))) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401, headers: { "Content-Type": "application/json", "X-Relay-Version": "3" } });
   if (!env.REPORTS) return json({ reports: [] });
   if (path === "/reports" && req.method === "GET") return box(env).fetch("https://box/list");
   if (path === "/reports/ack" && req.method === "POST") return box(env).fetch("https://box/ack", { method: "POST", body: await req.text() });
@@ -110,14 +110,26 @@ async function githubJob(req) {
   } catch { return false; }
 }
 
-// Where reports wait to be collected. Keeps at most 300; the oldest go first.
+// Where reports wait to be collected. The same error within an hour is counted, not stored again;
+// at most 30 new reports an hour are kept, and 300 in all (the oldest go first).
 export class ReportBox {
   constructor(state) { this.storage = state.storage; }
   async fetch(req) {
     const u = new URL(req.url), json = v => new Response(JSON.stringify(v), { headers: { "Content-Type": "application/json" } });
     if (u.pathname === "/add") {
-      const rep = await req.json(), id = String(Date.now()).padStart(15, "0") + "-" + Math.random().toString(36).slice(2, 8);
+      const rep = await req.json(), now = Date.now(), hour = Math.floor(now / 3600e3);
+      const last = await this.storage.get("s:" + rep.sig);
+      if (last && now - last.at < 3600e3) {
+        const old = await this.storage.get("r:" + last.id);
+        if (old) { old.count = (old.count || 1) + 1; await this.storage.put("r:" + last.id, old); return json({ ok: true, counted: true }); }
+      }
+      const n = (await this.storage.get("h:" + hour)) || 0;
+      if (n >= 30) return json({ ok: false, full: true });
+      await this.storage.put("h:" + hour, n + 1);
+      await this.storage.delete("h:" + (hour - 1));
+      const id = String(now).padStart(15, "0") + "-" + Math.random().toString(36).slice(2, 8);
       await this.storage.put("r:" + id, rep);
+      await this.storage.put("s:" + rep.sig, { at: now, id });
       const all = await this.storage.list({ prefix: "r:" });
       if (all.size > 300) await this.storage.delete([...all.keys()].slice(0, all.size - 300));
       return json({ ok: true });
@@ -129,6 +141,8 @@ export class ReportBox {
     if (u.pathname === "/ack") {
       const { ids } = await req.json();
       if (Array.isArray(ids) && ids.length) await this.storage.delete(ids.slice(0, 128).map(i => "r:" + String(i)));
+      const sigs = await this.storage.list({ prefix: "s:" }), old = [...sigs].filter(([, v]) => Date.now() - v.at > 3600e3).map(([k]) => k);
+      if (old.length) await this.storage.delete(old.slice(0, 128));
       return json({ ok: true });
     }
     return new Response("Not found", { status: 404 });
