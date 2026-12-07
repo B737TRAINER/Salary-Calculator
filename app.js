@@ -80,17 +80,18 @@ function dialog({title, text = "", input = null, buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","planner","history","settings"];
-const ALIAS = {compare: "planner", saved: "history"}; // addresses used by the earlier preview
+const VIEWS = ["home","calc","breakdown","roster","history","settings"];
+const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
   if (v === "saved") histTab = "saved";
+  if (v === "planner" || v === "compare") histTab = "plan";
   if (ALIAS[v]){ history.replaceState(null, "", "#" + ALIAS[v]); v = ALIAS[v]; }
   if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = v === "home" ? "Salary Calculator" : $(`t-${{calc:"calc",breakdown:"bd",planner:"plan",history:"hist",settings:"set"}[v]}`).textContent + " · Salary Calculator";
-  window.scrollTo(0, 0); render();
+  document.title = v === "home" ? "Salary Calculator" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",settings:"set"}[v]}`).textContent + " · Salary Calculator";
+  window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);
 const go = v => { if (location.hash !== "#" + v) location.hash = v; else route(); };
@@ -209,6 +210,7 @@ function renderHome(){
     return `<button type="button" class="row link" data-open="${s.id}"><span class="row-main">${esc(s.name)}<small>${esc(label(s.rank, s.sub))} · ${fmtDate(s.ts)}</small></span><span class="num">${c.ok ? inr(x.net) : "—"}</span><span class="chev" aria-hidden="true"></span></button>`; }).join("");
 }
 
+
 // ---------- Planner ----------
 // Only block hours change; every other entry is the Calculator's. Figures come from the engine.
 const atHours = h => { const v = Object.assign({}, vals[rank], {bh: String(h)}); return E.compute(rank, engineInputs(rank, v, sub)); };
@@ -274,7 +276,6 @@ function renderTarget(){
   }
   out.innerHTML = html; out.hidden = false;
 }
-
 // ---------- History ----------
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const ym = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -283,7 +284,8 @@ const fyOf = m => { const [y, n] = m.split("-").map(Number); return n >= 4 ? y :
 const fyName = y => `FY ${y}–${String(y + 1).slice(2)} (Apr ${y} – Mar ${y + 1})`;
 function renderHistory(){
   qa("#hist-tabs button").forEach(b => b.setAttribute("aria-checked", b.dataset.t === histTab));
-  $("hist-months").hidden = histTab !== "months"; $("hist-saved").hidden = histTab !== "saved";
+  $("hist-months").hidden = histTab !== "months"; $("hist-saved").hidden = histTab !== "saved"; $("hist-plan").hidden = histTab !== "plan";
+  if (histTab === "plan") renderPlanner();
   const nowFY = fyOf(ym(new Date())), years = [...new Set([nowFY, ...hist.map(h => fyOf(h.m))])].sort((a, b) => b - a);
   if (histFY == null || !years.includes(histFY)) histFY = nowFY;
   $("hist-fy").innerHTML = years.map(y => `<option value="${y}"${y === histFY ? " selected" : ""}>${esc(fyName(y))}</option>`).join("");
@@ -499,8 +501,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 41; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v37"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 42; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v38"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;

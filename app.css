@@ -422,3 +422,29 @@ dialog p:empty{display:none}
 /* Off, standby and leave rows: shown as on the roster, not paid */
 tr.unpaid td{color:var(--text2)}
 @media (max-width:600px){.stack tr.unpaid td:empty{display:none}}
+/* ---------- Roster tab ---------- */
+.rv-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 2px}
+.rv-nav h2{font-size:1.2rem;font-weight:600;margin:0;text-align:center}
+.icon-btn .chev.back{transform:rotate(-135deg);margin:0 0 0 4px}
+#v-roster .lead{margin:6px 0 14px}
+.rv-day{align-items:flex-start;cursor:default;min-height:52px}
+.rv-date{flex:none;width:2.4rem;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.rv-date b{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.rv-date small{font-size:.7rem;color:var(--text2);text-transform:uppercase}
+.rv-day.today .rv-date b{color:var(--accent)}
+.rv-it{display:block;padding:2px 0}
+.rv-it b{font-weight:600}
+.rv-it small{color:var(--text2);font-size:.8rem;font-variant-numeric:tabular-nums}
+.rv-it.k-off b,.rv-it.k-stay b{font-weight:400;color:var(--text2)}
+.rv-it.k-none{color:var(--text3);font-size:.88rem;padding-top:4px}
+.rv-empty .btn-primary{width:100%}
+.rv-del{margin-top:22px}
+button.rv-it{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;width:100%;background:none;border:0;padding:3px 0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+button.rv-it .chev{margin-left:auto;align-self:center;width:.42rem;height:.42rem}
+button.rv-it:active{opacity:.6}
+dialog.fd{width:min(440px,94vw);max-height:86vh;overflow:auto;padding:20px 18px 16px}
+dialog.fd h2{font-size:1.2rem;text-align:left;margin-bottom:10px}
+.fd-row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:7px 0;border-top:.5px solid var(--sep);font-size:.92rem}
+.fd-row span{color:var(--text2)}
+.fd-row b{font-weight:500;font-variant-numeric:tabular-nums}
+dialog.fd .btn-tinted{width:100%;margin-top:14px}

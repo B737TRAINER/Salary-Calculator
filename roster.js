@@ -346,19 +346,19 @@ function mergeHistory(fresh){
   const props = {unread: fresh.unread, raw: fresh.raw, source: fresh.source, base: fresh.base};
   fresh = Object.assign(fresh.filter(e => e.kind !== "stay"), props); // layovers are worked out again from the flights
   if (!fresh.length) return fresh;
-  const first = Math.min(...fresh.map(e => +e.date)), cutoff = Date.now() - 400 * 864e5;
+  const first = Math.min(...fresh.map(e => +e.date)), lastD = Math.max(...fresh.map(e => +e.date));
   let old = [];
   try { old = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   old = old.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined}))
-           .filter(o => o.kind !== "stay" && +o.date < first && +o.date > cutoff);
+           .filter(o => o.kind !== "stay" && (+o.date < first || +o.date > lastD)); // other months are kept
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   try { localStorage.setItem(HIST_KEY, JSON.stringify(all.map(({f, id, ...r}) => r))); } catch(e){}
   all.forEach((e, i) => e.id = i);
   all.first = new Date(first); all.last = new Date(Math.max(...fresh.map(e => +e.date)));
-  all.kept = old.length; all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source; all.base = fresh.base;
+  all.kept = old.length; setTimeout(() => { if (location.hash === "#roster") view(); }); all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source; all.base = fresh.base;
   return all;
 }
-const keptNote = () => events.kept ? ` Includes ${events.kept} earlier ${events.kept === 1 ? "item" : "items"} saved on this phone from previous imports.` : "";
+const keptNote = () => events.kept ? " Other months saved on this phone are kept: see the Roster tab." : "";
 
 // If some flying duties couldn't be read, offer to copy their text for support.
 function diag(){
@@ -468,7 +468,7 @@ function showLink(){
 }
 // After each import the dates are set to the new roster, not to earlier items kept on the phone.
 // A roster within one month gets that whole month (1st to last day).
-const newCount = () => events.first ? events.filter(e => +e.date >= +events.first).length : events.length;
+const newCount = () => events.first ? events.filter(e => +e.date >= +events.first && +e.date <= +events.last).length : events.length;
 function newRange(){
   const a = events.first || events[0].date, b = events.last || events[events.length-1].date;
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()){
@@ -555,8 +555,76 @@ $("rlinksave").addEventListener("click", () => {
   try { localStorage.setItem(LINK_KEY, v); } catch(e){ $("rmsg").textContent = "This phone wouldn't save the link."; return; }
   $("rlink").value = ""; showLink(); sync();
 });
-$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
+$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 
-window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render}; // for testing
+// ---------- Roster tab: every saved roster, month by month ----------
+let rvMonth = null;
+const two = n => String(n).padStart(2, "0"), clock = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
+function saved(){
+  let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
+  a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined}));
+  return a.length ? withStays(a) : a;
+}
+const dayOf = e => { const t = e.start || e.date; return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+let rvItems = [];
+function itemHTML(e){
+  const span = (k, main, sub) => k === "flight"
+    ? `<button type="button" class="rv-it k-flight" data-rv="${rvItems.push(e) - 1}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}<span class="chev" aria-hidden="true"></span></button>`
+    : `<span class="rv-it k-${k}"><b>${esc(main)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}</span>`;
+  const times = e.start && e.arr ? `${clock(e.start)}–${clock(e.arr)}` : e.start && e.mins ? `${clock(e.start)}–${clock(new Date(+e.start + e.mins * 60000))}` : "";
+  if (e.kind === "flight") return span("flight", `${e.name} ${e.route}`, [times, /^DH/.test(e.role || "") ? "Deadhead" : e.role, e.instr ? "Instructor" : ""].filter(Boolean).join(" · "));
+  if (e.kind === "ground") return span("ground", e.name.replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "), [times, e.instr ? "Instructor" : "", (e.codes || []).slice(0, 3).join(", ")].filter(Boolean).join(" · "));
+  if (e.kind === "stay") return span("stay", `${e.intl ? "International layover" : "Layover"} ${e.stn}`, "");
+  if (e.kind === "hotel") return span("stay", `Hotel ${e.stn || ""}`.trim(), "");
+  if (e.kind === "off") return span("off", e.name, /^Standby/.test(e.name) && e.mins && e.mins < 1440 ? times : "");
+  return "";
+}
+function view(){
+  const all = saved(), today = new Date();
+  if (!rvMonth){ const has = m => all.some(e => { const d = dayOf(e); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
+    const cur = new Date(today.getFullYear(), today.getMonth(), 1);
+    rvMonth = has(cur) || !all.length ? cur : (d => new Date(d.getFullYear(), d.getMonth(), 1))(dayOf(all[all.length - 1])); }
+  const Y = rvMonth.getFullYear(), M = rvMonth.getMonth(), n = new Date(Y, M + 1, 0).getDate();
+  $("rv-mon").textContent = rvMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
+  const mine = all.filter(e => { const d = dayOf(e); return d.getFullYear() === Y && d.getMonth() === M; });
+  const empty = !mine.length;
+  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = !all.length;
+  if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
+  const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
+  const offDays = new Set(mine.filter(e => e.kind === "off" && /^Off/.test(e.name)).map(e => +dayOf(e))).size;
+  const sims = mine.filter(e => e.kind === "ground" && /SIM/i.test(e.name + (e.codes || []).join(" "))).length;
+  $("rv-sum").textContent = [`${fl.length - dh} ${fl.length - dh === 1 ? "sector" : "sectors"}`, dh ? `${dh} deadhead` : "", sims ? `${sims} simulator` : "", `${offDays} ${offDays === 1 ? "day" : "days"} off`].filter(Boolean).join(" · ");
+  let h = ""; rvItems = [];
+  for (let d = 1; d <= n; d++){
+    const day = new Date(Y, M, d), its = mine.filter(e => +dayOf(e) === +day).sort((a, b) => (a.start || a.date) - (b.start || b.date));
+    const isToday = +day === +new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    h += `<div class="row rv-day${isToday ? " today" : ""}"${isToday ? ' aria-current="date"' : ""}><span class="rv-date"><b>${d}</b><small>${day.toLocaleDateString("en-IN", {weekday:"short"})}</small></span><span class="row-main">${its.length ? its.map(itemHTML).join("") : '<span class="rv-it k-none">Nothing listed</span>'}</span></div>`;
+  }
+  $("rv-list").innerHTML = h;
+}
+const utc = d => `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+function flightDetail(e){
+  const fd = $("fd"), row = (k, v) => v ? `<div class="fd-row"><span>${esc(k)}</span><b>${v}</b></div>` : "";
+  const dh = /^DH/.test(e.role || ""), arr = e.arr || (e.start ? new Date(+e.start + e.mins * 60000) : null);
+  $("fd-t").textContent = `${e.name} ${e.route}`;
+  let h = row("Date", esc(dayOf(e).toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"})));
+  if (e.start && arr){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
+  h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
+  if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
+  $("fd-body").innerHTML = h; fd.showModal();
+}
+$("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });
+$("fd-x").addEventListener("click", () => $("fd").close());
+$("fd").addEventListener("click", e => { if (e.target === $("fd")) $("fd").close(); });
+const moveMonth = k => { rvMonth = new Date(rvMonth.getFullYear(), rvMonth.getMonth() + k, 1); view(); };
+$("rv-prev").addEventListener("click", () => moveMonth(-1));
+$("rv-next").addEventListener("click", () => moveMonth(1));
+$("rv-clear").addEventListener("click", () => {
+  if (!confirm("Delete every roster saved on this phone? Your calculations and History are not affected.")) return;
+  try { localStorage.removeItem(HIST_KEY); } catch(e){} rvMonth = null; view();
+});
+
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render, view};
+if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
