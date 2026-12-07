@@ -20,7 +20,7 @@ const RANKS = {
         pfm:71210/12, grm:28544/12, bonus:60000, store:"aix-fo", trainer:false},
   jfo: {name:"Junior First Officer", soon:true}
 };
-const FIELDS = ["bh","sod","lay","intl","fx","trh","ta","sr","ded","add","tax"];
+const FIELDS = ["bh","sod","lay","intl","trh","ta","sr","ded","add","tax"];
 
 // Accept "85.5", "85:30" (hh:mm). Returns decimal hours; anything unreadable counts as 0.
 function hrs(s){ s = String(s).trim(); if (!s) return 0;
@@ -31,7 +31,7 @@ const amt = s => { const v = parseFloat(String(s).replace(/,/g, "")); return isF
 function defaults(key){
   const RK = RANKS[key];
   const ded = Math.round(RK.pfm) + Math.round(RK.grm);
-  return {bh:"70", sod:"0", lay:"0", intl:"0", fx:"", trh:"0", ta:"0", sr:"0", ded:String(ded), add:"0", tax:"33"};
+  return {bh:"70", sod:"0", lay:"0", intl:"0", trh:"0", ta:"0", sr:"0", ded:String(ded), add:"0", tax:"33"};
 }
 
 function flying(RK, h){
@@ -47,13 +47,14 @@ function compute(key, v){
   const R = RK.rates, SOD = R[0]*0.65, LAY = RK.lay, TRG = RK.trg;
   const bh = hrs(v.bh), sodh = hrs(v.sod), trh = hrs(v.trh), lay = Math.max(0, Math.floor(amt(v.lay)));
   const srA = RK.sr ? amt(v.sr) : 0, ta = amt(v.ta), ded = amt(v.ded), add = amt(v.add), tax = Math.min(Math.max(amt(v.tax),0),100);
-  // International layovers: days (with the last part-day as 0.3, 0.7 or 1) × the rank's USD a day × rupees per USD.
-  const intl = Math.max(0, amt(v.intl)), usd = RK.intl || 0, fx = Math.max(0, amt(v.fx)), intlA = intl*usd*fx;
+  // International layovers: days (with the last part-day as 0.3, 0.7 or 1) × the rank's USD a day.
+  // Paid in US dollars, so it is shown in USD and kept out of the rupee totals.
+  const intl = Math.max(0, amt(v.intl)), usd = RK.intl || 0, intlUSD = intl*usd;
   const f = flying(RK, bh), sodA = sodh*SOD, layA = lay*LAY, trgA = RK.trg ? trh*TRG : 0, taA = RK.trainer ? ta : 0;
-  const gross = f.total + sodA + layA + intlA + trgA + taA + srA - ded + add, taxA = gross*tax/100, net = gross - taxA;
+  const gross = f.total + sodA + layA + trgA + taA + srA - ded + add, taxA = gross*tax/100, net = gross - taxA;
   return {rank:key, bh, sodh, trh, lay, tax, sodRate:SOD, layRate:LAY, trgRate:TRG,
     fixed: RK.base, slabs: f.slabs, flyingAbove40: f.total - RK.base, basicFlying: f.total,
-    sodA, layA, intl, usd, fx, intlA, trgA, taA, srA, ded, add, gross, taxA, net};
+    sodA, layA, intl, usd, intlUSD, trgA, taA, srA, ded, add, gross, taxA, net};
 }
 
 // Basic + flying allowance at set hours, for the salary table.
@@ -83,8 +84,6 @@ function validate(key, v, use){
   if (ls){ if (!/^\d+$/.test(ls)) e.lay = /^-/.test(ls) ? "Layovers can't be negative." : "Enter layovers as a whole number."; else if (+ls > 31) w.lay = "More than 31 layovers in a month. Check the number."; }
   const is = String(v.intl ?? "").trim();
   if (is){ if (!/^\d+(\.\d+)?$/.test(is)) e.intl = "Enter international days as a number, like 1.3."; else if (+is > 31) w.intl = "More than 31 days in a month. Check the number."; }
-  money("fx", "Exchange rate");
-  if (!e.intl && amt(v.intl) > 0 && !(amt(v.fx) > 0)) w.intl = "Enter the exchange rate below to include this.";
   if (use.trainer && RK.trainer) money("ta", "Trainer allowance");
   if (RK.sr) money("sr", "Service Reward");
   money("ded", "PF + Gratuity"); money("add", "Variable Pay"); money("tax", "Tax", 100);

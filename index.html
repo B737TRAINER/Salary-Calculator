@@ -93,17 +93,7 @@
     <div class="ctl"><input id="intl" inputmode="decimal" enterkeyhint="next" aria-describedby="intl-msg"><span class="unit">days</span></div>
     <div class="fmsg" id="intl-msg" aria-live="polite"></div></div>
   </div>
-  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type hours and minutes, like 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> a night.</p>
-
-  <div id="g-intl" hidden>
-   <h2 class="group-h">International allowance</h2>
-   <div class="list fields">
-    <div class="field" data-f="fx"><label for="fx">Exchange rate</label>
-     <div class="ctl"><span class="unit pre">₹</span><input id="fx" inputmode="decimal" aria-describedby="fx-msg"><span class="unit">per $</span></div>
-     <div class="fmsg" id="fx-msg" aria-live="polite"></div></div>
-   </div>
-   <p class="foot"><span id="intl-rate"></span> for each 24 hours abroad. The last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours, so a 30-hour stay is 1.3 days.</p>
-  </div>
+  <p class="foot" id="bh-hint">40 hours is the guaranteed minimum. Type hours and minutes, like 85:30. SOD <span id="sod-rate"></span> an hour, layovers <span id="lay-rate"></span> a night. International layovers <span id="intl-rate"></span> for each 24 hours, shown in US dollars: the last part-day counts as 0.3 up to 6 hours, 0.7 up to 12 hours and 1 over 12 hours.</p>
 
   <div id="g-trainer" hidden>
    <h2 class="group-h">Training</h2>
@@ -158,6 +148,7 @@
     <div><span>Gross</span><b class="num" id="c-gross">₹0</b></div>
     <div><span>Tax <span id="c-taxp"></span></span><b class="num ded" id="c-tax">₹0</b></div>
    </div>
+   <div class="sum-rows" id="c-usd-wrap" hidden><div><span>International allowance</span><b class="num" id="c-usd"></b></div></div>
    <p class="sum-err" id="c-err" hidden></p>
    <button type="button" class="btn-primary" id="calc-go">Calculate Salary</button>
   </div>

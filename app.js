@@ -18,6 +18,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 // Indian number format, whole rupees (as before).
 const inr = n => (n < 0 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
 const num = n => Number(n.toFixed(2)).toLocaleString("en-IN");
+const usd = n => "$" + Number(n.toFixed(2)).toLocaleString("en-US");
 const signed = n => Math.round(n) === 0 ? "₹0" : (n > 0 ? "+" : "−") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
 // Hours are shown as hours:minutes (68:50), the way rosters and payslips show them.
 const hhmm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
@@ -107,16 +108,14 @@ function loadInputs(){
   for (const k of FIELDS){ const el = $(k); if (el) el.value = v[k] ?? ""; }
   const RK = RANKS[rank], R = RK.rates;
   $("sod-rate").textContent = inr(R[0] * 0.65); $("lay-rate").textContent = inr(RK.lay);
-  $("intl-rate").textContent = `${rank === "sc" ? "Captain" : "First Officer"}: $${RK.intl}`;
+  $("intl-rate").textContent = `$${RK.intl}`;
   $("trg-rate").textContent = inr(RANKS.sc.trg);
   $("g-trainer").hidden = !useOf(rank, sub).trainer;
   $("g-sr").hidden = !RK.sr;
-  showIntl();
   if (RK.sr) $("sr-hint").textContent = `${inr(RK.sr)} a year. Enter the amount paid this month.`;
   $("ded-hint").textContent = `Employer PF ${inr(RK.pfm)} + Gratuity ${inr(RK.grm)} a month. Variable Pay: annual bonus ${inr(RK.bonus)} ÷ 12 if paid monthly. Tax is a flat estimate.`;
 }
 // The allowance fields show once there are international days (or a rate was entered before).
-function showIntl(){ const v = vals[rank]; $("g-intl").hidden = !(E.amt(v.intl) > 0 || E.amt(v.fx) > 0); }
 function showChecks(chk){
   for (const k of FIELDS){
     const f = document.querySelector(`.field[data-f="${k}"]`); if (!f) continue;
@@ -139,6 +138,7 @@ function renderCalc(){
   if (ok){ setNum($("c-net"), r.net); setNum($("c-gross"), r.gross); setNum($("c-tax"), -r.taxA); setNum($("cb-net"), r.net); }
   else { for (const id of ["c-net","c-gross","c-tax","cb-net"]){ cancelAnimationFrame($(id)._raf); $(id)._v = null; $(id).removeAttribute("aria-label"); $(id).textContent = "—"; } }
   $("c-taxp").textContent = `(${num(r.tax)}%)`;
+  $("c-usd-wrap").hidden = !(ok && r.intl > 0); $("c-usd").textContent = usd(r.intlUSD);
   document.querySelector(".calc-bar").classList.toggle("err", !ok);
   if (!ok) $("cb-net").textContent = "Check entries";
 }
@@ -158,7 +158,6 @@ function renderBreakdown(){
   if (!varItems.length) varItems.push(["Flying above 40 hours", r.bh < 40 ? "Below 40 hours: the 40-hour minimum still applies" : "No hours above 40", 0]);
   varItems.push(["SOD allowance", `${hhmm(r.sodh)} hrs × ${inr(r.sodRate)}`, r.sodA]);
   varItems.push(["Domestic layovers", `${r.lay} × ${inr(r.layRate)}`, r.layA]);
-  if (r.intl) varItems.push(["International allowance", `${num(r.intl)} days × $${num(r.usd)} × ₹${num(r.fx)}`, r.intlA]);
   if (use.trainer){ varItems.push(["Training allowance", `${hhmm(r.trh)} hrs × ${inr(r.trgRate)}`, r.trgA]); varItems.push(["Trainer allowance", "Monthly, as entered", r.taA]); }
   if (RK.sr) varItems.push(["Service Reward", "As entered", r.srA]);
   varItems.push(["Variable Pay", "As entered", r.add]);
@@ -166,7 +165,8 @@ function renderBreakdown(){
 
   $("b-fixed").innerHTML = line("Fixed pay", inr(r.fixed), {small: `Basic, HRA, allowances${RK.sr ? " (without Service Reward)" : ""} and 40 hrs × ${inr(R[0])}`});
   $("b-fixed-note").textContent = `Total Fixed Pay ÷ 12. Paid in full whatever your hours; the first 40 hours of flying are already in it.`;
-  $("b-var").innerHTML = varItems.map(x => line(x[0], inr(x[2]), {small: x[1]})).join("") + line("Variable earnings", inr(varTotal), {cls: "total"});
+  $("b-var").innerHTML = varItems.map(x => line(x[0], inr(x[2]), {small: x[1]})).join("") + line("Variable earnings", inr(varTotal), {cls: "total"}) +
+    (r.intl ? line("International allowance", usd(r.intlUSD), {small: `${num(r.intl)} days × ${usd(r.usd)} · paid in US dollars, not in the rupee totals`}) : "");
   $("b-ded").innerHTML = line("PF + Gratuity", inr(-r.ded), {small: "Employer contributions, part of fixed pay", vcls: "ded"}) +
     line("Income tax", inr(-r.taxA), {small: `Estimate at ${num(r.tax)}% of gross`, vcls: "ded"}) +
     line("Total deductions", inr(-(r.ded + r.taxA)), {cls: "total", vcls: "ded"});
@@ -176,14 +176,14 @@ function renderBreakdown(){
     line("Take-home, monthly", inr(r.net), {cls: "total grand"}) +
     line("Gross, yearly", inr(r.gross * 12), {small: "Estimate"}) + line("Take-home, yearly", inr(r.net * 12), {small: "Estimate", cls: "total"});
 
-  const parts = [["Fixed pay", r.fixed], ["Flying above 40", r.flyingAbove40], ["SOD", r.sodA], ["Layovers", r.layA + r.intlA], ["Training", r.trgA + r.taA], ["Service Reward", r.srA], ["Variable Pay", r.add]]
+  const parts = [["Fixed pay", r.fixed], ["Flying above 40", r.flyingAbove40], ["SOD", r.sodA], ["Layovers", r.layA], ["Training", r.trgA + r.taA], ["Service Reward", r.srA], ["Variable Pay", r.add]]
     .map((p, i) => [...p, COLORS[i]]).filter(p => p[1] > 0);
   $("b-bar").innerHTML = parts.map(p => `<span style="flex-grow:${p[1]};background:${p[2]}"></span>`).join("");
   $("b-leg").innerHTML = parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]} ${Math.round(p[1] / earnTotal * 100)}%</span>`).join("");
 
   $("b-rates").innerHTML = line("Up to 40 hours", `${inr(RK.base)} fixed`, {small: `Guaranteed, ${inr(R[0])} an hour`}) +
     [["40–70", R[1]], ["70–80", R[2]], ["80–90", R[3]], ["Above 90", R[4]]].map(x => line(`${x[0]} hours`, `${inr(x[1])} / hr`)).join("") +
-    line("SOD", `${inr(r.sodRate)} / hr`, {small: `65% of ${inr(R[0])}`}) + line("Domestic layover", `${inr(RK.lay)} a night`) + line("International layover", `$${RK.intl} a day`, {small: "For each 24 hours, at your exchange rate"}) +
+    line("SOD", `${inr(r.sodRate)} / hr`, {small: `65% of ${inr(R[0])}`}) + line("Domestic layover", `${inr(RK.lay)} a night`) + line("International layover", `$${RK.intl} a day`, {small: "For each 24 hours, paid in US dollars"}) +
     (use.trainer ? line("Training", `${inr(RK.trg)} / hr`) : "");
   $("b-rates-note").textContent = `Basic + flying allowance = ${inr(RK.base)} (fixed pay${RK.sr ? " without Service Reward" : ""}, including 40 hrs × ${inr(R[0])}) + hours in each slab × that slab's rate.`;
   const M = E.matrix(rank), near = M.reduce((b, m) => Math.abs(m[0] - r.bh) < Math.abs(b[0] - r.bh) ? m : b);
@@ -197,7 +197,7 @@ function renderHome(){
   $("h-rank").textContent = RANKS[rank].name;
   $("h-ranksub").textContent = rank === "sc" ? (sub === "trainer" ? "Trainer" : "Line Captain") : `${inr(RANKS[rank].rates[0])} an hour up to 40`;
   if (chk.ok){ setNum($("h-net"), r.net);
-    $("h-meta").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours · gross ${inr(r.gross)}` + (last && last.rank === rank ? ` · calculated ${fmtDate(last.ts)}` : "");
+    $("h-meta").textContent = `${label(rank, sub)} · ${hhmm(r.bh)} block hours · gross ${inr(r.gross)}` + (r.intl ? ` · plus ${usd(r.intlUSD)} international allowance` : "") + (last && last.rank === rank ? ` · calculated ${fmtDate(last.ts)}` : "");
   } else { $("h-net")._v = null; $("h-net").textContent = "—"; $("h-meta").textContent = "Some entries need fixing in the Calculator."; }
   const recent = saved.slice(0, 3);
   $("h-recent-wrap").hidden = !recent.length;
@@ -424,7 +424,6 @@ $("frm").addEventListener("input", e => {
   const k = e.target.id; if (!FIELDS.includes(k)) return;
   vals[rank][k] = e.target.value; persist();
   if (k === "bh") planH = null; // the Planner starts from the Calculator's hours
-  if (k === "intl") showIntl();
   // Roster import fills training hours: a Senior Commander with training hours is a trainer.
   if (!e.isTrusted && k === "trh" && rank === "sc" && sub === "line" && E.hrs(e.target.value) > 0){
     sub = "trainer"; store.rawSet("aix-sc-sub", sub); renderRanks(); loadInputs(); toast("Switched to Trainer: your roster has training hours");
