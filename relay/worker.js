@@ -4,9 +4,9 @@
 //               so it can't be used as an open proxy.
 // POST /report  takes an automatic error report from the app and keeps it in the ReportBox
 //               (a Durable Object on Cloudflare's free plan) until it is collected.
-// GET  /reports and POST /reports/ack  let the scheduled job in the private repository
-//               B737TRAINER/Salary-Calculator-Reports collect the reports and file them as
-//               GitHub issues. The job proves who it is with GitHub's own sign-in token (OIDC),
+// GET  /reports and POST /reports/ack  let the daily job in the private repository
+//               B737TRAINER/Salary-Calculator-Reports collect the reports and file them together
+//               as one GitHub issue a day. The job proves who it is with GitHub's own sign-in token (OIDC),
 //               so no password or token is stored anywhere.
 // Only the app's website may send reports or use the calendar relay.
 const APP = "https://b737trainer.github.io";
@@ -85,7 +85,7 @@ const box = env => env.REPORTS.get(env.REPORTS.idFromName("reports"));
 // The scheduled job collects reports: GET /reports lists them, POST /reports/ack {ids} removes the filed ones.
 async function collect(req, env, path) {
   const json = (v, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-  if (!(await githubJob(req))) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401, headers: { "Content-Type": "application/json", "X-Relay-Version": "3" } });
+  if (!(await githubJob(req))) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401, headers: { "Content-Type": "application/json", "X-Relay-Version": "4" } });
   if (!env.REPORTS) return json({ reports: [] });
   if (path === "/reports" && req.method === "GET") return box(env).fetch("https://box/list");
   if (path === "/reports/ack" && req.method === "POST") return box(env).fetch("https://box/ack", { method: "POST", body: await req.text() });
@@ -135,12 +135,13 @@ export class ReportBox {
       return json({ ok: true });
     }
     if (u.pathname === "/list") {
-      const all = await this.storage.list({ prefix: "r:", limit: 100 });
+      const all = await this.storage.list({ prefix: "r:", limit: 300 });
       return json({ reports: [...all].map(([k, v]) => ({ id: k.slice(2), ...v })) });
     }
     if (u.pathname === "/ack") {
       const { ids } = await req.json();
-      if (Array.isArray(ids) && ids.length) await this.storage.delete(ids.slice(0, 128).map(i => "r:" + String(i)));
+      const keys = Array.isArray(ids) ? ids.slice(0, 300).map(i => "r:" + String(i)) : [];
+      for (let i = 0; i < keys.length; i += 128) await this.storage.delete(keys.slice(i, i + 128));
       const sigs = await this.storage.list({ prefix: "s:" }), old = [...sigs].filter(([, v]) => Date.now() - v.at > 3600e3).map(([k]) => k);
       if (old.length) await this.storage.delete(old.slice(0, 128));
       return json({ ok: true });
