@@ -74,7 +74,7 @@ function withStays(ev){
   for (const e of out) if (e.kind === "hotel"){ if (base && e.stn === base) e.cat = "none"; e.intl = !!e.stn && !isIndia(e.stn); }
   const all = [...out, ...stays].sort((a, b) => (a.start || a.date) - (b.start || b.date) || +a.date - +b.date);
   all.forEach((e, i) => e.id = i);
-  for (const k of ["unread", "raw", "source", "kept"]) all[k] = ev[k];
+  for (const k of ["unread", "raw", "source", "kept", "first", "last"]) all[k] = ev[k];
   all.base = base;
   return all;
 }
@@ -314,6 +314,7 @@ function mergeHistory(fresh){
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   try { localStorage.setItem(HIST_KEY, JSON.stringify(all.map(({f, id, ...r}) => r))); } catch(e){}
   all.forEach((e, i) => e.id = i);
+  all.first = new Date(first); all.last = new Date(Math.max(...fresh.map(e => +e.date)));
   all.kept = old.length; all.unread = fresh.unread; all.raw = fresh.raw; all.source = fresh.source; all.base = fresh.base;
   return all;
 }
@@ -389,8 +390,8 @@ function finish(lines, what){
     if (events.length) events = rules(mergeHistory(events));
     if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
     if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
-    $("rfrom").value = ymd(events[0].date); $("rto").value = ymd(events[events.length-1].date);
-    $("rmsg").textContent = `Found ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}. Check what each one counts as, then tap the button.` + keptNote() +
+    newRange();
+    $("rmsg").textContent = `Found ${newCount()} items from ${fmtD(events.first || events[0].date)} to ${fmtD(events.last || events[events.length-1].date)}. Check what each one counts as, then tap the button.` + keptNote() +
       (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on any flight with training planned on it." : "");
   render(); diag();
 }
@@ -418,8 +419,17 @@ function showLink(){
   $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
   $("rlinkdel").hidden = !l;
 }
-function monthDefaults(){
-  if ($("rfrom").value && $("rto").value) return;
+// After each import the dates are set to the new roster, not to earlier items kept on the phone.
+// A roster within one month gets that whole month (1st to last day).
+const newCount = () => events.first ? events.filter(e => +e.date >= +events.first).length : events.length;
+function newRange(){
+  const a = events.first || events[0].date, b = events.last || events[events.length-1].date;
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()){
+    $("rfrom").value = ymd(new Date(a.getFullYear(), a.getMonth(), 1)); $("rto").value = ymd(new Date(a.getFullYear(), a.getMonth() + 1, 0));
+  } else { $("rfrom").value = ymd(a); $("rto").value = ymd(b); }
+}
+function monthDefaults(force){
+  if (!force && $("rfrom").value && $("rto").value) return;
   const n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), b = new Date(n.getFullYear(), n.getMonth() + 1, 0);
   $("rfrom").value = ymd(a); $("rto").value = ymd(b);
 }
@@ -444,9 +454,11 @@ async function sync(){
   events = rules(readICS(text));
   if (!events.length){ $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); diag(); return; }
   events = rules(mergeHistory(events));
-  monthDefaults();
+  // A calendar link covers several months: keep the chosen dates if the calendar has items in them, otherwise show this month
+  const f = $("rfrom").value, t = $("rto").value, a = ymd(events.first || events[0].date), b = ymd(events.last || events[events.length-1].date);
+  monthDefaults(!f || !t || t < a || f > b);
   const n = inRange().length;
-  $("rmsg").textContent = `Updated from your calendar link: ${events.length} items from ${fmtD(events[0].date)} to ${fmtD(events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.` + keptNote();
+  $("rmsg").textContent = `Updated from your calendar link: ${newCount()} items from ${fmtD(events.first || events[0].date)} to ${fmtD(events.last || events[events.length-1].date)}, ${n} between your dates. Check the ticks, then tap the button.` + keptNote();
   render(); diag();
 }
 
