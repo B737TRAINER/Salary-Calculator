@@ -103,7 +103,10 @@ function renderRanks(){
   }).join("");
   $("sub-wrap").hidden = !TR(rank);
   qa("#sub button").forEach(b => b.setAttribute("aria-checked", b.dataset.sub === sub));
+  window.__roster?.render(); // the roster shows Training only for a Trainer
 }
+// Training hours are paid only to a Senior Commander or Commander who chose Trainer.
+window.isTrainer = () => useOf(rank, sub).trainer;
 function loadInputs(){
   const v = vals[rank];
   for (const k of FIELDS){ const el = $(k); if (el) el.value = v[k] ?? ""; }
@@ -425,10 +428,6 @@ $("frm").addEventListener("input", e => {
   const k = e.target.id; if (!FIELDS.includes(k)) return;
   vals[rank][k] = e.target.value; persist();
   if (k === "bh") planH = null; // the Planner starts from the Calculator's hours
-  // Roster import fills training hours: a (Senior) Commander with training hours is a trainer.
-  if (!e.isTrusted && k === "trh" && TR(rank) && sub === "line" && E.hrs(e.target.value) > 0){
-    sub = "trainer"; store.rawSet("aix-sc-sub", sub); renderRanks(); loadInputs(); toast("Switched to Trainer: your roster has training hours");
-  }
   render();
 });
 $("frm").addEventListener("focusout", e => { if (FIELDS.includes(e.target.id)){ touched.add(e.target.id); renderCalc(); } });
@@ -500,8 +499,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 38; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v34"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 39; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v35"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;

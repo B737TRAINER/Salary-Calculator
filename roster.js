@@ -340,6 +340,7 @@ const nightsIn = e => nightDates(e).filter(inR).length;
 function inRange(){
   return events.filter(e => e.kind === "stay" && !e.intl ? nightsIn(e) > 0 : inR(e.date));
 }
+const trgOn = () => !window.isTrainer || window.isTrainer(); // Training counts only for a Trainer
 function totals(list){
   const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
   for (const e of list){
@@ -350,7 +351,7 @@ function totals(list){
     }
     if (e.f.lay) s.lay++;
     if (e.f.intl) s.intl += 1;
-    for (const k of ["block", "sod", "trg"]) if (e.f[k]) s[k] += paid(e);
+    for (const k of ["block", "sod", "trg"]) if (e.f[k] && (k !== "trg" || trgOn())) s[k] += paid(e);
     if (e.kind === "flight"){ s.flights++; if (e.fixed != null && e.basis === "fixed") s.fixedN++; }
     if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
   }
@@ -375,14 +376,14 @@ function render(){
   $("rout").hidden = !events.length;
   if (!events.length) return;
   const s = totals(list);
-  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)], ["Training hours", hm(s.trg)], ["Layover nights", s.lay], ["International days", s.intl]].concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
+  $("rtot").innerHTML = [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   $("rtb").innerHTML = list.length ? list.map(e => {
     const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
       : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
       : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
     const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
-    const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : ["block", "sod", "trg"])
+    const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : trgOn() ? ["block", "sod", "trg"] : ["block", "sod"])
       .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
     return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "flight" ? basisCell(e) : amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
   }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
@@ -518,5 +519,5 @@ $("rlinksave").addEventListener("click", () => {
 $("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(HIST_KEY); } catch(e){} showLink(); $("rmsg").textContent = "Calendar link removed from this device."; });
 showLink();
 
-window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText}; // for testing
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render}; // for testing
 })();
