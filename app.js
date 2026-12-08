@@ -190,7 +190,7 @@ function renderBreakdown(){
   $("b-rates").innerHTML = line("Up to 40 hours", `${inr(RK.base)} fixed`, {small: `Guaranteed, ${inr(R[0])} an hour`}) +
     [["40–70", R[1]], ["70–80", R[2]], ["80–90", R[3]], ["Above 90", R[4]]].map(x => line(`${x[0]} hours`, `${inr(x[1])} / hr`)).join("") +
     line("SOD", `${inr(r.sodRate)} / hr`, {small: `65% of ${inr(R[0])}`}) + line("Domestic layover", `${inr(RK.lay)} a night`) + line("International layover", `$${RK.intl} a day`, {small: "For each 24 hours, paid in US dollars"}) +
-    (use.trainer ? line("Training", `${inr(RK.trg)} / hr`) : "");
+    (use.trainer ? line("Training", `${inr(RK.trg)} / hr`, {small: `${Math.round(RK.trgShare * 100)}% of ${inr(R[0])}`}) : "");
   $("b-rates-note").textContent = `Basic + flying allowance = ${inr(RK.base)} (fixed pay${RK.sr ? " without Service Reward" : ""}, including 40 hrs × ${inr(R[0])}) + hours in each slab × that slab's rate.`;
   const M = E.matrix(rank), near = M.reduce((b, m) => Math.abs(m[0] - r.bh) < Math.abs(b[0] - r.bh) ? m : b);
   $("mx-h").textContent = `${RK.short} salary table by hours`;
@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 48; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v44"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 49; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v45"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;

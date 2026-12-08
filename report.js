@@ -48,6 +48,9 @@ function report(kind, message, extra){
 }
 window.addEventListener("error", e => {
   if (!e || !e.message) return; // a file that failed to load: not a code error
+  // Safari shows errors from browser extensions (ad blockers, password managers) as a bare "Script error."
+  // with no file or line. They never come from the app's own files, so they are not reported.
+  if (/^Script error\.?$/i.test(e.message) && !e.filename && !e.lineno) return;
   if (e.filename && !/b737trainer\.github\.io|localhost|127\.0\.0\.1/.test(e.filename)) return; // browser extensions
   report("crash", e.message, {where: frames(e.error && e.error.stack) || `${(e.filename || "").split("/").pop()}:${e.lineno}`});
 });

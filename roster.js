@@ -601,7 +601,10 @@ async function sync(){
     if (!r.ok) throw new Error((await r.text().catch(() => "")) || "HTTP " + r.status);
     text = await r.text();
   } catch(err){
-    if (navigator.onLine !== false) R("Calendar link fetch failed: " + (err && err.message || err), {source: "link"});
+    const host = (() => { try { return new URL(link.replace(/^webcals?:\/\//i, "https://")).hostname.toLowerCase(); } catch(e){ return "?"; } })();
+    const blocked = /isn't allowed/.test(err && err.message || "");
+    if (navigator.onLine !== false) R("Calendar link fetch failed: " + (err && err.message || err), {source: "link " + host.replace(/[^a-z0-9.-]/g, "")});
+    if (blocked){ $("rmsg").textContent = `CrewVault can't fetch calendars from ${host} yet. The developer has been told. Meanwhile, use Paste roster or Choose file with the Schedule Summary PDF or calendar (.ics) file from Crew Access.`; return; }
     $("rmsg").textContent = navigator.onLine === false ? "You're offline. Connect to the internet and try again."
       : "The app couldn't fetch your calendar. " + (err && err.message && !/fetch|network|load/i.test(err.message) ? err.message + ". " : "") + "Check the calendar link (copy it again from Crew Access or AirRoster), or use Paste roster or Choose file instead.";
     return;
@@ -624,6 +627,17 @@ function loadText(text){
   text = String(text || "");
   if (!text.trim()){ $("rmsg").textContent = "Nothing to read yet. Copy your roster in Crew Access first."; return; }
   if (/BEGIN:VCALENDAR/.test(text)){ events = rules(readICS(text)); finish([], "paste"); return; }
+  const t = text.trim();
+  if (/^(webcals?|https?):\/\/\S+$/i.test(t)){ // a link was copied, not a roster
+    $("rpbox").hidden = true;
+    $("rmsg").innerHTML = 'What you copied is a link, not a roster. If it is your calendar link, <button type="button" class="mini" id="rlinkuse">Save it as my calendar link</button>';
+    $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings";
+      setTimeout(() => { $("rlink").value = t; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
+    return; }
+  if (!/\d{1,2}:\d{2}/.test(t)){ // no times at all: something else was on the clipboard
+    $("rpbox").hidden = false;
+    $("rmsg").textContent = "What you copied doesn't look like a roster: it has no flight or duty times. Open the Schedule Summary in Crew Access, select all of it, copy, and paste it in the box above.";
+    return; }
   const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
   events = rules(/AirRoster/.test(text) ? parseAR(lines) : parse(lines)); finish(lines, "paste");
 }
