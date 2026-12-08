@@ -2,6 +2,9 @@
 // The file is read on the device only; nothing is uploaded or stored.
 (() => {
 const $ = id => document.getElementById(id);
+// Hide or show a part of the page; a part missing from an older copy of the page is skipped, not a crash.
+const hid = (id, v) => { const el = $(id); if (el) el.hidden = v; };
+const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
 const MON = {January:0,February:1,March:2,April:3,May:4,June:5,July:6,August:7,September:8,October:9,November:10,December:11};
 const DATE = /\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/;
 const TIME = /(\d{1,2})\s*:\s*(\d{2})\s*-\s*(\d{1,2})\s*:\s*(\d{2})(\s*\+\s*1)?/;
@@ -568,10 +571,11 @@ try { localStorage.removeItem(RELAY_KEY); } catch(e){} // relay addresses saved 
 const linkMsg = m => window.toast ? toast(m) : alert(m);
 function showLink(edit){
   const l = getLink();
-  $("rsync").hidden = false; // always shown; with no link saved it opens the Calendar link box
+  hid("rsync", false); // always shown; with no link saved it opens the Calendar link box
   const saved = !!l && !edit; // once saved, only Remove is offered
-  $("rlinkstate").textContent = saved ? "✓ Your calendar link is saved on this device." : "No calendar link saved yet.";
-  $("rlinkdel").hidden = !saved; $("rlinksave").hidden = saved; $("rlink").closest(".list").hidden = saved; $("rlinkhelp").hidden = saved;
+  txt("rlinkstate", saved ? "✓ Your calendar link is saved on this device." : "No calendar link saved yet.");
+  hid("rlinkdel", !saved); hid("rlinksave", saved); hid("rlinkhelp", saved);
+  const box = $("rlink") && $("rlink").closest(".list"); if (box) box.hidden = saved;
 }
 // After each import the dates are set to the new roster, not to earlier items kept on the phone.
 // A roster within one month gets that whole month (1st to last day).
@@ -832,8 +836,9 @@ $("fd-body").addEventListener("click", e => {
   l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden));
 });
 function showCode(){ const c = !!getCode(); // once saved, only Remove is offered
-  $("ccstate").textContent = c ? "✓ Your crew code is saved on this phone." : "No crew code saved yet.";
-  $("ccdel").hidden = !c; $("ccsave").hidden = c; $("ccode").closest(".list").hidden = c; }
+  txt("ccstate", c ? "✓ Your crew code is saved on this phone." : "No crew code saved yet.");
+  hid("ccdel", !c); hid("ccsave", c);
+  const box = $("ccode") && $("ccode").closest(".list"); if (box) box.hidden = c; }
 $("ccsave").addEventListener("click", () => {
   const v = $("ccode").value.trim().toUpperCase();
   if (!v){ if (window.toast) toast("Type the crew code first."); return; }
