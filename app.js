@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 50; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v46"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 51; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v47"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;
@@ -593,18 +593,21 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
   if (!alone){
     // Safari, opened from the old icon's Update now.
     if (!/[?&]add=1/.test(location.search)) return;
+    // The icon added from this page opens with ?restore=1, so only a moved icon offers Restore my data.
+    try { $("mf").setAttribute("href", "manifest-move.webmanifest"); } catch(e){}
     show("Add the new icon", "Tap the Share button below, then Add to Home Screen, then Add. Open the new CrewVault icon and tap Restore my data.", "", "OK");
     x.onclick = hide; return;
   }
   // An icon that starts with no data is a new one: it never asks to be replaced.
   if (!hasData && !store.raw("aix-mv-sent")) store.rawSet("aix-mv-new", "1");
+  const moved = /[?&](restore|add)=1/.test(location.search); // opened from an icon added through Update now
   if (store.raw("aix-mv-done") === "1"){
     show("All set", "Your data is in the new icon. Now delete the old one: touch and hold the old icon, then Remove App.", "", "OK");
     x.onclick = () => { store.rawSet("aix-mv-done", "2"); hide(); }; return;
   }
   x.hidden = true;
   if (store.raw("aix-mv-new")){
-    if (hasData) return;
+    if (hasData || !moved) return; // a first-time install never sees this
     show("Finish updating", "Bring your rosters, history, scenarios and settings across from the old icon.", "Restore my data");
     go.onclick = paste; return;
   }

@@ -28,7 +28,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp -R index.html report.js roster.js fixedblock.js engine.js app.js app.css sw.js manifest.webmanifest cv-icon-*.png lib _site/
+          cp -R index.html report.js roster.js fixedblock.js engine.js app.js app.css sw.js manifest.webmanifest manifest-move.webmanifest cv-icon-*.png lib _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
