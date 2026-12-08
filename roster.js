@@ -566,11 +566,12 @@ const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } cat
 const RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
 try { localStorage.removeItem(RELAY_KEY); } catch(e){} // relay addresses saved by earlier versions are no longer used
 const linkMsg = m => window.toast ? toast(m) : alert(m);
-function showLink(){
+function showLink(edit){
   const l = getLink();
   $("rsync").hidden = false; // always shown; with no link saved it opens the Calendar link box
-  $("rlinkstate").textContent = l ? "A calendar link is saved on this device." : "No calendar link saved yet.";
-  $("rlinkdel").hidden = !l;
+  const saved = !!l && !edit; // once saved, only Remove is offered
+  $("rlinkstate").textContent = saved ? "✓ Your calendar link is saved on this device." : "No calendar link saved yet.";
+  $("rlinkdel").hidden = !saved; $("rlinksave").hidden = saved; $("rlink").closest(".list").hidden = saved; $("rlinkhelp").hidden = saved;
 }
 // After each import the dates are set to the new roster, not to earlier items kept on the phone.
 // A roster within one month gets that whole month (1st to last day).
@@ -631,7 +632,7 @@ function loadText(text){
   if (/^(webcals?|https?):\/\/\S+$/i.test(t)){ // a link was copied, not a roster
     $("rpbox").hidden = true;
     $("rmsg").innerHTML = 'What you copied is a link, not a roster. If it is your calendar link, <button type="button" class="mini" id="rlinkuse">Save it as my calendar link</button>';
-    $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings";
+    $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings"; showLink(true);
       setTimeout(() => { $("rlink").value = t; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
     return; }
   if (!/\d{1,2}:\d{2}/.test(t)){ // no times at all: something else was on the clipboard
@@ -830,7 +831,9 @@ $("fd-body").addEventListener("click", e => {
   const b = row.querySelector(".fd-more"), l = row.querySelector(".fd-list"); if (!b || !l) return;
   l.hidden = !l.hidden; b.setAttribute("aria-expanded", String(!l.hidden));
 });
-function showCode(){ const c = getCode(); $("ccstate").textContent = c ? "A crew code is saved on this phone." : "No crew code saved yet."; $("ccdel").hidden = !c; }
+function showCode(){ const c = !!getCode(); // once saved, only Remove is offered
+  $("ccstate").textContent = c ? "✓ Your crew code is saved on this phone." : "No crew code saved yet.";
+  $("ccdel").hidden = !c; $("ccsave").hidden = c; $("ccode").closest(".list").hidden = c; }
 $("ccsave").addEventListener("click", () => {
   const v = $("ccode").value.trim().toUpperCase();
   if (!v){ if (window.toast) toast("Type the crew code first."); return; }

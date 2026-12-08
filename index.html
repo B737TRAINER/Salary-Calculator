@@ -39,7 +39,8 @@
  <div class="card mv-card" id="mv-card" hidden>
   <img src="cv-icon-192.png" alt="" width="52" height="52">
   <div><b id="mv-t">Get the new CrewVault icon</b><p id="mv-m"></p>
-  <div class="mv-btns"><button type="button" class="btn-tinted" id="mv-go">Update now</button><button type="button" class="pill" id="mv-x" hidden>OK</button></div></div>
+  <textarea id="mv-txt" rows="3" placeholder="Paste the copied data here" hidden></textarea>
+  <div class="mv-btns"><button type="button" class="btn-tinted" id="mv-go">Update now</button><button type="button" class="btn-tinted" id="mv-load" hidden>Load data</button><button type="button" class="pill" id="mv-x" hidden>OK</button></div></div>
  </div>
 
  <div class="card hero-card">
@@ -316,7 +317,7 @@
  <h2 class="group-h" id="set-link">Calendar link</h2>
  <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
  <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
- <p class="foot"><span id="rlinkstate"></span> If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only. Then open Import roster and tap Update from calendar.</p>
+ <p class="foot"><span id="rlinkstate"></span> <span id="rlinkhelp">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only.</span> Open Import roster and tap Update from calendar to read your roster.</p>
 
  <h2 class="group-h">Pilots' phone numbers</h2>
  <div class="list fields"><div class="field"><label for="ccode">Crew code</label><div class="ctl"><input id="ccode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Enter code"></div></div></div>
@@ -332,18 +333,9 @@
  </div>
  <p class="foot">Everything you enter stays on this device. Your pay figures and roster are never uploaded.</p>
 
- <h2 class="group-h" id="set-move">Move to a new home-screen icon</h2>
- <div class="list">
-  <button type="button" class="row link" id="mv-copy"><span class="row-main"><span>Copy my data</span><small>Copies your rosters, history, scenarios and settings, ready to paste into the new icon.</small></span></button>
-  <button type="button" class="row link" id="mv-paste"><span class="row-main"><span>Paste my data</span><small>Use this in the new icon, after Copy my data in the old one.</small></span></button>
- </div>
- <div class="list fields" id="mv-box" hidden><div class="field"><label for="mv-txt">Data</label><div class="ctl"><textarea id="mv-txt" rows="3" placeholder="Paste the copied data here"></textarea></div></div></div>
- <div class="imp-actions set-link" id="mv-box2" hidden><button type="button" class="btn-tinted" id="mv-load">Load data</button></div>
- <p class="foot"><b>iPhone and iPad keep the old name and icon</b> until the app is added to the Home Screen again. To move without losing anything:<br>1. In the old icon, tap <b>Copy my data</b>.<br>2. Open the app's page in Safari, tap Share, then Add to Home Screen.<br>3. Open the new CrewVault icon, go to Settings and tap <b>Paste my data</b>.<br>4. Check your roster and history are there, then delete the old icon.<br>Android phones update the name and icon by themselves the next time the app is opened with internet. If yours hasn't changed after a day, do the same steps in Chrome.</p>
-
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v45</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v46</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <label class="row" id="rep-row"><span class="row-main"><span>Send error reports</span><small>If the app hits a problem or can't read a roster, it tells the developer automatically. Reports hold the error and your phone type only: never your roster, pay, names or calendar link.</small></span><input type="checkbox" class="switch" id="rep-on" checked></label>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>

@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 49; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v45"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 50; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v46"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
 else $("rep-row").hidden = true;
@@ -576,20 +576,11 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
     keys().forEach(k => store.del(k)); ks.forEach(k => store.rawSet(k, o[k])); store.rawSet("aix-mv-new", "1"); store.rawSet("aix-mv-done", "1");
     toast("Data loaded. Restarting…"); setTimeout(() => location.reload(), 700);
   };
-  const copy = async () => {
-    const t = pack();
-    try { await navigator.clipboard.writeText(t); toast("Copied. Now add CrewVault to the Home Screen again and paste it there."); }
-    catch(e){ $("mv-box").hidden = $("mv-box2").hidden = false; $("mv-txt").value = t; $("mv-txt").select(); toast("Select the text and tap Copy."); }
-  };
   const paste = async () => {
     try { const t = await navigator.clipboard.readText(); if (t && /CREWVAULT1:/.test(t)) return load(t); } catch(e){}
-    if (!/settings/.test(location.hash)) location.hash = "#settings";
-    $("mv-box").hidden = $("mv-box2").hidden = false; $("mv-txt").value = "";
-    setTimeout(() => { $("mv-box").scrollIntoView({block: "center"}); $("mv-txt").focus(); }, 300);
+    $("mv-txt").hidden = $("mv-load").hidden = false; $("mv-txt").value = ""; $("mv-txt").focus();
     toast("Paste the copied data into the box, then tap Load data.");
   };
-  $("mv-copy").addEventListener("click", copy);
-  $("mv-paste").addEventListener("click", paste);
   $("mv-load").addEventListener("click", () => load($("mv-txt").value));
 
   // One-time card on the home page (iPhone/iPad only).
@@ -623,7 +614,7 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
   go.onclick = async () => {
     const data = pack();
     try { await navigator.clipboard.writeText(data); }
-    catch(e){ toast("Couldn't copy automatically. Use Copy my data in Settings."); location.hash = "#settings"; return; }
+    catch(e){ toast("Couldn't copy. Tap Update now again."); return; }
     store.rawSet("aix-mv-sent", "1"); sent();
     const before = Date.now();
     location.href = "x-safari-" + SITE + "?add=1";

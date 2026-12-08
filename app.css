@@ -485,4 +485,5 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .mv-card p{margin:4px 0 10px;color:var(--text2);font-size:.9rem}
 .mv-btns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .mv-btns .btn-tinted{text-decoration:none}
-#mv-txt{width:100%;font:inherit;font-size:.8rem;background:transparent;color:inherit;border:0;resize:vertical}
+#mv-txt{display:block;width:100%;margin:0 0 10px;padding:8px;font:inherit;font-size:.8rem;background:var(--fill);color:inherit;border:0;border-radius:9px;resize:vertical}
+#mv-txt[hidden]{display:none}
