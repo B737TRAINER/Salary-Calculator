@@ -521,7 +521,6 @@ function render(){
   const list = inRange();
   $("rout").hidden = $("rroster").hidden = !events.length;
   if (!events.length) return;
-  $("rpbox").hidden = true; // the paste box shows only while pasting
   const s = totals(list);
   $("rtot").innerHTML = totsHTML(s);
   $("rtb").innerHTML = list.length ? list.map(e => {
@@ -634,13 +633,13 @@ function loadText(text){
   if (/BEGIN:VCALENDAR/.test(text)){ events = rules(readICS(text)); finish([], "paste"); return; }
   const t = text.trim();
   if (/^(webcals?|https?):\/\/\S+$/i.test(t)){ // a link was copied, not a roster
-    $("rpbox").hidden = true;
+    hid("rpbox", true);
     $("rmsg").innerHTML = 'What you copied is a link, not a roster. If it is your calendar link, <button type="button" class="mini" id="rlinkuse">Save it as my calendar link</button>';
     $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings"; showLink(true);
       setTimeout(() => { $("rlink").value = t; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
     return; }
   if (!/\d{1,2}:\d{2}/.test(t)){ // no times at all: something else was on the clipboard
-    $("rpbox").hidden = false;
+    hid("rpbox", false);
     $("rmsg").textContent = "What you copied doesn't look like a roster: it has no flight or duty times. Open the Schedule Summary in Crew Access, select all of it, copy, and paste it in the box above.";
     return; }
   const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
@@ -673,12 +672,7 @@ $("rroster").addEventListener("click", () => {
   rvMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   $("imp-close").click(); if (location.hash === "#roster") view(); else location.hash = "roster";
 });
-$("rpaste").addEventListener("click", async () => {
-  try { const t = await navigator.clipboard.readText(); if (t && t.trim()){ $("rtext").value = ""; loadText(t); return; } } catch(e){}
-  $("rpbox").hidden = false; $("rtext").focus();
-  $("rmsg").textContent = "Paste your roster into the box above, then tap Read pasted roster.";
-});
-$("rread").addEventListener("click", () => loadText($("rtext").value));
+// Paste roster was removed from the import sheet: only Update from calendar and Choose file remain.
 $("rsync").addEventListener("click", sync);
 $("rdiagcopy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("rdiagtext").value); $("rdiagcopy").textContent = "Copied"; }

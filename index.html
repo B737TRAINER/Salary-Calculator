@@ -142,7 +142,7 @@
   </details>
 
   <div class="list">
-   <button type="button" class="row link" data-open-import><span class="row-icon"><svg aria-hidden="true"><use href="#i-import"/></svg></span><span class="row-main">Import hours from roster<small>Crew Access PDF, calendar file, paste or calendar link</small></span><span class="chev" aria-hidden="true"></span></button>
+   <button type="button" class="row link" data-open-import><span class="row-icon"><svg aria-hidden="true"><use href="#i-import"/></svg></span><span class="row-main">Import hours from roster<small>Crew Access PDF, calendar file or calendar link</small></span><span class="chev" aria-hidden="true"></span></button>
    <button type="button" class="row link danger" id="rst"><span class="row-main">Reset to defaults</span></button>
   </div>
  </form>
@@ -379,15 +379,10 @@
  <div class="sheet-head" id="imp-head"><div class="grabber" aria-hidden="true"></div>
   <h2 id="imp-t">Import from roster</h2><button type="button" class="pill" id="imp-close">Done</button></div>
  <div class="sheet-body">
-  <p class="foot top">Open your Schedule Summary in Crew Access, select all, copy, then tap Paste roster. Or choose a downloaded PDF or calendar (.ics) file. To use Update from calendar, save your calendar link once in Settings. Your roster stays on this device: it is never uploaded, and earlier days are kept so a whole month adds up even after they drop off the calendar link.</p>
+  <p class="foot top">Choose the Schedule Summary PDF or calendar (.ics) file downloaded from Crew Access. To use Update from calendar, save your calendar link once in Settings. Your roster stays on this device: it is never uploaded, and earlier days are kept so a whole month adds up even after they drop off the calendar link.</p>
   <div class="imp-actions">
    <button type="button" class="btn-primary" id="rsync" hidden>Update from calendar</button>
-   <button type="button" class="btn-primary" id="rpaste">Paste roster</button>
    <label class="btn-tinted">Choose file<input type="file" id="rf" accept="application/pdf,.pdf,text/calendar,.ics"></label>
-  </div>
-  <div class="pbox" id="rpbox" hidden>
-   <textarea id="rtext" rows="5" placeholder="Paste your Crew Access roster here"></textarea>
-   <button type="button" class="btn-tinted" id="rread">Read pasted roster</button>
   </div>
   <div class="list fields dates">
    <div class="field"><label for="rfrom">From</label><div class="ctl"><input type="date" id="rfrom"></div></div>
