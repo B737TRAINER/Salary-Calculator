@@ -339,7 +339,7 @@ h1{font-family:var(--font-d);font-size:2.05rem;line-height:1.1;font-weight:700;l
 .imp-msg{font-size:.9rem;margin:14px 4px;color:var(--text)}
 .imp-msg:empty{display:none}
 #rdiag{margin:10px 0}
-#rdiagmsg{color:var(--err);margin:0 0 8px}
+#rdiagmsg{margin:0 0 8px}
 .tots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0}
 .tots div{background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
 .tots span{display:block;font-size:.74rem;color:var(--text2)}

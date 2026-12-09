@@ -467,14 +467,13 @@ const keptNote = () => events.kept ? " Other months saved on this phone are kept
 
 // If some flying duties couldn't be read, offer to copy their text for support.
 function diag(){
-  const u = (events && events.unread) || [], r = (events && events.raw) || [];
-  $("rdiag").hidden = !u.length && !r.length;
-  $("rdiagmsg").style.color = u.length ? "var(--pink)" : "";
-  $("rdiagmsg").textContent = u.length
-    ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights are missing above. Tap Copy details and send them to Claude to fix it.`
-    : "If any flights look wrong, tap Copy details and send them to Claude. It copies the roster entries, not your calendar link.";
-  $("rdiagtext").value = "UNREAD\n" + (u.join("\n") || "none") + "\n\n====\n\n" + r.join("\n\n----\n\n");
-  $("rdiagcopy").textContent = "Copy details";
+  // Only when flight lines couldn't be read: a calm note. Those lines are already sent in the automatic error report
+  // (their layout only), so there is nothing for the pilot to copy or send.
+  const u = (events && events.unread) || [];
+  hid("rdiag", !u.length);
+  let off = false; try { off = localStorage.getItem("aix-noreport") === "1"; } catch(e){}
+  txt("rdiagmsg", u.length ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights may be missing. ` +
+    (off ? "Turn on error reports in Settings so this can be fixed in an update." : "This has been reported automatically and will be fixed in an update.") : "");
 }
 let RANGE = null; // [from, to] while the Roster tab works out a month's totals; otherwise the import screen's dates
 const inR = d => { const f = RANGE ? RANGE[0] : $("rfrom").value, t = RANGE ? RANGE[1] : $("rto").value, k = ymd(d); return (!f || k >= f) && (!t || k <= t); };
@@ -674,10 +673,7 @@ $("rroster").addEventListener("click", () => {
 });
 // Paste roster was removed from the import sheet: only Update from calendar and Choose file remain.
 $("rsync").addEventListener("click", sync);
-$("rdiagcopy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($("rdiagtext").value); $("rdiagcopy").textContent = "Copied"; }
-  catch(e){ $("rdiagtext").hidden = false; $("rdiagtext").select(); $("rdiagmsg").textContent = "Select the text below and copy it."; }
-});
+// (Copy details was removed: unread lines are reported automatically.)
 $("rlinksave").addEventListener("click", () => {
   const v = $("rlink").value.trim();
   if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ linkMsg("That doesn't look like a link. It should start with webcal:// or https://"); return; }
