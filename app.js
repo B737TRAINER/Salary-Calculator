@@ -505,8 +505,6 @@ renderRanks(); loadInputs(); route();
 const APP_VERSION = 53; // keep the same as the version in sw.js; used only to spot updates
 const VERSION_NAME = "Beta v49"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
-if (window.AppReport){ $("rep-on").checked = window.AppReport.enabled(); $("rep-on").addEventListener("change", e => { window.AppReport.setEnabled(e.target.checked); haptic(); }); }
-else $("rep-row").hidden = true;
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
 // (for example during an update), load it again once so every part matches.

@@ -3,11 +3,12 @@
 // to the app's relay, which files it for the developer. A report never holds roster text,
 // names, hotels, pay figures or calendar links: roster lines are sent as their layout only
 // (letters become A, digits 9), so a line's format can be fixed without seeing its contents.
-// Pilots can switch reports off in Settings.
+// Reports are always on (the Settings switch was removed). Only test copies set cv-test-noreport to stay quiet.
 (() => {
 "use strict";
 const URL_ = "https://roster-relay.sanjay7dudi.workers.dev/report";
-const OFF_KEY = "aix-noreport";
+const OFF_KEY = "cv-test-noreport";
+try { localStorage.removeItem("aix-noreport"); } catch(e){} // the old Settings switch: reports are on for everyone now
 const MAX = 5; // reports a session
 const sent = new Set();
 let count = 0;
@@ -64,7 +65,7 @@ window.AppReport = {
     report("roster", problem, {source: scrub(info.source || ""), unread: (info.unread || []).slice(0, 6).map(shape), items: info.items | 0});
   },
   error(kind, err){ report(kind, (err && err.message) || String(err), {where: frames(err && err.stack)}); },
-  enabled, setEnabled(on){ try { on ? localStorage.removeItem(OFF_KEY) : localStorage.setItem(OFF_KEY, "1"); } catch(e){} },
+  enabled,
   _shape: shape, _scrub: scrub
 };
 })();

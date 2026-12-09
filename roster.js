@@ -471,9 +471,7 @@ function diag(){
   // (their layout only), so there is nothing for the pilot to copy or send.
   const u = (events && events.unread) || [];
   hid("rdiag", !u.length);
-  let off = false; try { off = localStorage.getItem("aix-noreport") === "1"; } catch(e){}
-  txt("rdiagmsg", u.length ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights may be missing. ` +
-    (off ? "Turn on error reports in Settings so this can be fixed in an update." : "This has been reported automatically and will be fixed in an update.") : "");
+  txt("rdiagmsg", u.length ? `${u.length} flight ${u.length === 1 ? "line" : "lines"} couldn't be read, so some flights may be missing. This has been reported automatically and will be fixed in an update.` : "");
 }
 let RANGE = null; // [from, to] while the Roster tab works out a month's totals; otherwise the import screen's dates
 const inR = d => { const f = RANGE ? RANGE[0] : $("rfrom").value, t = RANGE ? RANGE[1] : $("rto").value, k = ymd(d); return (!f || k >= f) && (!t || k <= t); };
