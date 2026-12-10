@@ -78,7 +78,9 @@ const scrub = (v, n = 300) => String(v == null ? "" : v)
   .replace(/[`<>]/g, "'")
   .slice(0, n);
 // Roster lines arrive as their layout only (letters A, digits 9); anything else is dropped.
-const shapeOnly = v => typeof v === "string" && /^[A9\s:.,\-–\/|()+*#'&]*$/.test(v) ? v.slice(0, 200) : null;
+// A line's layout only: every letter (any alphabet) becomes A, every digit 9, and any symbol outside a short safe list
+// becomes ?, so nothing readable can get through, but a line with an arrow or other symbol is still kept.
+const shapeOnly = v => typeof v === "string" ? v.replace(/\p{L}/gu, "A").replace(/\p{N}/gu, "9").replace(/[^A9\s:.,\-–\/|()+*#'&]/g, "?").slice(0, 200) || null : null;
 
 async function fileReport(req, env, text) {
   if (text.length > 6000) return;
