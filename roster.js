@@ -560,6 +560,8 @@ async function load(file){
 // The link is kept on this device only.
 const LINK_KEY = "srcdr-callink";
 const RELAY_KEY = "srcdr-relay";
+const AUTO_KEY = "srcdr-autosync", AUTO_GAP = 3 * 3600 * 1000;
+const lastAuto = () => { try { return +localStorage.getItem(AUTO_KEY) || 0; } catch(e){ return 0; } };
 const getLink = () => { try { return localStorage.getItem(LINK_KEY) || ""; } catch(e){ return ""; } };
 // Calendar links are read through the app's relay, because roster sites don't let other websites read them directly.
 const RELAY = "https://roster-relay.sanjay7dudi.workers.dev";
@@ -569,7 +571,9 @@ function showLink(edit){
   const l = getLink();
   hid("rsync", false); // always shown; with no link saved it opens the Calendar link box
   const saved = !!l && !edit; // once saved, only Remove is offered
-  txt("rlinkstate", saved ? "✓ Your calendar link is saved on this device." : "No calendar link saved yet.");
+  const at = lastAuto();
+  txt("rlinkstate", saved ? "✓ Your calendar link is saved on this device. Your roster updates from it by itself each time you open the app" +
+    (at ? ` (last ${new Date(at).toLocaleString("en-IN", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}).` : ".") : "No calendar link saved yet.");
   hid("rlinkdel", !saved); hid("rlinksave", saved); hid("rlinkhelp", saved);
   const box = $("rlink") && $("rlink").closest(".list"); if (box) box.hidden = saved;
 }
@@ -614,6 +618,7 @@ async function sync(){
   events = rules(readICS(text));
   if (!events.length){ R("Nothing recognised in the calendar link", {source: "link"}); $("rmsg").textContent = "The calendar was read, but no flights, simulator duties or hotels were recognised in it."; render(); diag(); return; }
   events = rules(mergeHistory(events));
+  try { localStorage.setItem(AUTO_KEY, String(Date.now())); } catch(e){} showLink();
   if (events.unread && events.unread.length) R("Some flight lines couldn't be read", {source: "link", unread: events.unread, items: events.length});
   // A calendar link covers several months: keep the chosen dates if the calendar has items in them, otherwise show this month
   const f = $("rfrom").value, t = $("rto").value, a = ymd(events.first || events[0].date), b = ymd(events.last || events[events.length-1].date);
@@ -676,10 +681,39 @@ $("rlinksave").addEventListener("click", () => {
   const v = $("rlink").value.trim();
   if (!/^(webcals?|https?):\/\/\S+$/i.test(v)){ linkMsg("That doesn't look like a link. It should start with webcal:// or https://"); return; }
   try { localStorage.setItem(LINK_KEY, v); } catch(e){ linkMsg("This phone wouldn't save the link."); return; }
-  $("rlink").value = ""; showLink(); linkMsg("Calendar link saved. Open Import roster and tap Update from calendar.");
+  $("rlink").value = ""; showLink(); linkMsg("Calendar link saved. Your roster will now update by itself each time you open the app.");
+  autoSync(true);
 });
-$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); } catch(e){} showLink(); linkMsg("Calendar link removed from this device."); });
+$("rlinkdel").addEventListener("click", () => { try { localStorage.removeItem(LINK_KEY); localStorage.removeItem(AUTO_KEY); } catch(e){} showLink(); linkMsg("Calendar link removed from this device."); });
+
+// Automatic update: with a calendar link saved, the roster is fetched by itself when the app is opened or brought back,
+// at most once every 3 hours. It is quiet: if it can't fetch, nothing is shown (Update from calendar still works by hand).
+let autoBusy = false;
+async function autoSync(force){
+  const link = getLink();
+  if (!link || autoBusy || navigator.onLine === false) return;
+  if (!force && Date.now() - lastAuto() < AUTO_GAP) return;
+  const imp = $("imp"); if (imp && !imp.hidden) return; // not while the pilot is importing by hand
+  autoBusy = true;
+  try {
+    const r = await fetch(RELAY + "/?url=" + encodeURIComponent(link.replace(/^webcals?:\/\//i, "https://")), {cache: "no-store"});
+    if (!r.ok) return;
+    const text = await r.text();
+    if (!/BEGIN:VCALENDAR/.test(text)) return;
+    const fresh = rules(readICS(text)); if (!fresh.length) return;
+    const before = localStorage.getItem(HIST_KEY) || "";
+    events = rules(mergeHistory(fresh));
+    if (events.unread && events.unread.length) R("Some flight lines couldn't be read", {source: "link auto", unread: events.unread, items: events.length});
+    try { localStorage.setItem(AUTO_KEY, String(Date.now())); } catch(e){}
+    showLink();
+    if (location.hash === "#roster") view();
+    if ((localStorage.getItem(HIST_KEY) || "") !== before && window.toast) toast("Roster updated from your calendar link.");
+  } catch(e){ /* quiet: offline or the link failed */ }
+  finally { autoBusy = false; }
+}
 showLink();
+setTimeout(() => autoSync(false), 1500);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoSync(false); });
 
 // ---------- Roster tab: every saved roster, month by month ----------
 let rvMonth = null;
