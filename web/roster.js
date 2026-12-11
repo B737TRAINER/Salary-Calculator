@@ -928,7 +928,7 @@ function flightDetail(e){
   h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   // Crew Access lists "LAST, FIRST": show "First Last"
-  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.staff ? ` <small class="fd-staff">Staff no. ${esc(c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
+  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.staff ? ` <small class="fd-staff">SAP ID ${esc(c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
   const pilots = (e.crew && e.crew.cockpit) || [];
   if (pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
