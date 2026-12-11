@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "22"; // the build number, filled in when the app is built
+const BUILD = "23"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -152,9 +152,10 @@ function pageReader(){
           fn: K.flightNumber || pick(a, /flight.?(number|no|num)$/i), al: K.airlineCode || pick(a, /airline.?(code|designator)/i), leg: K.legSequenceNumber || pick(a, /legSeq/i),
           from2: K.departureAirportCode, to2: K.arrivalAirportCode, tr: (a.trainings || []).map(function(t){ return {code: t.trainingCode || t.code, role: (t.trainingDetails && t.trainingDetails.trainingRole) || t.role || ''}; })}); });
       var fl = out.acts.filter(function(a){ return a.fn && a.from && a.to && a.s && a.e; }), n = 0;
+      if (window.__cvOnActs) window.__cvOnActs(out, fl);   // iPhone shortcut: hand the duties over at once
       send({k: 'step', v: 'Read ' + out.acts.length + ' activities (' + fl.length + ' flights, ' + fl.filter(function(a){ return (a.tr || []).length; }).length + ' with training). Fetching the crew…'});
       var next = function(){ var a = fl[n++]; if (!a) return Promise.resolve();
-        return crewFor(a).then(function(c){ if (c) a.crew = c; }).catch(function(){}).then(next); };
+        return crewFor(a).then(function(c){ if (c) a.crew = c; }).catch(function(){}).then(function(){ if (window.__cvOnCrew) window.__cvOnCrew(out, fl); }).then(next); };
       var all = Promise.all([next(), next(), next(), next()]);
       var cap = new Promise(function(ok){ setTimeout(ok, 90000); });   // at most 90 s for the crew
       return Promise.race([all, cap]).then(function(){
@@ -311,20 +312,30 @@ function add(){
 // reads the same data as the Android app (duties, training, the pilots on each flight), and copies it.
 // CrewVault Test then takes it from the clipboard. Nothing goes anywhere else; the password is never touched.
 function syncScript(){
-  return "(function(){try{var steps=[],sent=false;" +
-    "function end(o){if(sent)return;sent=true;o.steps=steps;o.b=" + JSON.stringify(BUILD) + ";completion('CVCAE1:'+JSON.stringify(o));}" +
-    "if(!/(^|\\.)flightservices\\.cae\\.com$/i.test(location.hostname)||document.querySelector('input[type=password]')){end({err:'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'});return;}" +
-    "window.cordova_iab={postMessage:function(s){try{var o=JSON.parse(s);if(o.k==='step'){steps.push(o.v);if(/^Couldn't read/.test(o.v))end({err:o.v.replace(/: using the calendar PDF instead$/,'')+' on '+location.hostname+location.pathname.replace(/[0-9]+/g,'9')+'. Open your roster on the Crew Access page (not the sign-in page) and run CrewVault Sync again.'});}if(o.k==='cae')end({v:o.v});}catch(e){}}};" +
-    "if(!window.__cvsHook){window.__cvsHook=1;var of=window.fetch;window.__cvFetch=of;" +
-    "var put=function(v,k){if(!/^content-(type|length)$/i.test(k))(window.__cvHdr=window.__cvHdr||{})[k]=v;};" +
-    "window.fetch=function(){var a=arguments;try{if(/\\/rest\\//.test(String((a[0]&&a[0].url)||a[0]))){var h=a[1]&&a[1].headers;if(h){if(h.forEach)h.forEach(put);else Object.keys(h).forEach(function(k){put(h[k],k);});}}}catch(e){}return of.apply(this,a);};" +
-    "var oo=XMLHttpRequest.prototype.open,oh=XMLHttpRequest.prototype.setRequestHeader;" +
-    "XMLHttpRequest.prototype.open=function(m,u){this.__cvU=u;return oo.apply(this,arguments);};" +
-    "XMLHttpRequest.prototype.setRequestHeader=function(k,v){try{if(/\\/rest\\//.test(this.__cvU||''))put(v,k);}catch(e){}return oh.apply(this,arguments);};}" +
-    "delete window.__cvReadCAE;(" + pageReader.toString() + ")();" +
-    "var t0=Date.now(),iv=setInterval(function(){if(window.__cvHdr||Date.now()-t0>6000){clearInterval(iv);window.__cvReadCAE();}},300);" +
-    "setTimeout(function(){end({err:'Crew Access took too long to answer. Try again.'});},150000);" +
-    "}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:" + JSON.stringify(BUILD) + "}));}})();";
+  // Shortcuts stops a script after a few seconds, so: the first run returns the duties at once and keeps fetching
+  // the pilots in the background (saved in this Crew Access tab); a run a minute later returns everything.
+  const body = function(){
+    var K = 'cvSyncState', B = '__B__';
+    function give(o){ o.b = B; completion('CVCAE1:' + JSON.stringify(o)); }
+    if (!/(^|\.)flightservices\.cae\.com$/i.test(location.hostname) || document.querySelector('input[type=password]')){
+      give({err: 'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'}); return; }
+    var st = null; try { st = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch(e){}
+    var now = Date.now(), fresh = st && now - st.t < 30 * 60000;
+    if (fresh && st.done){ sessionStorage.removeItem(K); give({v: st.v, steps: st.steps, got: st.got, total: st.total}); return; }
+    if (fresh && now - st.hb < 45000){ give({v: st.v, steps: st.steps, part: 1, got: st.got, total: st.total}); return; }
+    var steps = [], first = true, S = {t: now, hb: now, done: false, v: null, steps: steps, got: 0, total: 0};
+    var save = function(){ S.hb = Date.now(); try { sessionStorage.setItem(K, JSON.stringify(S)); } catch(e){} };
+    var count = function(fl){ return fl.filter(function(a){ return a.crew; }).length; };
+    window.cordova_iab = {postMessage: function(m){ try { var o = JSON.parse(m);
+      if (o.k === 'step'){ steps.push(o.v);
+        if (/^Couldn't read/.test(o.v)){ sessionStorage.removeItem(K); if (first){ first = false; give({err: o.v.replace(/: using the calendar PDF instead$/, '') + ' on ' + location.hostname + location.pathname.replace(/[0-9]+/g, '9') + '. Open your roster on the Crew Access page (not the sign-in page) and run CrewVault Sync again.', steps: steps}); } } }
+      if (o.k === 'cae'){ S.v = o.v; S.done = true; save(); } } catch(e){} }};
+    window.__cvOnActs = function(out, fl){ S.v = out; S.total = fl.length; save();
+      if (first){ first = false; give({v: out, steps: steps, part: 1, got: 0, total: fl.length}); } };
+    window.__cvOnCrew = function(out, fl){ S.v = out; S.got = count(fl); save(); };
+    delete window.__cvReadCAE; (__READER__)(); window.__cvReadCAE();
+  };
+  return "(function(){try{(" + body.toString().replace("__B__", BUILD).replace("__READER__", pageReader.toString()) + ")();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:" + JSON.stringify(BUILD) + "}));}})();";
 }
 function addWeb(){
   if (native() || !window.__cvTestWeb || $("cvt-card")) return;
@@ -335,8 +346,9 @@ function addWeb(){
     <p class="foot">Reads your duties, training and the pilots on each flight straight from Crew Access, like the Android app. It uses a free Apple Shortcut called CrewVault Sync, which you make once. Your ID, password and Authenticator approval stay with the airline: CrewVault never sees them.</p>
     <ol class="foot cvt-steps">
       <li>Open Crew Access in Safari and sign in. Wait until your roster shows.</li>
-      <li>Tap Safari's Share button, then <b>CrewVault Sync</b>. Allow it when asked. Wait for "Done" (it can take a minute).</li>
-      <li>Come back here and tap <b>Paste from Crew Access</b>.</li>
+      <li>Tap Safari's Share button, then <b>CrewVault Sync</b>. Allow it when asked. It takes a few seconds.</li>
+      <li>Come back here and tap <b>Paste from Crew Access</b>: your duties and training are imported.</li>
+      <li>For the pilots' names: about a minute later, run CrewVault Sync again in Safari and tap Paste again.</li>
     </ol>
     <button type="button" class="btn-primary" id="cvt-paste">Paste from Crew Access</button>
     <button type="button" class="btn-tinted" id="cvt-safari">Open Crew Access in Safari</button>
@@ -369,10 +381,12 @@ function addWeb(){
     log = []; step("Shortcut sync (build " + (o.b || "?") + ")"); (o.steps || []).forEach(step);
     if (o.err){ msg(o.err); return; }
     const v = o.v || {}, acts = (v.acts || []).length, fl = (v.acts || []).filter(a => a.fn).length, cr = (v.acts || []).filter(a => a.crew).length;
-    step("Received: " + acts + " activities, " + fl + " flights, crew for " + cr);
+    step("Received: " + acts + " activities, " + fl + " flights, crew for " + cr + (o.part ? " (pilots still being fetched)" : ""));
     if (!acts){ msg("Crew Access sent no duties. Open your roster in Safari, wait for it to show, and run CrewVault Sync again."); return; }
     $("cvt-pastebox").hidden = true; $("cvt-pastebox").value = "";
-    msg("Imported your roster from Crew Access: " + fl + " flights" + (cr ? ", with the pilots on " + cr : "") + ", plus simulator and other duties. Check them below.");
+    msg(o.part
+      ? "Imported your duties from Crew Access: " + fl + " flights, plus simulator and other duties" + (cr ? " (pilots so far on " + cr + ")" : "") + ". To add the pilots' names: wait about a minute, run CrewVault Sync again from Safari, then tap Paste again."
+      : "Imported your roster from Crew Access: " + fl + " flights" + (cr ? ", with the pilots on " + cr : "") + ", plus simulator and other duties. Check them below.");
     window.__roster.loadCAE(v);
     try { navigator.clipboard.writeText(""); } catch(e){}   // the crew list doesn't stay on the clipboard
     setTimeout(() => { const r = $("rmsg"); if (r) r.scrollIntoView({block: "center", behavior: "smooth"}); }, 900);
