@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "21"; // the build number, filled in when the app is built
+const BUILD = "22"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -331,7 +331,7 @@ function addWeb(){
   const at = document.querySelector("#imp .imp-actions"); if (!at) return;
   const card = document.createElement("div");
   card.id = "cvt-card"; card.className = "cvt-card";
-  card.innerHTML = `<b>Sync from Crew Access on iPhone</b>
+  card.innerHTML = `<b>Sync from Crew Access on iPhone</b> <small class="foot">build ${BUILD}</small>
     <p class="foot">Reads your duties, training and the pilots on each flight straight from Crew Access, like the Android app. It uses a free Apple Shortcut called CrewVault Sync, which you make once. Your ID, password and Authenticator approval stay with the airline: CrewVault never sees them.</p>
     <ol class="foot cvt-steps">
       <li>Open Crew Access in Safari and sign in. Wait until your roster shows.</li>
@@ -378,9 +378,13 @@ function addWeb(){
     setTimeout(() => { const r = $("rmsg"); if (r) r.scrollIntoView({block: "center", behavior: "smooth"}); }, 900);
   };
   $("cvt-paste").addEventListener("click", () => {
-    const box = () => { $("cvt-pastebox").hidden = false; $("cvt-pastebox").focus(); msg("Touch and hold the box below, then tap Paste."); };
-    try { navigator.clipboard.readText().then(take, box); } catch(e){ box(); } });
-  $("cvt-pastebox").addEventListener("input", e => { const t = e.target.value; if (t.length > 8) take(t); });
+    let got = false;
+    const box = () => { if (got) return; $("cvt-pastebox").hidden = false; msg("Touch and hold the box below, then tap Paste."); };
+    $("cvt-pastebox").hidden = false;
+    msg("Reading the clipboard… If a small Paste button appears, tap it.");
+    setTimeout(box, 4000);
+    try { navigator.clipboard.readText().then(t => { got = true; take(t); }, box); } catch(e){ box(); } });
+  $("cvt-pastebox").addEventListener("input", e => { const t = e.target.value; if (t.length > 8) take(t); else if (t.length) msg("That's too short to be a Crew Access sync. Run CrewVault Sync from Safari's Share button first."); });
 }
 // First open of the test app: after the airline, ask the rank, then Line Captain or Trainer (Senior Commander, Commander).
 // The answers are set with the app's own rank and role buttons, so everything else follows as if chosen in Settings.
