@@ -502,8 +502,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 58; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v54"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 59; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v55"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
@@ -517,6 +517,7 @@ const swVersion = sw => swAsk(sw, "version");
 function showUpdate(){
   const on = !!newVer;
   const show = on && !updHidden, was = !$("upd").hidden;
+  if (justUpdated) return; // the "CrewVault Updated" notice is showing: it hands back to this when closed
   $("upd").hidden = !show; if (show && !was) setTimeout(() => $("upd").querySelector(".upd-card").focus(), 50);
   $("upd-v").textContent = newName || "New version"; $("ver-go").hidden = !on; $("ver-new").textContent = newName ? " (" + newName + ")" : "";
   $("ver-state").textContent = on ? `A new version${newName ? ", " + newName + "," : ""} is ready to install.` : navigator.onLine === false ? "You're offline. Connect to check for updates." : "You have the latest version.";
@@ -552,10 +553,25 @@ if ("serviceWorker" in navigator){
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
   setInterval(() => checkUpdate(false), 30 * 60000);
 } else $("ver-state").textContent = "Updates aren't available in this browser.";
+// Opening the app online already loads the newest files, so an update is usually in place before the check above runs.
+// Tell the pilot once, the first time a new version opens. (A first install is not an update: nothing is shown.)
+const WHATS_NEW = ""; // one short line about this release, or "" for none
+let justUpdated = false;
+(() => { const k = "cv-last-ver"; let last = null; try { last = localStorage.getItem(k); localStorage.setItem(k, VERSION_NAME); } catch(e){}
+  let used = false; try { used = !!(localStorage.getItem("cv-profile") || localStorage.getItem("aix-rank")); } catch(e){}
+  if (last === VERSION_NAME || (!last && !used)) return; // same version, or a new install
+  justUpdated = true;
+  $("upd-t").textContent = "CrewVault Updated"; $("upd-v").textContent = VERSION_NAME;
+  $("upd-m").textContent = "You now have the latest version." + (WHATS_NEW ? " " + WHATS_NEW : "");
+  $("upd-go").textContent = "OK"; $("upd-x").hidden = true; $("upd").hidden = false;
+  setTimeout(() => $("upd").querySelector(".upd-card").focus(), 50); })();
+function closeUpdated(){ justUpdated = false; $("upd").hidden = true; $("upd-t").textContent = "Update Available"; $("upd-m").textContent = "A new version of CrewVault is ready. Update to continue.";
+  $("upd-go").textContent = "Update"; $("upd-x").hidden = false; showUpdate(); }
+$("upd-go").addEventListener("click", e => { if (justUpdated){ e.stopImmediatePropagation(); closeUpdated(); } });
 $("upd-go").addEventListener("click", applyUpdate);
 $("ver-go").addEventListener("click", applyUpdate);
 $("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });
-$("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ updHidden = true; showUpdate(); } });
+$("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ if (justUpdated) closeUpdated(); else { updHidden = true; showUpdate(); } } });
 $("ver-check").addEventListener("click", () => checkUpdate(true));
 
 window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
