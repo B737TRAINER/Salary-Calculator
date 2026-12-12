@@ -81,21 +81,34 @@ function undecorate(){
 }
 
 // ---------- the flying aircraft ----------
-let flyT = 0, sparkT = 0;
-let flewAt = 0;
-function fly(){
-  if (!active() || reduced() || !homeShown() || Date.now() - flewAt < 7600) return;   // never restart a flight halfway
-  flewAt = Date.now();
+// Flies continuously, left to right, then straight round again. Moved frame by frame here (not a CSS animation), so it
+// behaves the same on every phone. With Reduce Motion on it stays parked in the sky instead.
+const LAP = 7000;            // milliseconds for one crossing
+let raf = 0, lapStart = 0, lastSpark = 0;
+function stageNow(){
   const card = [...document.querySelectorAll("#v-home .hero-card")].find(c => c.getClientRects().length && c.offsetParent);
-  const p = card && card.querySelector(".fx-plane"); if (!p) return; const stage = p.parentNode;
-  p.style.setProperty("--fx-w", stage.clientWidth + "px");
-  p.classList.remove("go"); void p.offsetWidth; p.classList.add("go");
-  clearInterval(sparkT); const t0 = Date.now();
-  sparkT = setInterval(() => { if (Date.now() - t0 > 7000){ clearInterval(sparkT); return; }
-    const r = p.getBoundingClientRect(), cr = stage.getBoundingClientRect(); if (!r.width) return;
-    const s = document.createElement("i"); s.className = "fx-spark"; s.style.left = (r.left - cr.left + 8) + "px"; s.style.top = (r.top - cr.top + r.height * .55) + "px";
-    p.parentNode.appendChild(s); setTimeout(() => s.remove(), 1500); }, 110);
+  const p = card && card.querySelector(".fx-plane"); return p ? {p, stage: p.parentNode} : null;
 }
+function frame(t){
+  raf = requestAnimationFrame(frame);
+  if (!on || !homeShown()) return;
+  const n = stageNow(); if (!n) return; const {p, stage} = n, W = stage.clientWidth, Hh = stage.clientHeight || 74;
+  if (reduced()){ p.style.opacity = "1"; p.style.transform = `translate(${W * 0.62}px, ${Hh * 0.18}px) rotate(-6deg)`; return; }
+  if (!lapStart) lapStart = t;
+  const k = ((t - lapStart) % LAP) / LAP;                       // 0 → 1 across the card
+  const pw = p.offsetWidth || 52, x = -pw - 20 + (W + pw + 40) * k;
+  const y = Hh * 0.14 + Math.sin(k * Math.PI * 2) * Hh * 0.1;   // a gentle rise and fall
+  const bank = Math.cos(k * Math.PI * 2) * 22;                  // rolls into each turn
+  const pitch = -Math.cos(k * Math.PI * 2) * 6;
+  const sc = 0.9 + Math.sin(k * Math.PI) * 0.14;                 // a little closer in the middle
+  p.style.opacity = String(Math.min(1, k * 12, (1 - k) * 12));
+  p.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(320px) rotateZ(${pitch.toFixed(1)}deg) rotateX(${bank.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
+  if (t - lastSpark > 110 && k > 0.03 && k < 0.97){ lastSpark = t;
+    const sp = document.createElement("i"); sp.className = "fx-spark"; sp.style.left = (x + 6) + "px"; sp.style.top = (y + pw * 0.48) + "px";
+    stage.appendChild(sp); setTimeout(() => sp.remove(), 1500); }
+}
+function fly(){ if (!raf){ lapStart = 0; raf = requestAnimationFrame(frame); } }
+function land(){ cancelAnimationFrame(raf); raf = 0; document.querySelectorAll(".fx-spark").forEach(e => e.remove()); }
 const tilt = () => { for (const c of document.querySelectorAll(".fx-tilt")){ const r = c.getBoundingClientRect();
   const k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - innerHeight / 2) / innerHeight)); c.style.setProperty("--fx-rx", (k * 5).toFixed(2) + "deg"); } };
 
@@ -104,8 +117,8 @@ let on = false;
 function apply(){
   const want = active();
   if (want && !on){ on = true; H.classList.add("festive"); decorate(); startSnow(); addEventListener("scroll", tilt, {passive: true});
-    setTimeout(fly, 1200); clearInterval(flyT); flyT = setInterval(fly, 10000); }
-  else if (!want && on){ on = false; H.classList.remove("festive"); undecorate(); if (snow) snow.stop(); removeEventListener("scroll", tilt); clearInterval(flyT); clearInterval(sparkT); }
+    fly(); }
+  else if (!want && on){ on = false; H.classList.remove("festive"); undecorate(); if (snow) snow.stop(); removeEventListener("scroll", tilt); land(); }
   const seg = document.getElementById("fx-seg");
   if (seg) for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.fx === pref()));
 }
@@ -114,15 +127,13 @@ function settings(){
   th.insertAdjacentHTML("afterend", `<h2 class="group-h fx-set">Festive theme</h2>
     <div class="seg wide" role="radiogroup" aria-label="Festive theme" id="fx-seg">
       <button type="button" role="radio" data-fx="auto">Automatic</button><button type="button" role="radio" data-fx="on">On</button><button type="button" role="radio" data-fx="off">Off</button></div>
-    <p class="foot">Snow, lights and a Christmas aircraft on the home page (the aircraft flies every 10 seconds). Automatic shows them from 1 December to 2 January.</p>`);
+    <p class="foot">Snow, lights and a Christmas aircraft on the home page (the aircraft flies across again and again). Automatic shows them from 1 December to 2 January.</p>`);
   document.getElementById("fx-seg").addEventListener("click", e => { const b = e.target.closest("button[data-fx]"); if (!b) return;
     try { b.dataset.fx === "auto" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, b.dataset.fx); } catch(x){}
-    apply(); if (on){ flewAt = 0; setTimeout(fly, 300); } });
+    apply(); });
 }
 function start(){
   settings(); apply();
-  addEventListener("hashchange", () => setTimeout(() => { if (on && homeShown()) fly(); }, 400));
-  document.addEventListener("visibilitychange", () => { if (on && !document.hidden) setTimeout(fly, 600); });
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => { if (!on) return; if (reduced()){ if (snow) snow.stop(); } else startSnow(); });
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

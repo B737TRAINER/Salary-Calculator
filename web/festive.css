@@ -39,14 +39,6 @@
 .fx-stage{position:absolute;inset:0;pointer-events:none;perspective:600px;overflow:hidden}
 .fx-plane{position:absolute;left:0;top:0;width:52px;height:48px;opacity:0;transform-style:preserve-3d;will-change:transform,opacity}
 .fx-plane svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 5px 5px rgba(0,0,0,.2))}
-.fx-plane.go{animation:fx-fly 7.5s cubic-bezier(.45,.05,.4,1) forwards}
-@keyframes fx-fly{
-  0%  {opacity:0;transform:translate3d(-90px,20px,-60px) rotateZ(-6deg) rotateX(18deg) rotateY(-30deg) scale(.7)}
-  10% {opacity:1}
-  45% {transform:translate3d(calc(var(--fx-w) * .45),4px,40px) rotateZ(-10deg) rotateX(-6deg) rotateY(8deg) scale(1.05)}
-  70% {transform:translate3d(calc(var(--fx-w) * .72),12px,10px) rotateZ(5deg) rotateX(10deg) rotateY(22deg) scale(.95)}
-  90% {opacity:1}
-  100%{opacity:0;transform:translate3d(calc(var(--fx-w) + 30px),0px,-80px) rotateZ(-8deg) rotateX(14deg) rotateY(36deg) scale(.7)}}
 .fx-spark{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle,#fff 0,#ffe08a 45%,rgba(255,224,138,0) 70%);animation:fx-spark 1.4s ease-out forwards}
 @keyframes fx-spark{from{opacity:1;transform:scale(1)}to{opacity:0;transform:translateY(10px) scale(.2)}}
@@ -59,6 +51,5 @@
 
 @media (prefers-reduced-motion:reduce){
   .fx-bulb{animation:none}
-  .fx-plane.go{animation:none;opacity:0}
   .festive .hero-card.fx-tilt{transform:none}
 }
