@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "31"; // the build number, filled in when the app is built
+const BUILD = "32"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -421,23 +421,50 @@ function ask(title, text, opts, done){
   d.addEventListener("cancel", e => e.preventDefault()); // an answer is needed
   document.body.appendChild(d); d.showModal();
 }
+// Then a photo (or PDF) of the salary contract, read on the phone by the annexure reader, as on the Calculator page.
+const CON_RANKS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 function onboard(){
   try { if (localStorage.getItem("cvt-onboarded")) return; } catch(e){}
-  const mark = () => { try { localStorage.setItem("cvt-onboarded", "1"); } catch(e){} if (window.toast) toast("All set. You can change your airline, rank and role in Settings."); };
-  const airline = () => window.__contract && window.__contract.airline ? window.__contract.airline() : "aix";
+  const C = window.__contract || {};
+  const airline = () => C.airline ? C.airline() || "aix" : "aix";
+  const builtIn = () => C.builtIn ? C.builtIn(airline()) : airline() === "aix" || airline() === "ai";
+  const mark = msg => { try { localStorage.setItem("cvt-onboarded", "1"); } catch(e){} if (window.toast) toast(msg || "All set. You can change your airline, rank and role in Settings."); };
+  const pick = () => { // the file picker must open straight from the tap
+    const f = $("ax-file"); if (f) f.click();
+    location.hash = "#calc";
+    mark("Reading happens on this phone. Check each pay item on the Calculator page when it's done.");
+  };
+  const contract = rankName => {
+    if (builtIn()){
+      const al = airline() === "ai" ? "Air India" : "Air India Express";
+      ask("Your salary contract", `${al} pay figures${rankName ? " for " + rankName + "s" : ""} are built in. You can also read your own salary annexure from a photo or PDF and work out your pay from it instead. It is read on this phone: nothing is uploaded or saved.`,
+        [{label: "Use the built-in figures", v: "built"}, {label: "Read my contract (photo or PDF)", v: "own"}], v => {
+          if (v !== "own"){ mark(); return; }
+          if (C.setOwn) C.setOwn(true); pick(); });
+      return;
+    }
+    ask("Upload your salary contract", "Take clear, straight photos of your salary annexure (several pages at once is fine), or choose its PDF. It is read on this phone: the picture is not uploaded or saved. CrewVault then fills in your pay items for you to check.",
+      [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
+        if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
+  };
   const go = () => {
-    if (airline() && airline() !== "aix"){ mark(); return; } // other airlines: pay comes from My contract, not these ranks
+    if (!builtIn()){ // Akasa, IndiGo, Others: pay comes from My contract; the rank is kept for reference
+      ask("What's your rank?", "You can change it later in Settings.", CON_RANKS.map(([v, label]) => ({label, v})), k => {
+        try { localStorage.setItem("cvt-con-rank", k); } catch(e){}
+        contract((CON_RANKS.find(r => r[0] === k) || [])[1]); });
+      return;
+    }
     const R = (window.Engine && window.Engine.RANKS) || {};
     const ranks = Object.keys(R).filter(k => !R[k].soon);
-    if (!ranks.length){ mark(); return; }
+    if (!ranks.length){ contract(); return; }
     ask("What's your rank?", "CrewVault uses it for your pay rates. You can change it later in Settings.", ranks.map(k => ({label: R[k].name, v: k})), k => {
       const rb = document.querySelector(`#ranks .rank[data-k="${k}"]`); if (rb) rb.click();
       try { localStorage.setItem("aix-rank", k); } catch(e){}
-      if (!R[k].trainer){ mark(); return; }
+      if (!R[k].trainer){ contract(R[k].name); return; }
       ask("Line Captain or Trainer?", "Trainer covers TRI, TRE, LTC and DE. It adds training hours (simulator duties and training flights are ticked as Training by themselves) and your monthly trainer allowance.",
         [{label: "Line Captain", v: "line"}, {label: "Trainer (TRI, TRE, LTC, DE)", v: "trainer"}], v => {
           const sb = document.querySelector(`#sub button[data-sub="${v}"]`); if (sb) sb.click();
-          try { localStorage.setItem("aix-sc-sub", v); } catch(e){} mark(); });
+          try { localStorage.setItem("aix-sc-sub", v); } catch(e){} contract(R[k].name); });
     });
   };
   const al = $("al-dlg");

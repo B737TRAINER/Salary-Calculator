@@ -12,7 +12,7 @@ function loadScript(src){ return new Promise((ok, no) => { const s = document.cr
 let worker = null;
 // The English model is kept as text (base64 of the .gz file) so any web host serves it. It is put where the reader keeps
 // its model on this phone (its own store, "./eng.traineddata"), so the reader finds it there and never fetches a .gz file.
-const idb = (mode, fn) => new Promise((ok, no) => { const o = indexedDB.open("cvt-keyval-store"); o.onupgradeneeded = () => o.result.createObjectStore("keyval");
+const idb = (mode, fn) => new Promise((ok, no) => { const o = indexedDB.open("keyval-store"); o.onupgradeneeded = () => o.result.createObjectStore("keyval");
   o.onerror = () => no(o.error); o.onsuccess = () => { const db = o.result, t = db.transaction("keyval", mode), r = fn(t.objectStore("keyval")); t.oncomplete = () => { db.close(); ok(r.result); }; t.onerror = () => no(t.error); }; });
 async function putModel(){
   const KEY = "./eng.traineddata";

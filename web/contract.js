@@ -20,7 +20,10 @@ const AIRLINES = {ai: "Air India", aix: "Air India Express", akasa: "Akasa Air",
 const BUILT_IN = ["ai", "aix"]; // same pay data and rules
 const AKEY = "aix-airline";
 let airline = raw(AKEY); if (!AIRLINES[airline]) airline = null;
-const isContract = () => !!airline && !BUILT_IN.includes(airline);
+// Air India / Air India Express pilots can also choose to work from their own contract (read from its photo) instead of the built-in figures.
+const OWN = "aix-own-con";
+const ownCon = () => raw(OWN) === "1";
+const isContract = () => !!airline && (!BUILT_IN.includes(airline) || ownCon());
 
 // ---------- Contract items ----------
 // kind: month = fixed a month; year = a year, paid ÷ 12; hour = per block hour (optionally only between two hour marks);
@@ -65,6 +68,8 @@ function applyMode(){
   const lead = $("calc-lead");
   if (lead) lead.textContent = isContract() ? `Monthly pay for ${airline === "other" ? "your airline" : name} pilots, worked out from the pay items on your own contract.`
     : `Monthly pay for ${name} pilots, worked out from your rank, hours and allowances.`;
+  const pf = $("payfrom-box"); if (pf) pf.hidden = !BUILT_IN.includes(airline || "aix");
+  for (const b of document.querySelectorAll("#payfrom button")) b.setAttribute("aria-checked", String((b.dataset.pf === "own") === ownCon()));
   const an = $("con-airline"); if (an) an.textContent = airline === "other" ? "your airline" : name;
   if (isContract()){ renderEditor(); renderResult(); }
 }
@@ -122,6 +127,7 @@ function bind(){
   $("con-tax").addEventListener("input", e => { con.tax = e.target.value; save(); renderResult(); });
   for (const k of ["bh", "sec", "lay", "duty"]) $("c-" + k).addEventListener("input", e => { mon[k] = e.target.value; save(); renderResult(); });
   $("airline").addEventListener("change", e => setAirline(e.target.value));
+  const pf = $("payfrom"); if (pf) pf.addEventListener("click", e => { const b = e.target.closest("button[data-pf]"); if (b) setOwn(b.dataset.pf === "own"); });
 }
 function setAirline(a){
   if (!AIRLINES[a]) return;
@@ -130,6 +136,10 @@ function setAirline(a){
   if (window.toast) toast(isContract() ? `${AIRLINES[a]} selected. Add your pay items on the Calculator page.` : `${AIRLINES[a]} selected.`);
 }
 
+function setOwn(v){
+  try { v ? localStorage.setItem(OWN, "1") : localStorage.removeItem(OWN); } catch(e){}
+  applyMode(); window.__roster?.render?.(); document.dispatchEvent(new Event("cv-paymode"));
+}
 // From an imported roster: block hours, sectors and layover nights. (Duty hours are left as typed.)
 function fromRoster(s){
   const two = n => String(n).padStart(2, "0"), t = m => m ? `${Math.floor(m / 60)}:${two(m % 60)}` : "0";
@@ -153,6 +163,6 @@ function setItems(list, replace){
   const add = list.map(x => ({id: uid(), label: x.label, kind: KINDS[x.kind] ? x.kind : "month", amt: x.amt, from: x.from || "", to: x.to || "", check: !!x.check}));
   con.items = replace ? add : con.items.concat(add); save(); renderEditor(); renderResult();
 }
-window.__contract = {on: isContract, fromRoster, airline: () => airline, compute, setItems, hasItems: () => con.items.length > 0};
+window.__contract = {on: isContract, fromRoster, airline: () => airline, compute, setItems, hasItems: () => con.items.length > 0, builtIn: a => BUILT_IN.includes(a || airline || "aix"), setOwn};
 bind(); applyMode(); firstLaunch();
 })();
