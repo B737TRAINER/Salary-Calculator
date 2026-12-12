@@ -1,6 +1,6 @@
-const V='salary-sr-cmdr-v55'; // app version 55: keep APP_VERSION in app.js the same
-const NAME='Beta v51'; // the version name pilots see: keep VERSION_NAME in app.js the same; raise it with every release
-const FILES=['./','./index.html','./roster.js','./report.js','./fixedblock.js','./engine.js','./app.js','./app.css','./manifest.webmanifest','./manifest-move.webmanifest','./cv-icon-180.png','./cv-icon-192.png','./cv-icon-512.png','./cv-icon-maskable-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
+const V='salary-sr-cmdr-v56'; // app version 56: keep APP_VERSION in app.js the same
+const NAME='Beta v52'; // the version name pilots see: keep VERSION_NAME in app.js the same; raise it with every release
+const FILES=['./','./index.html','./roster.js','./report.js','./fixedblock.js','./engine.js','./app.js','./app.css','./festive.css','./routes.css','./festive.js','./routes-data.js','./routes.js','./manifest.webmanifest','./manifest-move.webmanifest','./cv-icon-180.png','./cv-icon-192.png','./cv-icon-512.png','./cv-icon-maskable-512.png','./lib/pdf.min.js','./lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));}); // a new version waits until the pilot taps Update (or every window of the app is closed)
 self.addEventListener('message',e=>{const d=e.data||{};
   if(d.type==='version'&&e.ports[0])e.ports[0].postMessage(+V.match(/v(\d+)$/)[1]);
