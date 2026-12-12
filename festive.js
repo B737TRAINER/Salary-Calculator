@@ -1,15 +1,15 @@
 // CrewVault festive theme (Christmas and New Year): snowfall, a string of lights on the home card, a greeting,
 // and an aircraft in a Santa hat that banks across the home card in 3D.
-// On by itself from 1 December to 2 January; Settings → Festive theme sets Automatic, On or Off.
+// On by itself from 1 December to 2 January, off the rest of the year: there is no setting for it.
 // Purely decorative and drawn on the phone: it never changes figures, and it stops when Reduce Motion is on.
 (() => {
 "use strict";
 const KEY = "aix-festive";
 const H = document.documentElement;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const pref = () => { try { return localStorage.getItem(KEY) || "auto"; } catch(e){ return "auto"; } };
+try { localStorage.removeItem(KEY); } catch(e){} // the old On / Off choice is gone: the theme follows the season
 const inSeason = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 1) || (d.getMonth() === 0 && d.getDate() <= 2);
-const active = () => pref() === "on" || (pref() === "auto" && inSeason());
+const active = () => inSeason();
 const dark = () => H.dataset.theme === "dark" || (H.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 const homeShown = () => { const v = document.getElementById("v-home"); return !!v && v.getClientRects().length > 0 && !document.hidden; };
 
@@ -119,21 +119,9 @@ function apply(){
   if (want && !on){ on = true; H.classList.add("festive"); decorate(); startSnow(); addEventListener("scroll", tilt, {passive: true});
     fly(); }
   else if (!want && on){ on = false; H.classList.remove("festive"); undecorate(); if (snow) snow.stop(); removeEventListener("scroll", tilt); land(); }
-  const seg = document.getElementById("fx-seg");
-  if (seg) for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.fx === pref()));
-}
-function settings(){
-  const th = document.getElementById("theme"); if (!th || document.getElementById("fx-seg")) return;
-  th.insertAdjacentHTML("afterend", `<h2 class="group-h fx-set">Festive theme</h2>
-    <div class="seg wide" role="radiogroup" aria-label="Festive theme" id="fx-seg">
-      <button type="button" role="radio" data-fx="auto">Automatic</button><button type="button" role="radio" data-fx="on">On</button><button type="button" role="radio" data-fx="off">Off</button></div>
-    <p class="foot">Snow, lights and a Christmas aircraft on the home page (the aircraft flies across again and again). Automatic shows them from 1 December to 2 January.</p>`);
-  document.getElementById("fx-seg").addEventListener("click", e => { const b = e.target.closest("button[data-fx]"); if (!b) return;
-    try { b.dataset.fx === "auto" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, b.dataset.fx); } catch(x){}
-    apply(); });
 }
 function start(){
-  settings(); apply();
+  apply();
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => { if (!on) return; if (reduced()){ if (snow) snow.stop(); } else startSnow(); });
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
