@@ -541,3 +541,21 @@ body:not(.con) .con-only{display:none!important}
 .fd-staff{display:block;font-weight:400;color:var(--muted,#6b7280)}
 .cvt-steps{margin:0;padding-left:20px;display:grid;gap:4px}
 .cvt-card textarea{font:inherit;color:inherit;background:var(--card,#fff);border:1px solid rgba(127,127,127,.4);border-radius:10px;padding:10px}
+
+/* Airline and rank (profile.js): chosen once, changed in Settings */
+.pf-hide{display:none!important}
+.pf-sel{font:inherit;color:inherit;background:transparent;border:0;text-align:right;max-width:100%;appearance:none;-webkit-appearance:none;cursor:pointer}
+.pf-dlg{border:0;border-radius:18px;padding:22px;max-width:340px;width:calc(100% - 40px);background:var(--card);color:inherit}
+.pf-dlg::backdrop{background:rgba(0,0,0,.45)}
+.pf-dlg h2{margin:0 0 6px;font-size:1.15rem}
+.pf-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
+.pf-btns{display:grid;gap:8px}
+.pf-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
+.pf-disc{margin:4px 16px 6px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
+.pf-disc b{color:var(--text)}
+/* Settings → About: pay rules and Add to Home Screen, folded away */
+.about-list{display:grid;gap:8px}
+.about-list .disclosure{margin:0}
+.about-list .disclosure[open]>.card{border-radius:0 0 var(--radius) var(--radius);margin:0}
+.about[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
+.about>.about-list{padding:8px 0 0 14px}
