@@ -1,0 +1,85 @@
+// CrewVault — the pilot's airline and rank.
+// Asked once on first open (airline, then rank) and changed only in Settings → Airline and rank.
+// The Calculator no longer shows every rank: it works out pay for the rank chosen here.
+// Air India and Air India Express use the same contract figures (engine.js). Everything stays on this device.
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const R = window.Engine.RANKS;
+const AIRLINES = {ai: "Air India", aix: "Air India Express"};
+const AKEY = "aix-airline", DONE = "cv-profile";
+const raw = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const put = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
+// One choice per rank; Senior Commander and Commander also say Line Captain or Trainer (TRI, TRE, LTC, DE).
+const OPTS = [];
+for (const k of Object.keys(R)) { if (R[k].soon) continue;
+  if (R[k].trainer){ OPTS.push({v: k + ":line", label: R[k].name + " · Line Captain"}, {v: k + ":trainer", label: R[k].name + " · Trainer"}); }
+  else OPTS.push({v: k, label: R[k].name}); }
+const current = () => { const k = raw("aix-rank") || "sc"; return R[k] && R[k].trainer ? k + ":" + (raw("aix-sc-sub") === "trainer" ? "trainer" : "line") : k; };
+const airline = () => AIRLINES[raw(AKEY)] ? raw(AKEY) : "aix";
+
+// The app's own rank and role buttons (now hidden) do the switch, so pay and saved figures follow as before.
+function setRank(v){
+  const [k, s] = v.split(":");
+  const rb = document.querySelector(`#ranks .rank[data-k="${k}"]`); if (rb) rb.click();
+  if (s){ const sb = document.querySelector(`#sub button[data-sub="${s}"]`); if (sb) sb.click(); }
+  show();
+}
+function setAirline(a){ if (AIRLINES[a]){ put(AKEY, a); show(); } }
+
+function show(){
+  const opt = OPTS.find(o => o.v === current());
+  const lead = document.querySelector("#v-calc .lead");
+  if (lead) lead.textContent = `Monthly pay for ${AIRLINES[airline()]} pilots: ${opt ? opt.label : ""}. Worked out from your hours and allowances. Change your airline or rank in Settings.`;
+  const a = $("pf-al"); if (a) a.value = airline();
+  const r = $("pf-rank"); if (r) r.value = current();
+}
+
+function setup(){
+  // Calculator: hide the rank and role pickers, and number the remaining steps from 1.
+  const ranks = $("ranks");
+  if (ranks){ const h = ranks.previousElementSibling; if (h && h.classList.contains("group-h")) h.classList.add("pf-hide");
+    ranks.classList.add("pf-hide"); for (const id of ["rank-soon", "sub-wrap"]) { const el = $(id); if (el) el.classList.add("pf-hide"); }
+    for (const st of document.querySelectorAll("#frm .step")) if (!st.closest(".pf-hide")) st.textContent = String(+st.textContent - 1); }
+  // Home: the rank row opens Settings, where the rank is changed.
+  const hr = $("h-rank"); if (hr){ const a = hr.closest("a"); if (a) a.setAttribute("href", "#settings"); }
+  // Settings: airline and rank at the top.
+  const set = document.querySelector("#v-settings .lt-head");
+  if (set && !$("pf-al")){
+    set.insertAdjacentHTML("afterend", `<h2 class="group-h">Airline and rank</h2>
+      <div class="list fields">
+        <div class="field"><label for="pf-al">I fly for</label><div class="ctl"><select id="pf-al" class="pf-sel">${Object.entries(AIRLINES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
+        <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${OPTS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
+      </div>
+      <p class="foot">Your salary is worked out for this rank. Trainer covers TRI, TRE, LTC and DE.</p>`);
+    $("pf-al").addEventListener("change", e => setAirline(e.target.value));
+    $("pf-rank").addEventListener("change", e => setRank(e.target.value));
+  }
+  show();
+}
+
+function ask(title, text, opts, done){
+  const d = document.createElement("dialog"); d.className = "pf-dlg";
+  d.innerHTML = `<h2></h2><p></p><div class="pf-btns"></div>`;
+  d.querySelector("h2").textContent = title; d.querySelector("p").textContent = text;
+  const box = d.querySelector(".pf-btns");
+  for (const o of opts){ const b = document.createElement("button"); b.type = "button"; b.textContent = o.label; b.dataset.v = o.v; box.appendChild(b); }
+  box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; d.close(); d.remove(); done(b.dataset.v); });
+  d.addEventListener("cancel", e => e.preventDefault()); // an answer is needed
+  document.body.appendChild(d); d.showModal();
+}
+function firstOpen(){
+  if (raw(DONE)) return;
+  if (/[?&](restore|add)=1/.test(location.search)) return; // moving from an old icon: asked on the next open
+  if (!document.createElement("dialog").showModal) return;
+  ask("Which airline do you fly for?", "You can change this later in Settings.", Object.entries(AIRLINES).map(([v, label]) => ({v, label})), a => {
+    setAirline(a);
+    ask("What's your rank?", "CrewVault works out your salary for this rank. You can change it later in Settings.", OPTS, v => {
+      setRank(v); put(DONE, "1");
+      if (window.toast) toast("All set. Your airline and rank are in Settings.");
+    });
+  });
+}
+setup(); setTimeout(firstOpen, 300);
+window.__profile = {setRank, setAirline, current, airline};
+})();

@@ -491,3 +491,13 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .crew-open{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;margin:0 0 6px;border-radius:14px;border:1.5px solid var(--accent);color:var(--accent);font-weight:600;font-size:1rem;text-decoration:none}
 .crew-open:active{opacity:.7}
 .crew-note{margin:0 4px 14px}
+
+/* Airline and rank (profile.js): chosen once, changed in Settings */
+.pf-hide{display:none!important}
+.pf-sel{font:inherit;color:inherit;background:transparent;border:0;text-align:right;max-width:100%;appearance:none;-webkit-appearance:none;cursor:pointer}
+.pf-dlg{border:0;border-radius:18px;padding:22px;max-width:340px;width:calc(100% - 40px);background:var(--card);color:inherit}
+.pf-dlg::backdrop{background:rgba(0,0,0,.45)}
+.pf-dlg h2{margin:0 0 6px;font-size:1.15rem}
+.pf-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
+.pf-btns{display:grid;gap:8px}
+.pf-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
