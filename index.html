@@ -316,15 +316,22 @@
   <button type="button" role="radio" data-theme="dark">Dark</button>
  </div>
 
- <h2 class="group-h" id="set-link">Calendar link</h2>
+ <details class="disclosure pf-box" id="set-link">
+ <summary><span class="pf-sum"><span>Calendar link</span><small id="lk-cal"></small></span></summary>
+ <div class="pf-in">
  <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
  <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
  <p class="foot"><span id="rlinkstate"></span> <span id="rlinkhelp">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only.</span> Open Import roster and tap Update from calendar to read your roster.</p>
-
- <h2 class="group-h">Pilots' phone numbers</h2>
+ </div>
+ </details>
+ <details class="disclosure pf-box" id="set-phones">
+ <summary><span class="pf-sum"><span>Pilots' phone numbers</span><small id="lk-ph"></small></span></summary>
+ <div class="pf-in">
  <div class="list fields"><div class="field"><label for="ccode">Crew code</label><div class="ctl"><input id="ccode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Enter code"></div></div></div>
  <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="ccsave">Save code</button><button type="button" class="btn-tinted danger" id="ccdel" hidden>Remove code</button></div>
  <p class="foot"><span id="ccstate"></span> With the crew code, tapping a flight in Roster shows the phone numbers of the pilots on it, from the crew phone directory. Cabin crew are not shown.</p>
+ </div>
+ </details>
 
  <h2 class="group-h">Data on this device</h2>
  <div class="list">

@@ -86,6 +86,13 @@ function firstOpen(){
     });
   });
 }
-setup(); setTimeout(firstOpen, 300);
+// Settings → Calendar link and Pilots' phone numbers are fold-away too: the closed row says whether each is set.
+function links(){
+  const st = (id, del, on, off) => { const el = $(id), d = $(del); if (el && d) el.textContent = d.hidden ? off : on; };
+  const upd = () => { st("lk-cal", "rlinkdel", "Saved: your roster updates by itself", "Not set"); st("lk-ph", "ccdel", "Crew code saved", "Not set"); };
+  for (const id of ["rlinkdel", "ccdel"]) { const d = $(id); if (d) new MutationObserver(upd).observe(d, {attributes: true, attributeFilter: ["hidden"]}); }
+  upd();
+}
+setup(); links(); setTimeout(firstOpen, 300);
 window.__profile = {setRank, setAirline, label, airline};
 })();
