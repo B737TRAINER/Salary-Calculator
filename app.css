@@ -507,3 +507,5 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .about-list{display:grid;gap:8px}
 .about-list .disclosure{margin:0}
 .about-list .disclosure[open]>.card{border-radius:0 0 var(--radius) var(--radius);margin:0}
+.about[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
+.about>.about-list{padding:8px 0 0 14px}
