@@ -93,13 +93,13 @@ function frame(t){
   raf = requestAnimationFrame(frame);
   if (!on || !homeShown()) return;
   const n = stageNow(); if (!n) return; const {p, stage} = n, W = stage.clientWidth, Hh = stage.clientHeight || 74;
-  if (reduced()){ p.style.opacity = "1"; p.style.transform = `translate(${W * 0.62}px, ${Hh * 0.18}px) rotate(-6deg)`; return; }
+  if (reduced()){ p.style.opacity = "1"; p.style.transform = `translate(${W * 0.62}px, ${Hh * 0.2}px) rotate(-12deg)`; return; }
   if (!lapStart) lapStart = t;
   const k = ((t - lapStart) % LAP) / LAP;                       // 0 → 1 across the card
   const pw = p.offsetWidth || 52, x = -pw - 20 + (W + pw + 40) * k;
   const y = Hh * 0.14 + Math.sin(k * Math.PI * 2) * Hh * 0.1;   // a gentle rise and fall
   const bank = Math.cos(k * Math.PI * 2) * 22;                  // rolls into each turn
-  const pitch = -Math.cos(k * Math.PI * 2) * 6;
+  const pitch = -12 - Math.cos(k * Math.PI * 2) * 4;            // nose up a little, as if climbing
   const sc = 0.9 + Math.sin(k * Math.PI) * 0.14;                 // a little closer in the middle
   p.style.opacity = String(Math.min(1, k * 12, (1 - k) * 12));
   p.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(320px) rotateZ(${pitch.toFixed(1)}deg) rotateX(${bank.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
