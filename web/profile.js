@@ -33,6 +33,8 @@ function show(){
   const lead = document.querySelector("#v-calc .lead");
   if (lead && !contract()) lead.textContent = `Monthly pay for ${AIRLINES[airline()]} pilots: ${label()}. Worked out from your hours and allowances. Change your airline or rank in Settings.`;
   const a = $("pf-al"); if (a) a.value = airline();
+  const now = $("pf-now");
+  if (now) now.textContent = TEST ? ($("airline").selectedOptions[0] || {}).text + (contract() ? " · my own contract" : " · " + label()) : AIRLINES[airline()] + " · " + label();
   const r = $("pf-rank"); if (r) r.value = rankNow();
   const ro = $("pf-role"); if (ro){ ro.value = roleNow(); ro.closest(".field").classList.toggle("pf-hide", !R[rankNow()].trainer); }
 }
@@ -100,6 +102,13 @@ function firstOpen(){
     });
   });
 }
-setup(); setTimeout(firstOpen, 300);
+// Settings → Calendar link and Pilots' phone numbers are fold-away too: the closed row says whether each is set.
+function links(){
+  const st = (id, del, on, off) => { const el = $(id), d = $(del); if (el && d) el.textContent = d.hidden ? off : on; };
+  const upd = () => { st("lk-cal", "rlinkdel", "Saved: your roster updates by itself", "Not set"); st("lk-ph", "ccdel", "Crew code saved", "Not set"); };
+  for (const id of ["rlinkdel", "ccdel"]) { const d = $(id); if (d) new MutationObserver(upd).observe(d, {attributes: true, attributeFilter: ["hidden"]}); }
+  upd();
+}
+setup(); links(); setTimeout(firstOpen, 300);
 window.__profile = {setRank, setAirline, label, airline};
 })();

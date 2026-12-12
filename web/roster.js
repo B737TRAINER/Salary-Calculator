@@ -735,7 +735,7 @@ async function sync(){
   const link = getLink();
   if (!link){ // the link is saved in Settings
     $("imp-close").click(); location.hash = "settings";
-    setTimeout(() => { $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); }, 350);
+    setTimeout(() => { $("set-link").open = true; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); }, 350);
     if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import roster."); return; }
   $("rmsg").textContent = "Fetching your roster…";
   let text;
@@ -778,7 +778,7 @@ function loadText(text){
     hid("rpbox", true);
     $("rmsg").innerHTML = 'What you copied is a link, not a roster. If it is your calendar link, <button type="button" class="mini" id="rlinkuse">Save it as my calendar link</button>';
     $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings"; showLink(true);
-      setTimeout(() => { $("rlink").value = t; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
+      setTimeout(() => { $("rlink").value = t; $("set-link").open = true; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
     return; }
   if (!/\d{1,2}:\d{2}/.test(t)){ // no times at all: something else was on the clipboard
     hid("rpbox", false);

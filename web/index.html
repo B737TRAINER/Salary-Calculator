@@ -351,12 +351,14 @@
 <!-- SETTINGS -->
 <section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
  <header class="lt-head"><h1 id="t-set">Settings</h1></header>
- <h2 class="group-h">Airline</h2>
- <div class="list fields"><div class="field"><label for="airline">I fly for</label><div class="ctl"><select id="airline">
+ <details class="disclosure pf-box">
+ <summary><span class="pf-sum"><span>Airline and rank</span><small id="pf-now"></small></span></summary>
+ <div class="list fields"><div class="field"><label for="airline">I fly for</label><div class="ctl"><select id="airline" class="pf-sel">
   <option value="ai">Air India</option><option value="aix">Air India Express</option><option value="akasa">Akasa Air</option><option value="indigo">IndiGo</option><option value="other">Others</option>
  </select></div></div></div>
  <div id="payfrom-box"><div class="seg wide" role="radiogroup" aria-label="Work out my pay from" id="payfrom"><button type="button" role="radio" data-pf="built">Built-in figures</button><button type="button" role="radio" data-pf="own">My own contract</button></div></div>
  <p class="foot">Air India and Air India Express use the pay figures from their contracts, or your own contract if you choose it. For other airlines, add the pay items from your own contract on the Calculator page.</p>
+ </details>
 
  <h2 class="group-h">Appearance</h2>
  <div class="seg wide" role="radiogroup" aria-label="Appearance" id="theme">
@@ -365,17 +367,27 @@
   <button type="button" role="radio" data-theme="dark">Dark</button>
  </div>
 
- <h2 class="group-h" id="set-link">Calendar link</h2>
+ <details class="disclosure pf-box" id="set-link">
+ <summary><span class="pf-sum"><span>Calendar link</span><small id="lk-cal"></small></span></summary>
+ <div class="pf-in">
  <div class="list fields"><div class="field"><label for="rlink">Link</label><div class="ctl"><input id="rlink" type="url" inputmode="url" autocomplete="off" placeholder="webcal://… or https://…"></div></div></div>
  <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="rlinksave">Save link</button><button type="button" class="btn-tinted danger" id="rlinkdel" hidden>Remove saved link</button></div>
  <p class="foot"><span id="rlinkstate"></span> <span id="rlinkhelp">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only.</span> Open Import roster and tap Update from calendar to read your roster.</p>
+ </div>
+ </details>
 
- <h2 class="group-h">Pilots' phone numbers</h2>
+ <details class="disclosure pf-box" id="set-phones">
+ <summary><span class="pf-sum"><span>Pilots' phone numbers</span><small id="lk-ph"></small></span></summary>
+ <div class="pf-in">
  <div class="list fields"><div class="field"><label for="ccode">Crew code</label><div class="ctl"><input id="ccode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Enter code"></div></div></div>
  <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="ccsave">Save code</button><button type="button" class="btn-tinted danger" id="ccdel" hidden>Remove code</button></div>
  <p class="foot"><span id="ccstate"></span> With the crew code, tapping a flight in Roster shows the phone numbers of the pilots on it, from the crew phone directory. Cabin crew are not shown.</p>
+ </div>
+ </details>
 
- <h2 class="group-h">Data on this device</h2>
+ <details class="disclosure pf-box" id="set-data">
+ <summary><span class="pf-sum"><span>Data on this device</span><small>Import roster, reset or delete</small></span></summary>
+ <div class="pf-in">
  <div class="list">
   <button type="button" class="row link" data-open-import><span class="row-main">Import roster</span><span class="chev" aria-hidden="true"></span></button>
   <button type="button" class="row link danger" id="reset-all"><span class="row-main">Reset all ranks to defaults</span></button>
@@ -383,6 +395,8 @@
   <button type="button" class="row link danger" id="del-hist"><span class="row-main">Delete all history</span></button>
  </div>
  <p class="foot">Everything you enter stays on this device. Your pay figures and roster are never uploaded.</p>
+ </div>
+ </details>
 
  <h2 class="group-h">App version</h2>
  <div class="list">
