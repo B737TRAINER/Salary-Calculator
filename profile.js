@@ -31,6 +31,7 @@ function show(){
   const lead = document.querySelector("#v-calc .lead");
   if (lead) lead.textContent = `Monthly pay for ${AIRLINES[airline()]} pilots: ${label()}. Worked out from your hours and allowances. Change your airline or rank in Settings.`;
   const a = $("pf-al"); if (a) a.value = airline();
+  const now = $("pf-now"); if (now) now.textContent = AIRLINES[airline()] + " · " + label();
   const r = $("pf-rank"); if (r) r.value = rankNow();
   const ro = $("pf-role"); if (ro){ ro.value = roleNow(); ro.closest(".field").classList.toggle("pf-hide", !R[rankNow()].trainer); }
 }
@@ -47,13 +48,13 @@ function setup(){
   const set = document.querySelector("#v-settings .lt-head");
   if (set && !$("pf-al")){
     set.insertAdjacentHTML("afterend", `<p class="pf-disc" role="note"><b>Disclaimer:</b> Your rosters, contracts and pay details are stored only on this phone and are not collected by CrewVault. Pay figures are estimates, not an official airline statement.</p>
-      <h2 class="group-h">Airline and rank</h2>
+      <details class="disclosure pf-box"><summary><span class="pf-sum"><span>Airline and rank</span><small id="pf-now"></small></span></summary>
       <div class="list fields">
         <div class="field"><label for="pf-al">I fly for</label><div class="ctl"><select id="pf-al" class="pf-sel">${Object.entries(AIRLINES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
         <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
         <div class="field"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>
       </div>
-      <p class="foot">Your salary is worked out for this rank. Trainer covers TRI, TRE, LTC and DE.</p>`);
+      <p class="foot">Your salary is worked out for this rank. Trainer covers TRI, TRE, LTC and DE.</p></details>`);
     $("pf-al").addEventListener("change", e => setAirline(e.target.value));
     $("pf-rank").addEventListener("change", e => setRank(e.target.value));
     $("pf-role").addEventListener("change", e => setRank(rankNow(), e.target.value));

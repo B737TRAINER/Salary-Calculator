@@ -501,7 +501,7 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .pf-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
 .pf-btns{display:grid;gap:8px}
 .pf-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
-.pf-disc{margin:4px 16px 6px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
+.pf-disc{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
 .pf-disc b{color:var(--text)}
 /* Settings → About: pay rules and Add to Home Screen, folded away */
 .about-list{display:grid;gap:8px}
@@ -509,3 +509,11 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .about-list .disclosure[open]>.card{border-radius:0 0 var(--radius) var(--radius);margin:0}
 .about[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
 .about>.about-list{padding:8px 0 0 14px}
+/* Settings → Airline and rank: a fold-away section; each value is a drop-down */
+.pf-box{margin-top:8px}
+.pf-sum{display:flex;flex-direction:column;gap:2px;padding:10px 0}
+.pf-sum small{color:var(--text2);font-size:.85rem}
+.pf-sel{text-align-last:right;padding-right:20px;background:no-repeat right center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a8a8e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.pf-box>.foot{margin-top:8px}
+.pf-box .ctl{flex:1;justify-content:flex-end}
+.pf-box .pf-sel{width:100%}
