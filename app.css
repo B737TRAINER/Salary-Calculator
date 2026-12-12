@@ -525,3 +525,18 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 #set-data{margin-top:10px}
 #set-data[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
 #theme+.pf-disc{margin-top:18px}
+/* FDTL page */
+.ftl-card{padding:4px 16px}
+.ftl-row{padding:14px 0;border-bottom:.5px solid var(--sep)}
+.ftl-row:last-child{border-bottom:0}
+.ftl-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ftl-top b{font-size:1.02rem}
+.ftl-top .num{font-weight:600;font-size:1.05rem}
+.ftl-top small{color:var(--text2);font-weight:500}
+.ftl-bar{height:8px;border-radius:4px;background:var(--fill2);margin:10px 0 7px;overflow:hidden}
+.ftl-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);transition:width .5s var(--spring)}
+.ftl-near .ftl-bar i{background:#ff9f0a}
+.ftl-over .ftl-bar i{background:#ff3b30}
+.ftl-over .ftl-sub span:last-child{color:#ff3b30;font-weight:600}
+.ftl-sub{display:flex;justify-content:space-between;color:var(--text2);font-size:.85rem}
+.ftl-note{display:block;margin-top:6px;color:var(--text3);font-size:.78rem}
