@@ -49,7 +49,7 @@ function setup(){
   // Home: the rank row opens Settings, where the rank is changed.
   const hr = $("h-rank"); if (hr){ const a = hr.closest("a"); if (a) a.setAttribute("href", "#settings"); }
   // Settings: airline and rank at the top.
-  const set = document.querySelector("#v-settings .lt-head");
+  const set = $("theme") || document.querySelector("#v-settings .lt-head"); // Appearance stays at the top; the disclaimer and settings follow
   if (set && TEST && !$("pf-rank")){
     set.insertAdjacentHTML("afterend", DISC);
     const al = $("airline").closest(".list");
