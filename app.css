@@ -520,7 +520,8 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .pf-in{padding-top:8px}
 .pf-in>.list{border-radius:var(--radius)}
 #set-phones{margin-top:10px}
-#set-link{margin-top:28px}
+#set-link{margin-top:10px}
 #set-link[open]>summary,#set-phones[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
 #set-data{margin-top:10px}
 #set-data[open]>summary{border-radius:var(--radius);box-shadow:var(--shadow);border-bottom:0}
+#theme+.pf-disc{margin-top:18px}

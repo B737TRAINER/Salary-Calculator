@@ -45,7 +45,7 @@ function setup(){
   // Home: the rank row opens Settings, where the rank is changed.
   const hr = $("h-rank"); if (hr){ const a = hr.closest("a"); if (a) a.setAttribute("href", "#settings"); }
   // Settings: airline and rank at the top.
-  const set = document.querySelector("#v-settings .lt-head");
+  const set = $("theme") || document.querySelector("#v-settings .lt-head"); // Appearance stays at the top; the disclaimer and settings follow
   if (set && !$("pf-al")){
     set.insertAdjacentHTML("afterend", `<p class="pf-disc" role="note"><b>Disclaimer:</b> Your rosters, contracts and pay details are stored only on this phone and are not collected by CrewVault. Pay figures are estimates, not an official airline statement.</p>
       <details class="disclosure pf-box"><summary><span class="pf-sum"><span>Airline and rank</span><small id="pf-now"></small></span></summary>
