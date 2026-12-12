@@ -1,6 +1,6 @@
-const V='crewvault-test-26';
-const NAME='Test build 26';
-const FILES=['./',"./app.css","./cv-icon-180.png","./app.js","./share.js","./cv-icon-maskable-512.png","./cv-icon-512.png","./report.js","./index.html","./festive.css","./contract.js","./crewconnect.js","./festive.js","./engine.js","./lib/pdf.min.js","./lib/pdf.worker.min.js","./roster.js","./fixedblock.js","./manifest.webmanifest","./annexure.js","./cv-icon-192.png"];
+const V='crewvault-test-27';
+const NAME='Test build 27';
+const FILES=['./',"./app.css","./cv-icon-180.png","./app.js","./share.js","./cv-icon-maskable-512.png","./cv-icon-512.png","./routes.css","./report.js","./index.html","./festive.css","./routes-data.js","./contract.js","./crewconnect.js","./festive.js","./engine.js","./lib/pdf.min.js","./lib/pdf.worker.min.js","./roster.js","./fixedblock.js","./routes.js","./manifest.webmanifest","./annexure.js","./cv-icon-192.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));});
 self.addEventListener('message',e=>{const d=e.data||{};
   if(d.type==='version'&&e.ports[0])e.ports[0].postMessage(53);
