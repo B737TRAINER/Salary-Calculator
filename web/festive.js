@@ -14,20 +14,19 @@ const dark = () => H.dataset.theme === "dark" || (H.dataset.theme !== "light" &&
 const homeShown = () => { const v = document.getElementById("v-home"); return !!v && v.getClientRects().length > 0 && !document.hidden; };
 
 // ---------- pictures (drawn for CrewVault) ----------
-const PLANE = `<svg viewBox="0 0 120 80" aria-hidden="true">
-  <defs><linearGradient id="fx-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd8e6"/></linearGradient>
-  <linearGradient id="fx-wing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb3cf"/><stop offset="1" stop-color="#6d84a6"/></linearGradient></defs>
-  <path d="M30 47 L60 70 L70 70 L52 46 Z" fill="url(#fx-wing)"/>
-  <path d="M10 40 C10 33 18 30 28 30 L92 30 C104 30 114 35 116 40 C114 45 104 50 92 50 L28 50 C18 50 10 47 10 40 Z" fill="url(#fx-body)" stroke="#8ea2bf" stroke-width="1"/>
-  <path d="M14 31 L6 12 L16 12 L30 31 Z" fill="#c62828"/>
-  <path d="M34 34 L62 12 L72 12 L56 35 Z" fill="url(#fx-wing)"/>
-  <g fill="#3b5b85">${[40,48,56,64,72,80].map(x => `<rect x="${x}" y="36" width="4.5" height="4" rx="1.5"/>`).join("")}</g>
-  <path d="M100 34.5 C104 34.5 109 36.5 111 39 L100 39 Z" fill="#2c4a73"/>
-  <path d="M84 30.5 C86 21 96 15 104 19 C102 22 99 27 99 31 Z" fill="#d32f2f"/>
-  <path d="M82 31 C88 28.5 96 28.5 102 31.5" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <circle cx="105" cy="18.5" r="3.6" fill="#ffffff"/>
-  <path d="M12 42 C5 42 0 41 -6 41" stroke="rgba(255,255,255,.7)" stroke-width="2" stroke-linecap="round"/>
-</svg>`;
+let planeN = 0;
+const PLANE = () => { const u = "fx" + (++planeN); return `<svg viewBox="110 54 224 208" aria-hidden="true">
+  <defs><linearGradient id="${u}g" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0b452"/><stop offset=".45" stop-color="#b98a4a"/><stop offset="1" stop-color="#1f2d4f"/></linearGradient>
+  <linearGradient id="${u}t" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#e3a64a"/><stop offset="1" stop-color="#e3a64a" stop-opacity="0"/></linearGradient></defs>
+  <path d="M118 160 C84 163 30 180 -60 214" fill="none" stroke="url(#${u}t)" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(90 212 160)" fill="url(#${u}g)">
+    <path d="M226 140 L306 198 L304 208 L226 180 Z"/><path d="M198 140 L110 196 L112 206 L198 180 Z"/>
+    <path d="M220 222 L240 245 L238 250 L216 238 Z"/><path d="M204 222 L166 244 L168 249 L208 238 Z"/>
+    <path d="M212 68 C222 72 226 95 226 120 L226 190 L218 250 L212 258 L206 250 L198 190 L198 120 C198 95 202 72 212 68 Z"/>
+    <path d="M199 86 C200 68 206 54 214 46 C222 42 232 45 236 51 C228 51 223 57 225 86 Z" fill="#d32f2f"/>
+    <ellipse cx="212" cy="87" rx="15.5" ry="5.5" fill="#ffffff" stroke="#c9ced6" stroke-width="1.5"/><circle cx="237.5" cy="51" r="5.5" fill="#ffffff" stroke="#c9ced6" stroke-width="1.5"/>
+  </g>
+</svg>`; };
 const HOLLY = `<svg class="fx-holly" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13 C9 7 4 7 2 9 C4 10 4 13 3 15 C6 14 9 15 12 13 Z" fill="#2e7d32"/><path d="M12 13 C15 7 20 7 22 9 C20 10 20 13 21 15 C18 14 15 15 12 13 Z" fill="#388e3c"/><circle cx="10.5" cy="14" r="2.2" fill="#d32f2f"/><circle cx="13.6" cy="14.6" r="2.2" fill="#c62828"/><circle cx="12" cy="12" r="2.2" fill="#e53935"/></svg>`;
 const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.2 6.7.5-5.1 4.4 1.6 6.6L12 16.2 6.2 19.7l1.6-6.6L2.7 8.7l6.7-.5z" fill="#f4b400"/></svg>`;
 const greeting = (d = new Date()) => (d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26) ? "Merry Christmas" :
@@ -67,7 +66,7 @@ function decorate(){
     const sky = document.createElement("div"); sky.className = "fx-sky fx-el";
     sky.innerHTML = `<div class="fx-lights">${lightsSVG()}</div>
       <svg class="fx-hills" viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 L0 14 Q60 2 120 13 T240 12 T400 10 L400 26 Z"/><path d="M0 26 L0 20 Q80 9 170 19 T330 17 T400 18 L400 26 Z"/></svg>
-      <div class="fx-stage"><div class="fx-plane">${PLANE}</div></div>`;
+      <div class="fx-stage"><div class="fx-plane">${PLANE()}</div></div>`;
     card.prepend(sky);
     card.classList.add("fx-tilt");
   }
