@@ -46,7 +46,8 @@ function setup(){
   // Settings: airline and rank at the top.
   const set = document.querySelector("#v-settings .lt-head");
   if (set && !$("pf-al")){
-    set.insertAdjacentHTML("afterend", `<h2 class="group-h">Airline and rank</h2>
+    set.insertAdjacentHTML("afterend", `<p class="pf-disc" role="note"><b>Disclaimer:</b> Your rosters, contracts and pay details are stored only on this phone and are not collected by CrewVault. Pay figures are estimates, not an official airline statement.</p>
+      <h2 class="group-h">Airline and rank</h2>
       <div class="list fields">
         <div class="field"><label for="pf-al">I fly for</label><div class="ctl"><select id="pf-al" class="pf-sel">${Object.entries(AIRLINES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
         <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
