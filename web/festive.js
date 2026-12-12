@@ -82,8 +82,10 @@ function undecorate(){
 
 // ---------- the flying aircraft ----------
 let flyT = 0, sparkT = 0;
+let flewAt = 0;
 function fly(){
-  if (!active() || reduced() || !homeShown()) return;
+  if (!active() || reduced() || !homeShown() || Date.now() - flewAt < 7600) return;   // never restart a flight halfway
+  flewAt = Date.now();
   const card = [...document.querySelectorAll("#v-home .hero-card")].find(c => c.getClientRects().length && c.offsetParent);
   const p = card && card.querySelector(".fx-plane"); if (!p) return; const stage = p.parentNode;
   p.style.setProperty("--fx-w", stage.clientWidth + "px");
@@ -102,7 +104,7 @@ let on = false;
 function apply(){
   const want = active();
   if (want && !on){ on = true; H.classList.add("festive"); decorate(); startSnow(); addEventListener("scroll", tilt, {passive: true});
-    setTimeout(fly, 1200); clearInterval(flyT); flyT = setInterval(fly, 28000); }
+    setTimeout(fly, 1200); clearInterval(flyT); flyT = setInterval(fly, 10000); }
   else if (!want && on){ on = false; H.classList.remove("festive"); undecorate(); if (snow) snow.stop(); removeEventListener("scroll", tilt); clearInterval(flyT); clearInterval(sparkT); }
   const seg = document.getElementById("fx-seg");
   if (seg) for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.fx === pref()));
@@ -112,10 +114,10 @@ function settings(){
   th.insertAdjacentHTML("afterend", `<h2 class="group-h fx-set">Festive theme</h2>
     <div class="seg wide" role="radiogroup" aria-label="Festive theme" id="fx-seg">
       <button type="button" role="radio" data-fx="auto">Automatic</button><button type="button" role="radio" data-fx="on">On</button><button type="button" role="radio" data-fx="off">Off</button></div>
-    <p class="foot">Snow, lights and a Christmas aircraft on the home page. Automatic shows them from 1 December to 2 January.</p>`);
+    <p class="foot">Snow, lights and a Christmas aircraft on the home page (the aircraft flies every 10 seconds). Automatic shows them from 1 December to 2 January.</p>`);
   document.getElementById("fx-seg").addEventListener("click", e => { const b = e.target.closest("button[data-fx]"); if (!b) return;
     try { b.dataset.fx === "auto" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, b.dataset.fx); } catch(x){}
-    apply(); if (on) setTimeout(fly, 300); });
+    apply(); if (on){ flewAt = 0; setTimeout(fly, 300); } });
 }
 function start(){
   settings(); apply();
