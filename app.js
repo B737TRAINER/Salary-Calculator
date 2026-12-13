@@ -81,7 +81,7 @@ function dialog({title, text = "", input = null, buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","roster","history","fdtl","settings"];
+const VIEWS = ["home","calc","breakdown","roster","history","fdtl","logbook","settings"];
 const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
@@ -91,7 +91,7 @@ function route(){
   if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = v === "home" ? "CrewVault" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",fdtl:"fdtl",settings:"set"}[v]}`).textContent + " · CrewVault";
+  document.title = v === "home" ? "CrewVault" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",fdtl:"fdtl",logbook:"logbook",settings:"set"}[v]}`).textContent + " · CrewVault";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);

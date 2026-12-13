@@ -540,3 +540,40 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .ftl-over .ftl-sub span:last-child{color:#ff3b30;font-weight:600}
 .ftl-sub{display:flex;justify-content:space-between;color:var(--text2);font-size:.85rem}
 .ftl-note{display:block;margin-top:6px;color:var(--text3);font-size:.78rem}
+
+/* ---------- Logbook ---------- */
+.shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shortcut{padding:12px;font-size:.84rem}
+.lb-m>summary{list-style:none;cursor:pointer}
+.lb-m>summary::-webkit-details-marker{display:none}
+.lb-m>summary b{font-family:var(--font-d);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.lb-m>summary::after{content:"";width:.45rem;height:.45rem;border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);transform:rotate(45deg);margin:-4px 4px 0 2px;transition:transform .2s}
+.lb-m[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.lb-m+.lb-m{border-top:.5px solid var(--sep)}
+.lb-t{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 8px}
+.lb-t th{font-weight:500;color:var(--text2);text-align:left;padding:6px 6px 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em}
+.lb-t td{padding:6px;border-top:.5px solid var(--sep);vertical-align:top;font-variant-numeric:tabular-nums}
+.lb-t th:first-child,.lb-t td:first-child{padding-left:16px}
+.lb-t th:last-child,.lb-t td:last-child{padding-right:16px}
+.lb-t .n{text-align:right}
+.lb-t small{color:var(--text2)}
+.lb-msg:empty{display:none}
+#v-logbook .imp-actions{margin-bottom:12px}
+.lb-t td{white-space:nowrap}
+.lb-dl{display:flex;flex-direction:column;gap:14px}
+.lb-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lb-dates label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--text2)}
+.lb-dates input{font:inherit;font-size:1rem;color:var(--text);background:var(--fill);border:0;border-radius:10px;padding:10px;min-height:44px;width:100%;box-sizing:border-box}
+.lb-dl .foot{margin:0}
+#lb-list .list{margin-bottom:4px}
+.lb-t tr[data-k]{cursor:pointer}
+.lb-t tr[data-k]:active td{background:var(--fill)}
+.lb-t .ed{color:var(--accent);font-size:.7rem}
+dialog.lb-ed h2{text-align:center}
+dialog.lb-ed .lb-ed-s{text-align:center;margin-bottom:12px}
+dialog.lb-ed .fields .field{grid-template-columns:minmax(6.5em,1fr) minmax(0,1fr)}
+dialog.lb-ed input{text-align:right}
+dialog.lb-ed .lb-ed-note{text-align:left;margin:8px 4px 12px}
+dialog.lb-ed .lb-ed-btns{margin:0}
+dialog.lb-ed .lb-ed-btns .btn-tinted{margin-top:0}
+dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}

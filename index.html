@@ -57,6 +57,7 @@
   <button type="button" class="shortcut" data-open-import><svg aria-hidden="true"><use href="#i-import"/></svg><span>Import roster</span></button>
   <a class="shortcut" href="#roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
   <a class="shortcut" href="#fdtl"><svg aria-hidden="true"><use href="#i-fdtl"/></svg><span>FDTL</span></a>
+  <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
  </div>
 
  <h2 class="group-h">Your rank</h2>
@@ -312,8 +313,37 @@
  <p class="lead">Block time flown in the last 7, 14, 28, 90 and 365 days, against the flight time limits. Positioning sectors are not counted.</p>
  <div class="card ftl-card" id="ftl-list"></div>
  <p class="foot" id="ftl-empty" hidden>No flights yet. Import your roster and your block time shows here.</p>
- <p class="foot">Worked out on this phone from your saved roster, up to now. A guide only: check your operator's FDTL records.</p>
+ <p class="foot">Worked out on this phone from your saved roster and logbook, up to now. A guide only: check your operator's FDTL records.</p>
  <div class="imp-actions"><button type="button" class="btn-tinted" data-open-import>Import roster</button></div>
+</section>
+
+<section class="view" id="v-logbook" data-view="logbook" aria-labelledby="t-logbook">
+ <header class="lt-head"><h1 id="t-logbook">Logbook</h1></header>
+ <p class="lead">Add your logbook PDF (for example the EBS logbook from Wingman), any length of time, to see your hours month by month. It's read on this phone and not uploaded; names in it aren't saved.</p>
+ <div class="imp-actions"><label class="btn-tinted"><input type="file" id="lb-file" accept="application/pdf,.pdf">Add logbook PDF</label></div>
+ <p class="foot top lb-msg" id="lb-msg" role="status" aria-live="polite"></p>
+ <div id="lb-body" hidden>
+  <div class="card hist-card">
+   <div class="tiles" id="lb-tiles"></div>
+   <div class="mbars" id="lb-bars" role="img"></div>
+  </div>
+  <div id="lb-list"></div>
+  <p class="foot"><span id="lb-when"></span> Times are UTC. Tap a sector to correct its night time, aircraft type or registration. These sectors also count in FDTL.</p>
+ </div>
+ <div id="lb-dl" hidden>
+  <h2 class="group-h">Aircraft type</h2>
+  <div class="list fields"><div class="field"><label for="lb-type">When the roster doesn't show it</label><div class="ctl"><input id="lb-type" autocomplete="off" autocapitalize="characters" placeholder="e.g. B737-8"></div></div></div>
+  <p class="foot">Aircraft type and registration come from your Crew Access roster when it shows them. This type is used for the other roster flights; tap a sector to change one.</p>
+  <h2 class="group-h">Download logbook</h2>
+  <div class="card lb-dl">
+   <div class="lb-dates"><label>From<input type="date" id="lb-from"></label><label>To<input type="date" id="lb-to"></label></div>
+   <button type="button" class="btn-primary" id="lb-get">Download logbook PDF</button>
+   <p class="foot lb-msg" id="lb-dmsg" role="status" aria-live="polite"></p>
+  </div>
+  <p class="foot">Made on this phone in the logbook layout, from your saved roster and any logbook added here. Deadhead (DH / SOD) sectors and simulator duties are not included. Night time is worked out from the route and times.</p>
+ </div>
+ <div class="empty" id="lb-empty"><svg aria-hidden="true"><use href="#i-logbook"/></svg><p>No logbook added yet.</p><p class="foot">Add your logbook PDF, or import your roster: the flights in it show here and you can download them as a logbook. Adding a logbook again updates those dates; other dates stay.</p></div>
+ <div class="list rv-del"><button type="button" class="row link danger" id="lb-del" hidden><span class="row-main">Delete logbook from this phone</span></button></div>
 </section>
 
 <section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
@@ -333,7 +363,7 @@
  <p class="foot"><span id="rlinkstate"></span> <span id="rlinkhelp">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only.</span> Open Import roster and tap Update from calendar to read your roster.</p>
  </div>
  </details>
- <details class="disclosure pf-box" id="set-phones">
+ <details class="disclosure pf-box" id="set-phones" hidden><!-- pilots' phone numbers: switched off for now -->
  <summary><span class="pf-sum"><span>Pilots' phone numbers</span><small id="lk-ph"></small></span></summary>
  <div class="pf-in">
  <div class="list fields"><div class="field"><label for="ccode">Crew code</label><div class="ctl"><input id="ccode" type="password" autocomplete="off" autocapitalize="characters" placeholder="Enter code"></div></div></div>
@@ -343,10 +373,11 @@
  </details>
 
  <details class="disclosure pf-box" id="set-data">
- <summary><span class="pf-sum"><span>Data on this device</span><small>Import roster, reset or delete</small></span></summary>
+ <summary><span class="pf-sum"><span>Data on this device</span><small>Import roster or logbook, reset or delete</small></span></summary>
  <div class="pf-in">
  <div class="list">
   <button type="button" class="row link" data-open-import><span class="row-main">Import roster</span><span class="chev" aria-hidden="true"></span></button>
+  <a class="row link" href="#logbook"><span class="row-main">Logbook</span><span class="chev" aria-hidden="true"></span></a>
   <button type="button" class="row link danger" id="reset-all"><span class="row-main">Reset all ranks to defaults</span></button>
   <button type="button" class="row link danger" id="del-saved"><span class="row-main">Delete all saved scenarios</span></button>
   <button type="button" class="row link danger" id="del-hist"><span class="row-main">Delete all history</span></button>
@@ -446,6 +477,20 @@
  <div id="fd-body"></div>
  <button type="button" class="btn-tinted" id="fd-x">Close</button>
 </dialog>
+<dialog id="lb-ed" class="fd lb-ed" aria-labelledby="lb-ed-t">
+ <form method="dialog" id="lb-ed-f">
+  <h2 id="lb-ed-t">Correct this sector</h2>
+  <p class="lb-ed-s" id="lb-ed-s"></p>
+  <div class="list fields">
+   <div class="field"><label for="lb-ed-type">Aircraft type</label><div class="ctl"><input id="lb-ed-type" autocomplete="off" autocapitalize="characters" placeholder="e.g. B737-8"></div></div>
+   <div class="field"><label for="lb-ed-reg">Registration</label><div class="ctl"><input id="lb-ed-reg" autocomplete="off" autocapitalize="characters" placeholder="e.g. VT-ABC"></div></div>
+   <div class="field"><label for="lb-ed-night">Night (h:mm)</label><div class="ctl"><input id="lb-ed-night" autocomplete="off" inputmode="numeric" placeholder="0:00"></div></div>
+  </div>
+  <p class="foot lb-ed-note" id="lb-ed-note"></p>
+  <div class="imp-actions lb-ed-btns"><button type="button" class="btn-tinted" id="lb-ed-x">Cancel</button><button type="submit" class="btn-primary" id="lb-ed-ok">Save</button></div>
+  <button type="button" class="row link danger" id="lb-ed-undo" hidden><span class="row-main">Undo my changes to this sector</span></button>
+ </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -454,7 +499,8 @@
  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.8" cy="6.5" r="1.3" fill="currentColor"/><circle cx="4.8" cy="12" r="1.3" fill="currentColor"/><circle cx="4.8" cy="17.5" r="1.3" fill="currentColor"/></symbol>
  <symbol id="i-roster" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></g></symbol>
  <symbol id="i-plan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></g></symbol>
- <symbol id="i-fdtl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/></g></symbol>
+ <symbol id="i-logbook" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></g></symbol>
+<symbol id="i-fdtl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/></g></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
  <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
@@ -472,6 +518,7 @@
 <script src="festive.js"></script>
 <script src="routes-data.js"></script>
 <script src="routes.js"></script>
+<script src="logbook.js"></script>
 <script src="fdtl.js"></script>
 </body>
 </html>
