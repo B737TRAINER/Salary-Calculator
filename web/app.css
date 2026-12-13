@@ -595,8 +595,6 @@ body:not(.con) .con-only{display:none!important}
 .ftl-note{display:block;margin-top:6px;color:var(--text3);font-size:.78rem}
 
 /* ---------- Logbook ---------- */
-.shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}
-.shortcut{padding:12px;font-size:.84rem}
 .lb-m>summary{list-style:none;cursor:pointer}
 .lb-m>summary::-webkit-details-marker{display:none}
 .lb-m>summary b{font-family:var(--font-d);font-size:1.05rem;font-variant-numeric:tabular-nums}
