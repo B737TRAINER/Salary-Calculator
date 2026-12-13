@@ -674,6 +674,10 @@ function toCalc(s){
   set("bh", t(s.block)); set("sod", t(s.sod)); set("trh", t(trgOn() ? s.trg : 0)); set("lay", s.lay); set("intl", String(s.intl));
 }
 function apply(){
+  if (window.__contract && window.__contract.on()){ // other airlines: hours go to My contract
+    window.__contract.fromRoster(totals(inRange()));
+    $("rmsg").textContent = "Done. The calculator now uses these hours.";
+    const c = $("c-bh"); if (c) c.scrollIntoView({behavior: "smooth", block: "center"}); return; }
   toCalc(totals(inRange()));
   $("rmsg").textContent = "Done. The calculator now uses these hours.";
   $("bh").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"});
@@ -804,7 +808,7 @@ function flightDetail(e){
   h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   // Crew Access lists "LAST, FIRST": show "First Last"
-  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
+  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
   const pilots = (e.crew && e.crew.cockpit) || [];
   if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
@@ -919,6 +923,6 @@ $("rv-clear").addEventListener("click", () => {
   view();
 });
 
-window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render, view};
+window.__roster = {parse, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();

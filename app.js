@@ -108,7 +108,7 @@ function renderRanks(){
   window.__roster?.render(); if (location.hash === "#roster") window.__roster?.view(); // Training shows only for a Trainer
 }
 // Training hours are paid only to a Senior Commander or Commander who chose Trainer.
-window.isTrainer = () => useOf(rank, sub).trainer;
+window.isTrainer = () => !(window.__contract && window.__contract.on()) && useOf(rank, sub).trainer;
 function loadInputs(){
   const v = vals[rank];
   for (const k of FIELDS){ const el = $(k); if (el) el.value = v[k] ?? ""; }

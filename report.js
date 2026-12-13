@@ -6,6 +6,8 @@
 // Reports are always on (the Settings switch was removed). Only test copies set cv-test-noreport to stay quiet.
 (() => {
 "use strict";
+// Whether this is a first visit (nothing saved yet), checked before the app saves anything.
+try { let n = 0; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (/^(aix-|srcdr)/.test(k) && !/^aix-(theme|mv-|airline|noreport)/.test(k)) n++; } window.__freshInstall = n === 0; } catch(e){ window.__freshInstall = false; }
 const URL_ = "https://roster-relay.sanjay7dudi.workers.dev/report";
 const OFF_KEY = "cv-test-noreport";
 try { localStorage.removeItem("aix-noreport"); } catch(e){} // the old Settings switch: reports are on for everyone now

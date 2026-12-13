@@ -501,7 +501,7 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .pf-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
 .pf-btns{display:grid;gap:8px}
 .pf-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
-.pf-disc{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
+.pf-disc{margin:4px 16px 6px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
 .pf-disc b{color:var(--text)}
 /* Settings → About: pay rules and Add to Home Screen, folded away */
 .about-list{display:grid;gap:8px}
@@ -575,3 +575,49 @@ dialog.lb-ed .lb-ed-note{text-align:left;margin:8px 4px 12px}
 dialog.lb-ed .lb-ed-btns{margin:0}
 dialog.lb-ed .lb-ed-btns .btn-tinted{margin-top:0}
 dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
+.lb-t .lb-who{color:var(--text2)}
+.lb-ed-crew{margin:10px 0 0}
+.lb-ed-crew .fd-row b{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.lb-sid{color:var(--text2);font-weight:400;font-size:.78rem}
+.lb-t .lb-who{white-space:normal;display:inline-block;max-width:10em}
+.fd-sid{color:var(--text2);font-weight:400}
+
+/* Airline: Air India / Air India Express pages, or "My contract" for other airlines */
+body.con .aig-only{display:none!important}
+body:not(.con) .con-only{display:none!important}
+.con-item{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:grid;gap:8px}
+.con-row{display:flex;gap:8px;align-items:center}
+.con-row[hidden]{display:none}
+.con-item input,.con-item select{font:inherit;font-size:.95rem;color:inherit;background:var(--fill);border:0;border-radius:9px;padding:8px 10px;min-height:38px;min-width:0}
+.con-label{flex:1}
+.con-item select{flex:1}
+.con-amt{display:flex;align-items:center;gap:4px;flex:0 0 8.5em}
+.con-amt input{width:100%;text-align:right}
+.con-range{font-size:.88rem;color:var(--text2);flex-wrap:wrap}
+.con-range input{width:4.5em;text-align:center}
+.con-del{border:0;background:none;color:var(--text2);font-size:1rem;min-width:38px;min-height:38px;cursor:pointer}
+.con-calc .hero-card{margin-top:18px}
+#airline{font:inherit;color:inherit;background:transparent;border:0;text-align:right;max-width:60%}
+.al-dlg{border:0;border-radius:18px;padding:22px;max-width:340px;background:var(--card);color:inherit}
+.al-dlg::backdrop{background:rgba(0,0,0,.45)}
+.al-dlg h2{margin:0 0 6px;font-size:1.15rem}
+.al-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
+.al-btns{display:grid;gap:8px}
+.al-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
+
+.ax-card{padding:16px;margin:0 0 14px;display:grid;gap:8px}
+.ax-card .foot{margin:0;padding:0}
+#ax-result p{margin:4px 0;font-size:.9rem}
+.ax-tot{margin:0;padding-left:18px;font-size:.88rem;color:var(--text2)}
+.ax-raw{white-space:pre-wrap;font-size:.75rem;max-height:240px;overflow:auto;background:var(--fill);padding:8px;border-radius:8px}
+.con-check{box-shadow:inset 0 0 0 2px #ff9f0a}
+.con-warn{color:#c76a00;font-weight:600;font-size:.8rem}
+.ax-grade{display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--fill,rgba(127,127,127,.1));margin:8px 0}
+.ax-grade p{margin:0}
+.ax-sel{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ax-sel select{font:inherit;color:inherit;background:var(--card);border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:6px 8px;max-width:65%}
+.ax-heads{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ax-heads p{flex-basis:100%;margin:0}
+.ax-heads .chip{font:inherit;font-size:.9rem;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:5px 11px}
+.ax-heads .chip:disabled{opacity:.6}
+#v-settings .pf-box>#payfrom-box{margin-top:10px}

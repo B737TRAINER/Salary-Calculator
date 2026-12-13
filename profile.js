@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const R = window.Engine.RANKS;
 const AIRLINES = {ai: "Air India", aix: "Air India Express"};
 const AKEY = "aix-airline", DONE = "cv-profile";
+const TEST = !!document.getElementById("airline"); // the test app has its own airline setting and first-open questions
 const raw = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
 // Ranks first; Senior Commander and Commander are then asked Line Captain or Trainer (TRI, TRE, LTC, DE).
@@ -17,6 +18,7 @@ const rankNow = () => R[raw("aix-rank")] && !R[raw("aix-rank")].soon ? raw("aix-
 const roleNow = () => raw("aix-sc-sub") === "trainer" ? "trainer" : "line";
 const label = () => R[rankNow()].name + (R[rankNow()].trainer ? " · " + (roleNow() === "trainer" ? "Trainer" : "Line Captain") : "");
 const airline = () => AIRLINES[raw(AKEY)] ? raw(AKEY) : "aix";
+const contract = () => document.body.classList.contains("con");
 
 // The app's own rank and role buttons (now hidden) do the switch, so pay and saved figures follow as before.
 function setRank(k, s){
@@ -29,13 +31,15 @@ function setAirline(a){ if (AIRLINES[a]){ put(AKEY, a); show(); } }
 
 function show(){
   const lead = document.querySelector("#v-calc .lead");
-  if (lead) lead.textContent = `Monthly pay for ${AIRLINES[airline()]} pilots: ${label()}. Worked out from your hours and allowances. Change your airline or rank in Settings.`;
+  if (lead && !contract()) lead.textContent = `Monthly pay for ${AIRLINES[airline()]} pilots: ${label()}. Worked out from your hours and allowances. Change your airline or rank in Settings.`;
   const a = $("pf-al"); if (a) a.value = airline();
-  const now = $("pf-now"); if (now) now.textContent = AIRLINES[airline()] + " · " + label();
+  const now = $("pf-now");
+  if (now) now.textContent = TEST ? ($("airline").selectedOptions[0] || {}).text + (contract() ? " · my own contract" : " · " + label()) : AIRLINES[airline()] + " · " + label();
   const r = $("pf-rank"); if (r) r.value = rankNow();
   const ro = $("pf-role"); if (ro){ ro.value = roleNow(); ro.closest(".field").classList.toggle("pf-hide", !R[rankNow()].trainer); }
 }
 
+const DISC = `<p class="pf-disc" role="note"><b>Disclaimer:</b> Your rosters, contracts and pay details are stored only on this phone and are not collected by CrewVault. Pay figures are estimates, not an official airline statement.</p>`;
 function setup(){
   // Calculator: hide the rank and role pickers, and number the remaining steps from 1.
   const ranks = $("ranks");
@@ -46,15 +50,27 @@ function setup(){
   const hr = $("h-rank"); if (hr){ const a = hr.closest("a"); if (a) a.setAttribute("href", "#settings"); }
   // Settings: airline and rank at the top.
   const set = $("theme") || document.querySelector("#v-settings .lt-head"); // Appearance stays at the top; the disclaimer and settings follow
-  if (set && !$("pf-al")){
-    set.insertAdjacentHTML("afterend", `<p class="pf-disc" role="note"><b>Disclaimer:</b> Your rosters, contracts and pay details are stored only on this phone and are not collected by CrewVault. Pay figures are estimates, not an official airline statement.</p>
-      <details class="disclosure pf-box"><summary><span class="pf-sum"><span>Airline and rank</span><small id="pf-now"></small></span></summary>
+  if (set && TEST && !$("pf-rank")){
+    set.insertAdjacentHTML("afterend", DISC);
+    const al = $("airline").closest(".list");
+    al.insertAdjacentHTML("afterend", `<div class="list fields aig-only">
+        <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
+        <div class="field"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>
+      </div>`);
+    $("pf-rank").addEventListener("change", e => setRank(e.target.value));
+    $("pf-role").addEventListener("change", e => setRank(rankNow(), e.target.value));
+    $("airline").addEventListener("change", () => setTimeout(show, 0));
+    document.addEventListener("cv-paymode", () => setTimeout(show, 0));
+  }
+  if (set && !TEST && !$("pf-al")){
+    set.insertAdjacentHTML("afterend", DISC + `
+      <h2 class="group-h">Airline and rank</h2>
       <div class="list fields">
         <div class="field"><label for="pf-al">I fly for</label><div class="ctl"><select id="pf-al" class="pf-sel">${Object.entries(AIRLINES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
         <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
         <div class="field"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>
       </div>
-      <p class="foot">Your salary is worked out for this rank. Trainer covers TRI, TRE, LTC and DE.</p></details>`);
+      <p class="foot">Your salary is worked out for this rank. Trainer covers TRI, TRE, LTC and DE.</p>`);
     $("pf-al").addEventListener("change", e => setAirline(e.target.value));
     $("pf-rank").addEventListener("change", e => setRank(e.target.value));
     $("pf-role").addEventListener("change", e => setRank(rankNow(), e.target.value));
@@ -73,7 +89,7 @@ function ask(title, text, opts, done){
   document.body.appendChild(d); d.showModal();
 }
 function firstOpen(){
-  if (raw(DONE)) return;
+  if (TEST || raw(DONE)) return;
   if (/[?&](restore|add)=1/.test(location.search)) return; // moving from an old icon: asked on the next open
   if (!document.createElement("dialog").showModal) return;
   ask("Which airline do you fly for?", "You can change this later in Settings.", Object.entries(AIRLINES).map(([v, label]) => ({v, label})), a => {

@@ -45,7 +45,13 @@
   <div class="mv-btns"><button type="button" class="btn-tinted" id="mv-go">Update now</button><button type="button" class="btn-tinted" id="mv-load" hidden>Load data</button><button type="button" class="pill" id="mv-x" hidden>OK</button></div></div>
  </div>
 
- <div class="card hero-card">
+ <div class="card hero-card con-only">
+  <div class="eyebrow">Estimated monthly take-home</div>
+  <div class="hero-num num" id="ch-net">₹0</div>
+  <div class="hero-meta" id="ch-meta"></div>
+  <a class="btn-primary" href="#calc">Calculate Salary</a>
+ </div>
+ <div class="card hero-card aig-only">
   <div class="eyebrow" id="h-label">Estimated monthly take-home</div>
   <div class="hero-num num" id="h-net">₹0</div>
   <div class="hero-meta" id="h-meta"></div>
@@ -59,10 +65,12 @@
   <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
  </div>
 
- <h2 class="group-h">Your rank</h2>
- <div class="list"><a class="row link" href="#calc"><span class="row-main"><span id="h-rank">Senior Commander</span><small id="h-ranksub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
+ <h2 class="group-h con-only">Your contract</h2>
+ <div class="list con-only"><a class="row link" href="#calc"><span class="row-main"><span>My contract · <span id="con-airline"></span></span><small id="ch-sub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
+ <h2 class="group-h aig-only">Your rank</h2>
+ <div class="list aig-only"><a class="row link" href="#calc"><span class="row-main"><span id="h-rank">Senior Commander</span><small id="h-ranksub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
 
- <div id="h-recent-wrap" hidden>
+ <div id="h-recent-wrap" class="aig-only" hidden>
   <h2 class="group-h">Recently saved</h2>
   <div class="list" id="h-recent"></div>
  </div>
@@ -71,8 +79,35 @@
 <!-- CALCULATOR -->
 <section class="view" id="v-calc" data-view="calc" aria-labelledby="t-calc">
  <header class="lt-head"><h1 id="t-calc">Calculator</h1></header>
- <p class="lead">Monthly pay for Air India Group pilots, worked out from your rank, hours and allowances.</p>
- <div class="calc-grid">
+ <p class="lead" id="calc-lead">Monthly pay for Air India Express pilots, worked out from your rank, hours and allowances.</p>
+ <div class="con-only con-calc">
+  <h2 class="group-h"><span class="step">1</span>My contract</h2>
+  <div class="card ax-card">
+   <b>Read my annexure</b>
+   <p class="foot">Take clear, straight photos of your salary annexure (you can pick several pages at once), or choose its PDF. It is read on this phone: the picture is not uploaded or saved. Then check every item below.</p>
+   <button type="button" class="btn-tinted" id="ax-btn">Choose photos or PDF</button>
+   <input type="file" id="ax-file" accept="image/*,application/pdf,.pdf" multiple hidden>
+   <p class="foot" id="ax-status" role="status" hidden></p>
+   <div id="ax-result" hidden></div>
+  </div>
+  <p class="foot">Or add each line of your salary annexure by hand, with how it is paid. It is saved on this device only.</p>
+  <div id="con-items"></div>
+  <div class="imp-actions"><button type="button" class="btn-tinted" id="con-add">Add pay item</button></div>
+  <div class="list fields"><div class="field"><label for="con-tax">Tax estimate</label><div class="ctl"><input id="con-tax" inputmode="decimal" placeholder="30"><span class="unit">%</span></div></div></div>
+
+  <h2 class="group-h"><span class="step">2</span>This month</h2>
+  <div class="list fields">
+   <div class="field"><label for="c-bh">Block hours</label><div class="ctl"><input id="c-bh" inputmode="text" autocomplete="off" spellcheck="false" placeholder="0:00"><span class="unit">hrs</span></div></div>
+   <div class="field"><label for="c-sec">Sectors</label><div class="ctl"><input id="c-sec" inputmode="numeric" placeholder="0"></div></div>
+   <div class="field"><label for="c-lay">Layover nights</label><div class="ctl"><input id="c-lay" inputmode="numeric" placeholder="0"></div></div>
+   <div class="field"><label for="c-duty">Duty / standby hours</label><div class="ctl"><input id="c-duty" inputmode="text" placeholder="0:00"><span class="unit">hrs</span></div></div>
+  </div>
+  <p class="foot">Import roster fills block hours, sectors and layover nights. Hours can be typed as 85:30.</p>
+
+  <div class="card hero-card"><div class="eyebrow">Estimated monthly take-home</div><div class="hero-num num" id="k-net">₹0</div><div class="hero-meta" id="c-meta"></div></div>
+  <div id="c-bd2"></div>
+ </div>
+ <div class="calc-grid aig-only">
  <form id="frm" autocomplete="off" novalidate>
   <h2 class="group-h"><span class="step">1</span>Rank</h2>
   <div class="ranks" id="ranks" role="radiogroup" aria-label="Rank"></div>
@@ -165,7 +200,7 @@
  </div>
 
  <!-- Phone: compact bar above the tab bar -->
- <div class="calc-bar">
+ <div class="calc-bar aig-only">
   <div><small>Estimated take-home</small><b class="num" id="cb-net">₹0</b></div>
   <button type="button" class="btn-primary sm" id="calc-go2">Calculate</button>
  </div>
@@ -174,7 +209,9 @@
 <!-- BREAKDOWN -->
 <section class="view" id="v-breakdown" data-view="breakdown" aria-labelledby="t-bd">
  <header class="lt-head"><h1 id="t-bd">Breakdown</h1>
-  <button type="button" class="pill" id="save-btn"><svg aria-hidden="true"><use href="#i-saved"/></svg>Save</button></header>
+  <button type="button" class="pill aig-only" id="save-btn"><svg aria-hidden="true"><use href="#i-saved"/></svg>Save</button></header>
+ <div id="c-bd" class="con-only"></div>
+ <div class="aig-only">
  <p class="lead" id="bd-ctx"></p>
  <div id="bd-error" class="card notice" hidden>Some entries need fixing before the salary can be worked out. <a href="#calc">Go to Calculator</a></div>
  <div id="bd-body">
@@ -220,6 +257,7 @@
    <p class="foot">Basic + flying allowance only. Your hours are highlighted.</p>
   </details>
  </div>
+ </div>
 </section>
 
 <!-- ROSTER: every roster imported on this phone, kept month by month -->
@@ -245,6 +283,8 @@
 <!-- HISTORY (months and saved scenarios) -->
 <section class="view" id="v-history" data-view="history" aria-labelledby="t-hist">
  <header class="lt-head"><h1 id="t-hist">History</h1></header>
+ <p class="foot con-only">History and the Planner work with Air India and Air India Express pay for now. Your contract's salary is on the Calculator and Breakdown pages.</p>
+ <div class="aig-only">
  <div class="seg wide" role="radiogroup" aria-label="Show" id="hist-tabs">
   <button type="button" role="radio" data-t="months">Months</button>
   <button type="button" role="radio" data-t="saved">Saved</button>
@@ -304,6 +344,7 @@
   <p class="foot">Only block hours change here. SOD, layovers, allowances, PF + Gratuity, Variable Pay and tax stay as entered in the Calculator.</p>
  </div>
  </div>
+ </div>
 </section>
 
 <!-- SETTINGS -->
@@ -354,6 +395,16 @@
   <button type="button" role="radio" data-theme="dark">Dark</button>
  </div>
 
+ <details class="disclosure pf-box">
+ <summary><span class="pf-sum"><span>Airline and rank</span><small id="pf-now"></small></span></summary>
+ <div class="list fields"><div class="field"><label for="airline">I fly for</label><div class="ctl"><select id="airline" class="pf-sel">
+  <option value="ai">Air India</option><option value="aix">Air India Express</option><option value="akasa">Akasa Air</option><option value="indigo">IndiGo</option><option value="other">Others</option>
+ </select></div></div></div>
+ <div id="payfrom-box"><div class="seg wide" role="radiogroup" aria-label="Work out my pay from" id="payfrom"><button type="button" role="radio" data-pf="built">Built-in figures</button><button type="button" role="radio" data-pf="own">My own contract</button></div></div>
+ <p class="foot">Air India and Air India Express use the pay figures from their contracts, or your own contract if you choose it. For other airlines, add the pay items from your own contract on the Calculator page.</p>
+ </details>
+
+
  <details class="disclosure pf-box" id="set-link">
  <summary><span class="pf-sum"><span>Calendar link</span><small id="lk-cal"></small></span></summary>
  <div class="pf-in">
@@ -362,6 +413,7 @@
  <p class="foot"><span id="rlinkstate"></span> <span id="rlinkhelp">If your roster system gives a calendar subscription link (for example Crew Access's Apple Calendar option), paste it here once. It is saved on this device only.</span> Open Import roster and tap Update from calendar to read your roster.</p>
  </div>
  </details>
+
  <details class="disclosure pf-box" id="set-phones" hidden><!-- pilots' phone numbers: switched off for now -->
  <summary><span class="pf-sum"><span>Pilots' phone numbers</span><small id="lk-ph"></small></span></summary>
  <div class="pf-in">
@@ -395,7 +447,7 @@
  <details class="disclosure about">
  <summary>About</summary>
  <div class="about-list">
- <details class="disclosure">
+ <details class="disclosure aig-only">
   <summary>How pay is worked out</summary>
   <div class="card prose">
   <p><b>Fixed pay</b> is the yearly Total Fixed Pay ÷ 12. It already includes 40 hours of guaranteed flying.</p>
@@ -463,6 +515,11 @@
  </div>
 </section>
 
+<dialog id="al-dlg" class="al-dlg" aria-labelledby="al-t">
+ <h2 id="al-t">Which airline do you fly for?</h2>
+ <p>CrewVault works out your pay from your airline's contract. You can change this later in Settings.</p>
+ <div class="al-btns"><button type="button" data-al="ai">Air India</button><button type="button" data-al="aix">Air India Express</button><button type="button" data-al="akasa">Akasa Air</button><button type="button" data-al="indigo">IndiGo</button><button type="button" data-al="other">Others</button></div>
+</dialog>
 <dialog id="dlg" aria-labelledby="dlg-t">
  <form method="dialog" id="dlg-form">
   <h2 id="dlg-t"></h2>
@@ -485,6 +542,7 @@
    <div class="field"><label for="lb-ed-reg">Registration</label><div class="ctl"><input id="lb-ed-reg" autocomplete="off" autocapitalize="characters" placeholder="e.g. VT-ABC"></div></div>
    <div class="field"><label for="lb-ed-night">Night (h:mm)</label><div class="ctl"><input id="lb-ed-night" autocomplete="off" inputmode="numeric" placeholder="0:00"></div></div>
   </div>
+  <div id="lb-ed-crew" class="lb-ed-crew"></div>
   <p class="foot lb-ed-note" id="lb-ed-note"></p>
   <div class="imp-actions lb-ed-btns"><button type="button" class="btn-tinted" id="lb-ed-x">Cancel</button><button type="submit" class="btn-primary" id="lb-ed-ok">Save</button></div>
   <button type="button" class="row link danger" id="lb-ed-undo" hidden><span class="row-main">Undo my changes to this sector</span></button>
@@ -511,6 +569,9 @@
 <script src="report.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="contract.js"></script>
+<script src="annexure.js"></script>
+<script src="welcome.js"></script>
 <script src="fixedblock.js"></script>
 <script src="roster.js"></script>
 <script src="profile.js"></script>
