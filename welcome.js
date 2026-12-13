@@ -27,14 +27,7 @@ function onboard(){
     mark("Reading happens on this phone. Check each pay item on the Calculator page when it's done.");
   };
   const contract = rankName => {
-    if (builtIn()){
-      const al = airline() === "ai" ? "Air India" : "Air India Express";
-      ask("Your salary contract", `${al} pay figures${rankName ? " for " + rankName + "s" : ""} are built in. You can also read your own salary annexure from a photo or PDF and work out your pay from it instead. It is read on this phone: nothing is uploaded or saved.`,
-        [{label: "Use the built-in figures", v: "built"}, {label: "Read my contract (photo or PDF)", v: "own"}], v => {
-          if (v !== "own"){ mark(); return; }
-          if (C.setOwn) C.setOwn(true); pick(); });
-      return;
-    }
+    if (builtIn()){ mark(); return; } // Air India, Air India Express: built-in pay, nothing more to ask
     ask("Upload your salary contract", "Take clear, straight photos of your salary annexure (several pages at once is fine), or choose its PDF. It is read on this phone: the picture is not uploaded or saved. CrewVault then fills in your pay items for you to check.",
       [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
         if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });

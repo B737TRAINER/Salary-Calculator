@@ -22,7 +22,7 @@ const AKEY = "aix-airline";
 let airline = raw(AKEY); if (!AIRLINES[airline]) airline = null;
 // Air India / Air India Express pilots can also choose to work from their own contract (read from its photo) instead of the built-in figures.
 const OWN = "aix-own-con";
-const ownCon = () => raw(OWN) === "1";
+const ownCon = () => false; // Air India and Air India Express always use the built-in pay figures
 const isContract = () => !!airline && (!BUILT_IN.includes(airline) || ownCon());
 
 // ---------- Contract items ----------
@@ -68,7 +68,7 @@ function applyMode(){
   const lead = $("calc-lead");
   if (lead) lead.textContent = isContract() ? `Monthly pay for ${airline === "other" ? "your airline" : name} pilots, worked out from the pay items on your own contract.`
     : `Monthly pay for ${name} pilots, worked out from your rank, hours and allowances.`;
-  const pf = $("payfrom-box"); if (pf) pf.hidden = !BUILT_IN.includes(airline || "aix");
+  const pf = $("payfrom-box"); if (pf) pf.hidden = true;
   for (const b of document.querySelectorAll("#payfrom button")) b.setAttribute("aria-checked", String((b.dataset.pf === "own") === ownCon()));
   const an = $("con-airline"); if (an) an.textContent = airline === "other" ? "your airline" : name;
   if (isContract()){ renderEditor(); renderResult(); }

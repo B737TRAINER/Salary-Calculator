@@ -53,10 +53,9 @@ function setup(){
   if (set && TEST && !$("pf-rank")){
     set.insertAdjacentHTML("afterend", DISC);
     const al = $("airline").closest(".list");
-    al.insertAdjacentHTML("afterend", `<div class="list fields aig-only">
-        <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
-        <div class="field"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>
-      </div>`);
+    al.insertAdjacentHTML("beforeend", `
+        <div class="field aig-only"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel">${RANKS.map(o => `<option value="${o.v}">${o.label}</option>`).join("")}</select></div></div>
+        <div class="field aig-only"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>`); // in the same box as the airline, as before
     $("pf-rank").addEventListener("change", e => setRank(e.target.value));
     $("pf-role").addEventListener("change", e => setRank(rankNow(), e.target.value));
     $("airline").addEventListener("change", () => setTimeout(show, 0));

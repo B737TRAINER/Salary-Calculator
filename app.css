@@ -501,7 +501,7 @@ dialog.fd .btn-tinted{width:100%;margin-top:14px}
 .pf-dlg p{margin:0 0 14px;color:var(--text2);font-size:.9rem}
 .pf-btns{display:grid;gap:8px}
 .pf-btns button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--fill);color:var(--accent);cursor:pointer}
-.pf-disc{margin:4px 16px 6px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
+.pf-disc{margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text2);font-size:.82rem;line-height:1.35}
 .pf-disc b{color:var(--text)}
 /* Settings → About: pay rules and Add to Home Screen, folded away */
 .about-list{display:grid;gap:8px}
@@ -597,7 +597,6 @@ body:not(.con) .con-only{display:none!important}
 .con-range input{width:4.5em;text-align:center}
 .con-del{border:0;background:none;color:var(--text2);font-size:1rem;min-width:38px;min-height:38px;cursor:pointer}
 .con-calc .hero-card{margin-top:18px}
-#airline{font:inherit;color:inherit;background:transparent;border:0;text-align:right;max-width:60%}
 .al-dlg{border:0;border-radius:18px;padding:22px;max-width:340px;background:var(--card);color:inherit}
 .al-dlg::backdrop{background:rgba(0,0,0,.45)}
 .al-dlg h2{margin:0 0 6px;font-size:1.15rem}
