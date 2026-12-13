@@ -20,6 +20,20 @@ const offItem = (word, code) => { code = (code || "").trim();
 const fromFOseat = e => e.role === "FO" && !!e.instr;
 const roleShort = e => /^DH/.test(e.role || "") ? "Deadhead" : fromFOseat(e) ? "CP (FO seat)" : e.role || "";
 // The role on a flight; a deadhead (DHP, DH, DEADHEAD, PAX, POSITIONING) is shown as DHP.
+// Aircraft type and registration, when the roster shows them: an Indian registration (VT-ABC / VTABC), a labelled field
+// ("Aircraft: 7M8", "A/C Type: B38M", "Reg: VT-BXO", "Tail: VTBXO") or an aircraft type code such as 7M8, B38M, B738, 32N.
+const AC_NAMES = {"7M8":"B737-8", "B38M":"B737-8", "738":"B737-800", "73H":"B737-800", "B738":"B737-800", "32N":"A320neo", "A20N":"A320neo",
+  "320":"A320", "A320":"A320", "321":"A321", "A321":"A321", "32Q":"A321neo", "A21N":"A321neo", "319":"A319", "A319":"A319",
+  "77W":"B777-300ER", "B77W":"B777-300ER", "77L":"B777-200LR", "B77L":"B777-200LR", "788":"B787-8", "B788":"B787-8", "789":"B787-9", "B789":"B787-9", "359":"A350-900", "A359":"A350-900", "351":"A350-1000", "A35K":"A350-1000"};
+function acInfo(text, labelledOnly){
+  const t = String(text || ""), o = {};
+  const reg = t.match(/\b(?:Reg(?:istration)?|Tail(?:\s*No\.?)?|A\/C\s*Reg)\s*[:.]?\s*(VT-?[A-Z]{3})\b/i) || (!labelledOnly || /\bVT-[A-Z]{3}\b/.test(t)) && t.match(/\b(VT-?[A-Z]{3})\b/);
+  if (reg) o.reg = reg[1].toUpperCase().replace(/^VT-?/, "VT-");
+  const lab = t.match(/\b(?:A\/C(?:\s*Type)?|AC\s*Type|Aircraft(?:\s*Type)?|Equipment|Equip|Fleet|Type)\s*[:.]\s*([A-Z0-9][A-Z0-9-]{1,9})\b/i);
+  const code = lab ? lab[1].toUpperCase() : !labelledOnly && (t.match(/\b(7M8|B38M|B738|73H|32N|A20N|32Q|A21N|A319|A320|A321|B77W|77W|B77L|B788|B789|A359|A35K)\b/) || [])[1];
+  if (code && /\d/.test(code) && !/^VT/.test(code)) o.ac = AC_NAMES[code] || code;
+  return o;
+}
 const roleOf = r => !r ? "" : /^(DH|DEADHEAD|PAX|POSITIONING)/i.test(r) ? "DHP" : r.length > 4 ? "" : r;
 // An off, standby or leave lasting more than one day is shown on each day it covers, as on the roster.
 function offDays(e, startMin, mins, day0){ // day0: the local date it starts; startMin: minutes after midnight
@@ -305,6 +319,7 @@ function parseCAE(d){
       const dh = /\b(DH|DHD|DHP|DEADHEAD|PAX|POSITIONING)\b|DEADHEAD/.test(all);
       const f = {kind: "flight", name: String(a.al || "IX") + String(a.fn).replace(/^0+/, ""), route: a.from + "–" + a.to, stn: a.from, start: st, arr: en,
         date: utcDay(st), mins: Math.round((en - st) / 60000), role: dh ? "DHP" : roleOf(a.pos), instr, trn: codes.length > 0, codes, cat: "block", time};
+      if (a.ac || a.reg){ const ai = acInfo(`Aircraft: ${a.ac || ""} Reg: ${a.reg || ""}`); if (ai.ac || a.ac) f.ac = ai.ac || String(a.ac); if (ai.reg || a.reg) f.reg = ai.reg || String(a.reg).toUpperCase(); }
       if (a.crew && a.crew.length) f.crew = {cockpit: a.crew.map(c => ({pos: (c.rank || "") + (c.pic ? " · PIC" : ""), name: c.name || "", staff: c.staff || ""}))};
       ev.push(f); continue; }
     if (!type && /CHECK/.test(all)) continue;
@@ -378,6 +393,7 @@ function parseCA2(rows){
       const start = wall(sp.Y, sp.M, sp.D, +sp.t[1], +sp.t[2], route[1], sp.plusS);
       const mins = ftm ? +ftm[1]*60 + +ftm[2] : sp.mins;
       last = {kind:"flight", name, route: route[1] + "–" + route[2], role, start, arr: new Date(+start + sp.mins * 60000), date: utcDay(start), mins, cat:"block", instr:false, codes:[], stn: route[1]};
+      Object.assign(last, acInfo(near.map(x => col(x, 395, 999)).join("  ")));
       ev.push(last); continue;
     }
     const sp = span(r, day); if (!sp){ last = null; continue; }
@@ -432,11 +448,14 @@ function parseICS(text){
       const extra = !tr && last && l.match(/^\d{1,2}:\d{2}\s+\d{1,2}:\d{2}\s+([A-Z0-9_\-]+)(?:\s+(instructor)\b)?/i);
       if ((tr || extra) && last){ const m = tr || extra; if (m[2]) last.instr = true; if (!last.codes.includes(m[1])) last.codes.push(m[1]); continue; }
       const f = l.match(FL);
+      if (!f && last && last.kind === "flight"){ const a = acInfo(l, true); if (a.ac || a.reg){ Object.assign(last, a); continue; } }
       if (!f && /\b[A-Z]{3}\s*(?:-|–|→)\s*[A-Z]{3}\b/.test(l) && /\d{1,2}:\d{2}/.test(l)) unread.push(sum + " | " + l);
       if (f){
         let mins = (+f[5]*60 + +f[6]) - (+f[3]*60 + +f[4]) + (f[7] ? 1440 * +f[7] : 0);
         if (mins < 0) mins += 1440;
         last = {start: at(+f[3], +f[4]), arr: new Date(+at(+f[3], +f[4]) + mins * 60000), kind:"flight", name:(f[1] || "IX") + f[2], route: f[8] + "–" + f[9], role: roleOf(f[10]), mins, instr:false, codes:[], stn: f[8], cat:"block"};
+        Object.assign(last, acInfo(l.replace(/^.*?[A-Z]{3}\s*(?:-|–|→)\s*[A-Z]{3}\b/, "")));
+        if (f[10] === "VT") last.role = ""; // that was the start of a registration, not a role
         ev.push(last); continue;
       }
       const t = l.match(/^(\S+)\s+(\d{1,2}):(\d{2})\s+(\d{1,2}):(\d{2})(?:\/\+(\d))?\s*(.*)$/);
@@ -520,7 +539,7 @@ function parseGenericICS(text){
     else if (/\b(day off|off|w-off|goff)\b/i.test(sum)) e = offItem("Off", (sum.match(/\b(W-OFF|GOFF)\b/i) || [])[1]);
     else if (/\b(check.?in|check.?out|report|release)\b/i.test(sum)) e = null;
     else if (rt && (fnum || /\bflight\b/i.test(sum)) && !/\b(SIM|TRAINING|GROUND)\b/i.test(sum))
-      e = {kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], stn:rt[1], arr: en || new Date(+st + mins * 60000), role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh};
+      e = Object.assign({kind:"flight", name: fnum || "Flight", route:rt[1] + "–" + rt[2], stn:rt[1], arr: en || new Date(+st + mins * 60000), role: dh ? (pos || "DHP") : pos, mins, cat:"block", instr: instr && !dh}, acInfo(desc));
     else if (/\b(SIM|SIM_DUTY|TRAINING|FFS)\b/i.test(sum)) e = {kind:"ground", name:"Ground (SIM_DUTY)", mins, instr: instr || /SIM/i.test(sum), assumed: !instr};
     if (!e) continue;
     ev.push(Object.assign({date, start: st, route:"", role:"", instr:false, codes, stn:""}, e));
@@ -552,6 +571,7 @@ function parseAR(lines){
       const dh = /\b(DHP|DH|DEADHEAD|POSITIONING)\b/i.test(rest);
       const e0 = +t[3]*60 + +t[4], Y = date.getFullYear(), M = date.getMonth(), D = date.getDate(), start = wall(Y, M, D, +t[1], +t[2], f[2]);
       last = {date: utcDay(start), start, arr: wall(Y, M, D, +t[3], +t[4], f[3], e0 < s0 ? 1 : 0), kind:"flight", name:f[1], route:f[2] + "–" + f[3], role: dh ? "DHP" : "", mins: f[5] != null ? +f[5]*60 + +f[6] : mins, instr:false, codes:[], stn:f[2], cat:"block"};
+      Object.assign(last, acInfo(rest));
     } else if (/^TRAINING\b/i.test(rest)){
       const code = (rest.match(/·\s*([A-Z][A-Z0-9_]+)\s*·/) || [, "TRAINING"])[1];
       last = {date, kind:"ground", name:"Ground (" + code + ")", route:"", role:"", mins, instr: /SIM/i.test(code), assumed:true, codes:[], stn:""};
@@ -595,7 +615,8 @@ function mergeHistory(fresh){
   let prev = []; try { prev = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   for (const e of fresh){ const o = prev.find(o => (o.fu || o.basisUser) && sameDuty(o, e)); // keep the pilot's ticks when the roster is imported again
     if (o){ if (o.fu) e.fu = o.fu; if (o.basisUser){ e.basisUser = true; e.basis = o.basis; } }
-    if (e.kind === "flight" && !e.crew){ const c = prev.find(o => o.crew && sameDuty(o, e)); if (c) e.crew = c.crew; } } // crew from an earlier Schedule Summary
+    if (e.kind === "flight" && !e.crew){ const c = prev.find(o => o.crew && sameDuty(o, e)); if (c) e.crew = c.crew; }
+    if (e.kind === "flight" && !(e.ac && e.reg)){ const c = prev.find(o => (o.ac || o.reg) && sameDuty(o, e)); if (c){ e.ac = e.ac || c.ac; e.reg = e.reg || c.reg; } } } // crew from an earlier Schedule Summary
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   saveHist(all);
   all.forEach((e, i) => e.id = i);
@@ -925,15 +946,15 @@ function flightDetail(e){
   $("fd-t").textContent = `${e.name} ${e.route}`;
   let h = row("Date", esc(dayOf(e).toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"})));
   if (e.start && arr){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
-  h += row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
+  h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   // Crew Access lists "LAST, FIRST": show "First Last"
   const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.staff ? ` <small class="fd-staff">SAP ID ${esc(c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
   const pilots = (e.crew && e.crew.cockpit) || [];
-  if (pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
+  if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
   $("fd-body").innerHTML = h; fd.showModal();
-  if (pilots.length && getCode()) phones(pilots);
+  if (PHONES_ON && pilots.length && getCode()) phones(pilots);
 }
 $("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });
 // Crew Access lists "LAST, FIRST": names are shown "First Last"
@@ -942,6 +963,7 @@ const person = n => { const i = n.indexOf(","); return cap(i < 0 ? n : (n.slice(
 // Pilots' phone numbers, from the crew phone directory on the relay (needs the crew code).
 // A match by staff number shows the number straight away; matches by name are listed when the name is tapped, with each airline.
 const CODE_KEY = "srcdr-crewcode";
+const PHONES_ON = false; // pilots' phone numbers are switched off for now (Settings hides the crew code too)
 function getCode(){ try { return localStorage.getItem(CODE_KEY) || ""; } catch(e){ return ""; } }
 const PHONES = new Map(); // answers already fetched while the app is open
 // Each number has four round buttons, as on an iPhone contact card: phone call, text message,

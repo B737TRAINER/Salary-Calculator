@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "37"; // the build number, filled in when the app is built
+const BUILD = "38"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -119,6 +119,22 @@ function pageReader(){
     return Promise.race([t, F(u, {credentials: 'include', headers: Object.assign({'Accept': 'application/json'}, window.__cvHdr || {})})
       .then(function(r){ if (!r.ok) throw new Error('the server answered ' + r.status); return r.json(); })]); }
   function pick(o, re){ for (var k in o) if (re.test(k) && o[k] != null && typeof o[k] !== 'object' && String(o[k]) !== '') return o[k]; return null; }
+  // The aircraft on a flight, wherever Crew Access keeps it (for example aircraftType, equipment.type, tailNumber, aircraft.registration).
+  function aircraft(a){
+    var o = {}, seen = 0;
+    (function walk(x, path, d){
+      if (!x || typeof x !== 'object' || d > 3 || seen++ > 400) return;
+      Object.keys(x).forEach(function(k){
+        if (/crew|training|pairing|hotel|document/i.test(k)) return;
+        var v = x[k], p = path ? path + '.' + k : k;
+        if (v && typeof v === 'object' && !Array.isArray(v)) return walk(v, p, d + 1);
+        if (v == null || typeof v === 'object' || String(v) === '' || String(v).length > 14) return;
+        if (!o.reg && /regist|tail/i.test(k)) o.reg = String(v);
+        else if (!o.ac && ((/aircraft|equip|fleet/i.test(p) && /(type|model|code)$/i.test(k)) || /^ac(Type|SubType|Model)$/.test(k) || /^(aircraft|equipment)$/i.test(k))) o.ac = String(v);
+      });
+    })(a, '', 0);
+    return o;
+  }
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   function pilotRank(c){ return /COCKPIT|FLIGHT.?DECK|PILOT/i.test(String(c.crewType || '') + ' ' + String(c.crewCategory || '')) || /^(CP|CAPT?|FO|SFO|JFO|TRI|TRE|LTC|DE|CDR|SCDR|CMDR)$/i.test(String(c.actingRankCode || (c.crewMember && c.crewMember.rankCode) || '')); }
   var me = '';
@@ -149,13 +165,17 @@ function pageReader(){
       out.base = Object.keys(bases).sort(function(x, y){ return bases[y] - bases[x]; })[0] || (b.profile && b.profile.crewBases && b.profile.crewBases.currentCrewBase && b.profile.crewBases.currentCrewBase.baseCode) || null;
       Object.keys(A).forEach(function(k){ var a = A[k], K = a.flightKey || {};
         if (a.canceled) return;                                    // cancelled flights are left out
-        out.acts.push({fk: K.flightNumber ? {date: K.flightDate, dep: K.schDepartureTime, arr: K.schArrivalTime} : null, type: a.activityTypeCode, act: a.activityType, sub: a.activitySubType, desc: a.activityTypeDescription, from: a.startAirportCode, to: a.endAirportCode, pos: a.position,
+        var ac = K.flightNumber || pick(a, /flight.?(number|no|num)$/i) ? aircraft(a) : {};
+        out.acts.push({ac: ac.ac, reg: ac.reg, fk: K.flightNumber ? {date: K.flightDate, dep: K.schDepartureTime, arr: K.schArrivalTime} : null, type: a.activityTypeCode, act: a.activityType, sub: a.activitySubType, desc: a.activityTypeDescription, from: a.startAirportCode, to: a.endAirportCode, pos: a.position,
           s: a.scheduledStartDateTime, e: a.scheduledEndDateTime, sl: a.scheduledStartDateTimeLocal, el: a.scheduledEndDateTimeLocal, as: a.startTime, ae: a.endTime,
           fn: K.flightNumber || pick(a, /flight.?(number|no|num)$/i), al: K.airlineCode || pick(a, /airline.?(code|designator)/i), leg: K.legSequenceNumber || pick(a, /legSeq/i),
           from2: K.departureAirportCode, to2: K.arrivalAirportCode, tr: (a.trainings || []).map(function(t){ return {code: t.trainingCode || t.code, role: (t.trainingDetails && t.trainingDetails.trainingRole) || t.role || ''}; })}); });
       var fl = out.acts.filter(function(a){ return a.fn && a.from && a.to && a.s && a.e; }), n = 0;
       if (window.__cvOnActs) window.__cvOnActs(out, fl);   // iPhone shortcut: hand the duties over at once
       send({k: 'step', v: 'Read ' + out.acts.length + ' activities (' + fl.length + ' flights, ' + fl.filter(function(a){ return (a.tr || []).length; }).length + ' with training). Fetching the crew…'});
+      var withAc = fl.filter(function(a){ return a.ac || a.reg; }).length, k0 = Object.keys(A).map(function(k){ return A[k]; }).find(function(a){ return a.flightKey; });
+      // Field names only (never their values), so the aircraft fields can be found if Crew Access names them differently.
+      send({k: 'step', v: 'Aircraft type or registration found for ' + withAc + ' of ' + fl.length + ' flights' + (withAc || !k0 ? '' : '. A flight\'s fields: ' + Object.keys(k0).join(', '))});
       var next = function(){ var a = fl[n++]; if (!a) return Promise.resolve();
         return crewFor(a).then(function(c){ if (c) a.crew = c; }).catch(function(){}).then(function(){ if (window.__cvOnCrew) window.__cvOnCrew(out, fl); }).then(next); };
       var par = []; for (var pi = 0; pi < (window.__cvPar || 4); pi++) par.push(next());
