@@ -417,8 +417,10 @@ function download(){
     const bytes = buildPDF(list, list[0].d, list[list.length - 1].d), name = `Logbook ${list[0].d} to ${list[list.length - 1].d}.pdf`;
     msg.textContent = `Logbook made: ${list.length} sectors, ${hm(list.reduce((a, f) => a + f.m, 0))} hours.`;
     // Android app: handed to the phone's Share menu (save to Files or Drive, WhatsApp, email).
-    if (window.CVNative && window.CVNative.sharePdf){ let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-      window.CVNative.sharePdf(btoa(s), name); return; }
+    const C = window.Capacitor;
+    if (C && C.isNativePlatform && C.isNativePlatform()){ let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+      const args = {b64: btoa(s), name}, p = C.Plugins && C.Plugins.CVFiles ? C.Plugins.CVFiles.sharePdf(args) : C.nativePromise("CVFiles", "sharePdf", args);
+      Promise.resolve(p).catch(err => { msg.textContent = "Could not share the logbook. " + (err && err.message || ""); }); return; }
     const blob = new Blob([bytes], {type: "application/pdf"}), file = typeof File === "function" ? new File([blob], name, {type: "application/pdf"}) : null;
     // Phones: the Share sheet (Save to Files, AirDrop, WhatsApp, Mail). Computers: an ordinary download.
     if (file && matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files: [file]})){
