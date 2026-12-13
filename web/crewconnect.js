@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "40"; // the build number, filled in when the app is built
+const BUILD = "41"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -438,6 +438,7 @@ function syncScript(){
 function addWeb(){
   if (native() || !window.__cvTestWeb || $("cvt-card")) return;
   const at = document.querySelector("#imp .imp-actions"); if (!at) return;
+  if (indigo()){ addWebICrew(at); return; }
   const card = document.createElement("div");
   card.id = "cvt-card"; card.className = "cvt-card";
   card.innerHTML = `<b>Sync from Crew Access on iPhone</b> <small class="foot">build ${BUILD}</small>
@@ -487,7 +488,7 @@ function addWeb(){
       ? "Imported your duties from Crew Access: " + fl + " flights, plus simulator and other duties" + (cr ? " (pilots so far on " + cr + ")" : "") + ". The pilots' names were still being fetched: run CrewVault Sync again from Safari, then tap Paste again. (A Wait step in the shortcut does this by itself: see the set-up steps.)"
       : "Imported your roster from Crew Access: " + fl + " flights" + (cr ? ", with the pilots on " + cr : "") + ", plus simulator and other duties. Check them below.");
     window.__roster.loadCAE(v);
-    try { navigator.clipboard.writeText(""); } catch(e){}   // the crew list doesn't stay on the clipboard
+    try { navigator.clipboard.writeText("").catch(() => {}); } catch(e){}   // the crew list doesn't stay on the clipboard
     setTimeout(() => { const r = $("rmsg"); if (r) r.scrollIntoView({block: "center", behavior: "smooth"}); }, 900);
   };
   $("cvt-paste").addEventListener("click", () => {
@@ -498,6 +499,38 @@ function addWeb(){
     setTimeout(box, 4000);
     try { navigator.clipboard.readText().then(t => { got = true; take(t); }, box); } catch(e){ box(); } });
   $("cvt-pastebox").addEventListener("input", e => { const t = e.target.value; if (t.length > 8) take(t); else if (t.length) msg("That's too short to be a Crew Access sync. Run CrewVault Sync from Safari's Share button first."); });
+}
+// iPhone, IndiGo: Safari can't be read by a web page, so the pilot copies the iCrew roster page and pastes it here.
+// It is read on the phone like Paste roster; nothing is sent anywhere.
+function addWebICrew(at){
+  const card = document.createElement("div");
+  card.id = "cvt-card"; card.className = "cvt-card";
+  card.innerHTML = `<b>Import from iCrew on iPhone</b> <small class="foot">build ${BUILD}</small>
+    <p class="foot">For IndiGo pilots. Your ID and password stay with IndiGo: CrewVault Test never sees them. The roster you copy is read on this phone only.</p>
+    <ol class="foot cvt-steps">
+      <li>Tap <b>Open iCrew in Safari</b> and sign in. Open your roster (the month view with flight numbers and times).</li>
+      <li>Touch and hold the roster text, tap <b>Select All</b>, then <b>Copy</b>.</li>
+      <li>Come back here and tap <b>Paste from iCrew</b>.</li>
+    </ol>
+    <button type="button" class="btn-primary" id="cvt-paste">Paste from iCrew</button>
+    <button type="button" class="btn-tinted" id="cvt-safari">Open iCrew in Safari</button>
+    <p class="foot" id="cvt-msg" role="status" hidden></p>
+    <textarea id="cvt-pastebox" class="foot" rows="3" placeholder="If Paste doesn't work: touch and hold here, tap Paste" hidden></textarea>`;
+  at.parentNode.insertBefore(card, at);
+  $("cvt-safari").addEventListener("click", () => { window.open(get(), "_blank"); });
+  const take = text => { text = String(text || "");
+    if (!text.trim()){ msg("The clipboard is empty. In iCrew, select all of your roster and copy it first."); return; }
+    const n = flightsIn(text);
+    if (!n){ msg("No flights found in what you copied. Open your roster in iCrew (the view with flight numbers, stations and times), select all, copy, and tap Paste again."); return; }
+    $("cvt-pastebox").hidden = true; $("cvt-pastebox").value = "";
+    msg("Imported " + n + " flights from iCrew. Check them below."); window.__roster.loadText(text);
+    try { navigator.clipboard.writeText("").catch(() => {}); } catch(e){}
+    setTimeout(() => { const r = $("rmsg"); if (r) r.scrollIntoView({block: "center", behavior: "smooth"}); }, 900); };
+  $("cvt-paste").addEventListener("click", () => {
+    let got = false; const box = () => { if (got) return; $("cvt-pastebox").hidden = false; msg("Touch and hold the box below, then tap Paste."); };
+    msg("Reading the clipboard… If a small Paste button appears, tap it."); setTimeout(box, 4000);
+    try { navigator.clipboard.readText().then(t => { got = true; take(t); }, box); } catch(e){ box(); } });
+  $("cvt-pastebox").addEventListener("input", e => { if (e.target.value.length > 20) take(e.target.value); });
 }
 // First open of the test app: after the airline, ask the rank, then Line Captain or Trainer (Senior Commander, Commander).
 // The answers are set with the app's own rank and role buttons, so everything else follows as if chosen in Settings.
@@ -566,10 +599,10 @@ function start(){
   document.documentElement.classList.add("cvt");
   try { localStorage.setItem("cv-test-noreport", "1"); } catch(e){} // test app: no error reports
   const b = document.createElement("div"); b.className = "cvt-banner"; b.textContent = "CrewVault TEST " + (web ? "web app" : "app (Android)") + " · build " + BUILD + " · not a release"; document.body.prepend(b);
-  if (web) addWeb(); else { add(); // the sign-in card follows the airline: iCrew for IndiGo, Crew Access for the others
-    let was = indigo(); const redo = () => { if (indigo() === was) return; was = indigo(); const c = $("cvt-card"); if (c) c.remove(); add(); };
-    document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(redo, 0); }, true);
-    document.addEventListener("click", () => setTimeout(redo, 50), true); }
+  const put = web ? addWeb : add; put(); // the card follows the airline: iCrew for IndiGo, Crew Access for the others
+  let was = indigo(); const redo = () => { if (indigo() === was) return; was = indigo(); const c = $("cvt-card"); if (c) c.remove(); put(); };
+  document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(redo, 0); }, true);
+  document.addEventListener("click", () => setTimeout(redo, 50), true);
   onboard();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

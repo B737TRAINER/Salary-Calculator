@@ -136,14 +136,30 @@ function setAirline(a){
   if (window.toast) toast(isContract() ? `${AIRLINES[a]} selected. Add your pay items on the Calculator page.` : `${AIRLINES[a]} selected.`);
 }
 
+// Air India / Air India Express pilots who switch to their own contract start from the built-in figures for their rank,
+// so they only change what differs. (Training pay and the international allowance have no item here: add them if needed.)
+function builtInItems(){
+  const E = window.Engine, k = raw("aix-rank") || "sc", RK = E && E.RANKS && E.RANKS[k]; if (!RK) return null;
+  const R = RK.rates, r = Math.round;
+  return [{label: "Fixed pay (includes the first 40 block hours)", kind: "month", amt: r(RK.base)},
+    {label: "Flying allowance 40–70 hrs", kind: "hour", amt: R[1], from: "40", to: "70"},
+    {label: "Flying allowance 70–80 hrs", kind: "hour", amt: R[2], from: "70", to: "80"},
+    {label: "Flying allowance 80–90 hrs", kind: "hour", amt: R[3], from: "80", to: "90"},
+    {label: "Flying allowance above 90 hrs", kind: "hour", amt: R[4], from: "90", to: ""},
+    {label: "SOD (per hour)", kind: "duty", amt: r(R[0] * 0.65)},
+    {label: "Layover allowance", kind: "night", amt: RK.lay},
+    {label: "PF contribution", kind: "deduct", amt: r(RK.pfm)},
+    {label: "Gratuity contribution", kind: "deduct", amt: r(RK.grm)}].map(x => Object.assign({id: uid(), from: "", to: ""}, x, {amt: String(x.amt)}));
+}
 function setOwn(v){
+  if (v && !con.items.length){ const it = builtInItems(); if (it){ con.items = it; con.tax = "33"; save(); renderEditor(); renderResult(); } }
   try { v ? localStorage.setItem(OWN, "1") : localStorage.removeItem(OWN); } catch(e){}
   applyMode(); window.__roster?.render?.(); document.dispatchEvent(new Event("cv-paymode"));
 }
 // From an imported roster: block hours, sectors and layover nights. (Duty hours are left as typed.)
 function fromRoster(s){
   const two = n => String(n).padStart(2, "0"), t = m => m ? `${Math.floor(m / 60)}:${two(m % 60)}` : "0";
-  mon.bh = t(s.block); mon.sec = String(s.flights || 0); mon.lay = String((s.lay || 0) + Math.ceil(s.intl || 0)); save(); renderEditor(); renderResult();
+  mon.bh = t(s.block); mon.sec = String(s.flights || 0); if (BUILT_IN.includes(airline) && s.sod) mon.duty = t(s.sod); // SOD hours, for the SOD item mon.lay = String((s.lay || 0) + Math.ceil(s.intl || 0)); save(); renderEditor(); renderResult();
 }
 
 // ---------- First launch: ask once ----------
