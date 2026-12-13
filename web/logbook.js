@@ -180,9 +180,11 @@ function nightMins(f, t, ms, mins){
 }
 const captainRank = () => { try { return /^(sc|cmdr)$/.test(localStorage.getItem("aix-rank") || "sc"); } catch(e){ return true; } };
 const trainer = () => !window.isTrainer || window.isTrainer();
-const CAPT = /^(CP|CA|CAPT|CMD|PIC|SC|CDR|TRI|TRE|LTC)$/i, FO = /^(FO|SFO|JFO|TFO|P2|FP|COP)$/i;
+// Seat or rank as rosters show it: "CP", "FO", or from Crew Access's own data "SCDR · PIC", "SFO".
+const CAPT = /^(CP|CA|CAPT|CMD|PIC|SC|CDR|SCDR|CMDR|TRI|TRE|LTC|SLTC|DE)\b/i, FO = /^(FO|SFO|JFO|TFO|P2|FP|COP|SO)\b/i;
 const nameOf = n => { n = String(n || ""); const i = n.indexOf(","); n = i < 0 ? n : n.slice(i + 1) + " " + n.slice(0, i);
   return n.replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s'-])\S/g, c => c.toUpperCase()); };
+const OBS = /^(OB|OBS|OBSERVER)\b/i;
 function rosterSectors(){
   let h = []; try { h = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   const now = Date.now(), out = [];
@@ -192,13 +194,20 @@ function rosterSectors(){
     const rt = /^([A-Z0-9]{3})[–-]([A-Z0-9]{3})$/.exec(e.route || ""); if (!rt) continue;
     const st = new Date(e.start || e.date); if (isNaN(st) || +st > now) continue;
     const en = new Date(+st + e.mins * 6e4), u = d => `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    const asPIC = CAPT.test(e.role || "") || (FO.test(e.role || "") && e.instr) || (!e.role && captainRank());
-    const ck = ((e.crew && e.crew.cockpit) || []).filter(c => !c.dh);
-    const other = ck.find(c => asPIC ? FO.test(c.pos || "") : CAPT.test(c.pos || ""));
+    const ck = ((e.crew && e.crew.cockpit) || []).filter(c => !c.dh && c.name);
+    const self = ck.find(c => c.me), others = self ? ck.filter(c => !c.me) : ck; // "me" is known from a Crew Access sign-in
+    if (OBS.test(e.role || "") || (self && OBS.test(self.pos || ""))) continue; // observer (OB) sectors aren't logged
+    const pic = ck.find(c => c.pic || /\bPIC\b/.test(c.pos || ""));
+    let asPIC = CAPT.test(e.role || "") || (FO.test(e.role || "") && e.instr) || (!e.role && captainRank());
+    if (pic && self) asPIC = pic === self; // Crew Access says who was pilot in command
+    const other = asPIC ? others.find(c => c !== pic && FO.test(c.pos || "")) || others.find(c => c !== pic && !CAPT.test(c.pos || "")) || (self ? others.find(c => c !== pic) : null)
+                        : (pic && pic !== self ? pic : null) || others.find(c => CAPT.test(c.pos || ""));
+    const sidOf = c => c ? String(c.sid || c.staff || "") : "";
     const n = nightMins(rt[1], rt[2], +st, e.mins);
     out.push({d: `${st.getUTCFullYear()}-${pad(st.getUTCMonth() + 1)}-${pad(st.getUTCDate())}`, t: e.ac || defType(), r: e.reg || "", f: rt[1], to: rt[2], s: u(st), e: u(en),
       m: e.mins, n, pic: asPIC ? e.mins : 0, sic: asPIC ? 0 : e.mins, p1: 0, ut: 0, ins: e.instr && trainer() ? e.mins : 0, ifa: 0, ifs: 0,
-      pn: asPIC ? "Self" : other ? nameOf(other.name) : "", cn: asPIC ? (other ? nameOf(other.name) : "") : "Self", no: e.name || "", src: "roster"});
+      pn: asPIC ? "Self" : other ? nameOf(other.name) : "", cn: asPIC ? (other ? nameOf(other.name) : "") : "Self", os: sidOf(other), no: e.name || "", src: "roster",
+      crew: ck.map(c => ({pos: c.pos || "", name: nameOf(c.name), sid: sidOf(c), me: !!c.me}))});
   }
   return out;
 }
@@ -225,6 +234,8 @@ function sectors(){
 }
 
 // ---- Screen ----
+// The other pilot on a sector, with their SAP ID when known.
+const withWho = f => { const n = f.pn && f.pn !== "Self" ? f.pn : f.cn && f.cn !== "Self" ? f.cn : ""; return n ? "with " + n + (f.os ? ` (${f.os})` : "") : ""; };
 const ymdNow = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 const mLabel = k => { const [y, m] = k.split("-"); return `${MON[+m - 1]} ${y}`; };
 const day = d => { const [y, m, da] = d.split("-"); return `${+da} ${MON[+m - 1]}`; };
@@ -257,7 +268,7 @@ function render(){
     const l = months.get(k), parts = [["Night", S(l, "n")], ["PIC", S(l, "pic")], ["Co-pilot", S(l, "sic")], ["P1 U/S", S(l, "p1")], ["Instructional", S(l, "ins")], ["Instrument", S(l, "ifa")]].filter(p => p[1]);
     return head + `<details class="lb-m" data-m="${k}"><summary class="row"><span class="row-main"><span>${mLabel(k)}</span><small>${l.length} ${l.length === 1 ? "sector" : "sectors"}${parts.length ? " · " + parts.map(p => `${p[0]} ${hm(p[1])}`).join(" · ") : ""}</small></span><b class="num">${hm(S(l, "m"))}</b></summary>
       <table class="lb-t"><thead><tr><th>Date</th><th>Route · UTC</th><th>Aircraft</th><th class="n">Hours</th></tr></thead><tbody>${l.map(f =>
-        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small></td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}</td></tr>`).join("")}</tbody></table></details>`;
+        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small>${withWho(f) ? `<br><small class="lb-who">${esc(withWho(f))}</small>` : ""}</td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}</td></tr>`).join("")}</tbody></table></details>`;
   }).join("") + "</div>";
   $("lb-when").textContent = `${fl.length} sectors from ${day(fl[0].d)} ${fl[0].d.slice(0, 4)} to ${day(fl[fl.length - 1].d)} ${fl[fl.length - 1].d.slice(0, 4)}` +
     (nR ? (nR === fl.length ? ", from your saved roster." : `, ${nR} of them from your saved roster.`) : ".");
@@ -319,6 +330,7 @@ function hoursOf(f){
   return o;
 }
 const hmz = m => m ? hm(m) : "";
+const withSid = (n, f) => n && n !== "Self" && f.os ? `${n} (${f.os})` : n || "";
 function buildPDF(list, from, to){
   const P = PDF(), X0 = 36, TW = 770, TOP = 46, R1 = 22, R2 = 30, RH = 26, FH = 24;
   const made = new Date().toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
@@ -358,7 +370,7 @@ function buildPDF(list, from, to){
       P.line(X0, yRows, X0 + TW, yRows, 1);
       for (let r = 1; r <= 12; r++) P.line(X0, yRows + r * RH, X0 + TW, yRows + r * RH, r === 12 ? 1.2 : .5);
       rows.forEach((f, r) => { const y = yRows + r * RH + RH / 2;
-        [MON[+f.d.slice(5, 7) - 1], String(+f.d.slice(8, 10)), f.t, f.r, f.pn || (f.pic ? "Self" : ""), f.cn || (!f.pic && f.sic ? "Self" : ""), f.f, f.to, f.s, f.e]
+        [MON[+f.d.slice(5, 7) - 1], String(+f.d.slice(8, 10)), f.t, f.r, withSid(f.pn, f) || (f.pic ? "Self" : ""), withSid(f.cn, f) || (!f.pic && f.sic ? "Self" : ""), f.f, f.to, f.s, f.e]
           .forEach((v, j) => P.text(v, lx[j], y, LC[j][1], 8)); });
       P.line(lx[6], yFoot, lx[6], yEnd);
       ["Total This Page ->", "Amount Forwarded ->", "Totals To Date ->"].forEach((t, k) => { if (k) P.line(lx[6], yFoot + k * FH, X0 + TW, yFoot + k * FH); P.text(t, lx[6], yFoot + k * FH + FH / 2, X0 + TW - lx[6], 9, {al: "l"}); });
@@ -440,6 +452,8 @@ function openEdit(k){
   const was = f.orig ? f.orig.n : f.n;
   $("lb-ed-note").textContent = (f.src === "roster" ? `Worked out from the route and times: ${hm(was)} night.` : `In your logbook: ${hm(was)} night.`) + ` Night can't be more than the block time (${hm(f.m)}).`;
   $("lb-ed-undo").hidden = !Object.keys(o).length;
+  const cr = f.crew || [];
+  $("lb-ed-crew").innerHTML = cr.length ? `<h3 class="fd-h">Pilots on this flight</h3>` + cr.map(c => `<div class="fd-row"><span>${esc(c.pos)}</span><b>${esc(c.me ? "You" : c.name)}${c.sid ? `<small class="lb-sid">SAP ${esc(c.sid)}</small>` : ""}</b></div>`).join("") : "";
   $("lb-ed").showModal();
 }
 function saveEdit(){

@@ -628,3 +628,9 @@ dialog.lb-ed .lb-ed-note{text-align:left;margin:8px 4px 12px}
 dialog.lb-ed .lb-ed-btns{margin:0}
 dialog.lb-ed .lb-ed-btns .btn-tinted{margin-top:0}
 dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
+.lb-t .lb-who{color:var(--text2)}
+.lb-ed-crew{margin:10px 0 0}
+.lb-ed-crew .fd-row b{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.lb-sid{color:var(--text2);font-weight:400;font-size:.78rem}
+.lb-t .lb-who{white-space:normal;display:inline-block;max-width:10em}
+.fd-sid{color:var(--text2);font-weight:400}

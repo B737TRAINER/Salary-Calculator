@@ -320,7 +320,7 @@ function parseCAE(d){
       const f = {kind: "flight", name: String(a.al || "IX") + String(a.fn).replace(/^0+/, ""), route: a.from + "–" + a.to, stn: a.from, start: st, arr: en,
         date: utcDay(st), mins: Math.round((en - st) / 60000), role: dh ? "DHP" : roleOf(a.pos), instr, trn: codes.length > 0, codes, cat: "block", time};
       if (a.ac || a.reg){ const ai = acInfo(`Aircraft: ${a.ac || ""} Reg: ${a.reg || ""}`); if (ai.ac || a.ac) f.ac = ai.ac || String(a.ac); if (ai.reg || a.reg) f.reg = ai.reg || String(a.reg).toUpperCase(); }
-      if (a.crew && a.crew.length) f.crew = {cockpit: a.crew.map(c => ({pos: (c.rank || "") + (c.pic ? " · PIC" : ""), name: c.name || "", staff: c.staff || ""}))};
+      if (a.crew && a.crew.length) f.crew = {cockpit: a.crew.map(c => Object.assign({pos: (c.rank || "") + (c.pic ? " · PIC" : ""), name: c.name || "", staff: c.staff || ""}, c.pic ? {pic: true} : {}, c.me ? {me: true} : {}))};
       ev.push(f); continue; }
     if (!type && /CHECK/.test(all)) continue;
     const offWord = /^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE|PRIV)\b|LEAVE/.test(type) ? "Leave" : /SBY|STBY|STANDBY|RESERVE|^RES$|^RSV/.test(type) ? "Standby" : /OFF\b|^OFF|^DO$|W-?OFF/.test(type) ? "Off" : null;
@@ -588,6 +588,59 @@ function parseAR(lines){
   return ev;
 }
 
+// Other crew portals (IndiGo iCrew and similar AIMS-style pages): the page's text is read line by line.
+// A flight is a line with a flight number, two stations and two times, in any of the usual layouts:
+//   "13Dec 6E 2133 DEL 0545 BOM 0800", "6E2133 DEL-BOM 05:45-08:00", "Sun 13 Dec 2026  6E 2133  DEL 05:45  BOM 08:00".
+// The date is taken from the line, or from the last date line above it. Times are the local clock (as wall()),
+// or UTC when written with Z/UTC. Only flights are read: other duties stay as they are on the portal.
+const STOPW = new Set("MON TUE WED THU FRI SAT SUN JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC UTC GMT LCL STD STA ATD ATA ETD ETA DEP ARR BLK OFF DHD POS REP RPT SBY AVL CRW FLT TBC TBA AND THE FOR VIA ACT LOC IST".split(" "));
+// Clock offsets (minutes from UTC, standard time) of stations abroad that Indian airlines fly to; any other
+// station is read as Indian time, the nearest guess for a flight from India.
+const ABROAD = {}; [[0, "LHR MAN LGW"], [60, "AMS CDG FRA"], [120, "ATH"], [180, "DOH KWI BAH DMM JED RUH MED IST SAW NBO"],
+  [240, "DXB AUH SHJ MCT RKT TBS"], [270, "KBL"], [300, "MLE TAS ALA"], [345, "KTM"], [360, "DAC"], [390, "RGN"], [420, "BKK HKT DMK CGK HAN SGN"],
+  [480, "SIN KUL PEN DPS HKG"], [540, "NRT ICN"]].forEach(([m, l]) => l.split(" ").forEach(c => ABROAD[c] = m));
+function parseLoose(lines){
+  const ev = [], now = new Date(), M3 = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  let year = null; for (const l of lines){ const y = l.match(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s\-\/]*(20\d{2})\b/i); if (y){ year = +y[1]; break; } }
+  const fixY = (d, m, y) => { if (y != null) return y < 100 ? 2000 + y : y;
+    let Y = year || now.getFullYear(); const t = new Date(Y, m, d); if (!year && t - now > 200 * DAY) Y--; return Y; };
+  const dateIn = l => { let m = l.match(/\b(\d{1,2})[\s\-\/]?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[\s\-\/,]*(\d{4}|\d{2}(?!\d|:)))?/i);
+    if (m){ const mo = M3[m[2].toLowerCase()]; return new Date(fixY(+m[1], mo, m[3] != null ? +m[3] : null), mo, +m[1]); }
+    m = l.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d{2})\b/); if (m && +m[2] <= 12) return new Date(+m[3], +m[2] - 1, +m[1]);
+    m = l.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    return null; };
+  let date = null;
+  for (const raw of lines){
+    const l = raw.replace(/[–—−]/g, "-"), d = dateIn(l);
+    const fm = l.match(/\b(?:DH\s*)?((?:6E|[A-Z]\d|\d[A-Z]|[A-Z]{2})\s?\d{1,4}[A-Z]?)\b/);
+    if (d) date = d;
+    if (!date || !fm || !/^(?:6E|[A-Z]\d|\d[A-Z]|[A-Z]{2})\s?\d/.test(fm[1])) continue;
+    if (STOPW.has(fm[1].slice(0, 3).toUpperCase()) && /^[A-Z]{3}$/.test(fm[1].slice(0, 3))) continue;
+    // drop the date and flight number, then read the stations and times in order
+    let rest = l.slice(fm.index + fm[0].length);
+    const stn = [], tm = [];
+    const re = /\b([A-Z]{3})\b|\b(\d{1,2}):(\d{2})(?:\s*([zZ]|UTC))?|\b([01]\d|2[0-3])([0-5]\d)(?:\s*([zZ]|UTC))?(?!\d)/g; let m;
+    while ((m = re.exec(rest))){ if (m[1]){ if (!STOPW.has(m[1])) stn.push(m[1]); }
+      else if (m[2] != null){ if (+m[2] < 24) tm.push({h:+m[2], mi:+m[3], z:!!m[4]}); }
+      else tm.push({h:+m[5], mi:+m[6], z:!!m[7]}); }
+    if (stn.length < 2 || tm.length < 2 || stn[0] === stn[1]) continue;
+    const [a, b] = tm, Y = date.getFullYear(), Mo = date.getMonth(), D = date.getDate();
+    const s0 = a.h * 60 + a.mi, e0 = b.h * 60 + b.mi, utc = a.z || /\bUTC\b|\(Z\)/i.test(l);
+    const at = (t, s, plus) => new Date(Date.UTC(Y, Mo, D + plus, t.h, t.mi) - (utc ? 0 : s in ABROAD ? ABROAD[s] : 330) * 60000);
+    const start = at(a, stn[0], 0); let arr = at(b, stn[1], 0); if (arr <= start) arr = at(b, stn[1], 1);
+    const mins = Math.round((arr - start) / 60000); if (mins < 15 || mins > 18 * 60) continue;
+    const dh = /^DH/.test(fm[0]) || /\b(DHP|DHD|DH|DEADHEAD|POSITIONING|POS)\b/i.test(l);
+    const name = fm[1].replace(/\s/g, "");
+    if (ev.some(e => e.name === name && +e.start === +start)) continue;
+    const e = {date: utcDay(start), start, arr, kind:"flight", name, route: stn[0] + "–" + stn[1], role: dh ? "DHP" : "", mins, instr:false, codes:[], stn: stn[0], cat:"block",
+      time: `${String(a.h).padStart(2,"0")}:${String(a.mi).padStart(2,"0")}–${String(b.h).padStart(2,"0")}:${String(b.mi).padStart(2,"0")}`};
+    Object.assign(e, acInfo(l, true)); ev.push(e);
+  }
+  ev.sort((a, b) => +a.date - +b.date); ev.forEach((e, i) => e.id = i);
+  ev.source = "portal";
+  return ev;
+}
+
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const hm = m => { m = Math.round(m); return `${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}`; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -801,12 +854,15 @@ function loadText(text){
     $("rlinkuse").onclick = () => { $("imp-close").click(); location.hash = "settings"; showLink(true);
       setTimeout(() => { $("rlink").value = t; $("set-link").open = true; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); if (window.toast) toast("Check the link, then tap Save link."); }, 350); };
     return; }
-  if (!/\d{1,2}:\d{2}/.test(t)){ // no times at all: something else was on the clipboard
+  const loose = () => parseLoose(text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").trim()).filter(Boolean)).length;
+  if (!/\d{1,2}:\d{2}/.test(t) && !loose()){ // no times at all: something else was on the clipboard
     hid("rpbox", false);
     $("rmsg").textContent = "What you copied doesn't look like a roster: it has no flight or duty times. Open the Schedule Summary in Crew Access, select all of it, copy, and paste it in the box above.";
     return; }
   const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
-  events = rules(/AirRoster/.test(text) ? parseAR(lines) : parse(lines)); finish(lines, "paste");
+  let ev = /AirRoster/.test(text) ? parseAR(lines) : parse(lines);
+  if (!ev.some(e => e.kind === "flight")){ const lo = parseLoose(lines); if (lo.length) ev = lo; } // another portal's layout (IndiGo iCrew…)
+  events = rules(ev); finish(lines, "paste");
 }
 
 function toCalc(s){
@@ -949,7 +1005,7 @@ function flightDetail(e){
   h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   // Crew Access lists "LAST, FIRST": show "First Last"
-  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.staff ? ` <small class="fd-staff">SAP ID ${esc(c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
+  const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}${c.staff ? ` <small class="fd-staff">SAP ID ${esc(c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
   const pilots = (e.crew && e.crew.cockpit) || [];
   if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
@@ -1064,6 +1120,6 @@ $("rv-clear").addEventListener("click", () => {
   view();
 });
 
-window.__roster = {loadCAE, parseCAE, parse, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines};
+window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();

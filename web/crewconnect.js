@@ -8,12 +8,17 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "39"; // the build number, filled in when the app is built
+const BUILD = "40"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
+// IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
+const ICREW_KEY = "cvt-icrew-url", ICREW_URL = "https://icrew.goindigo.in/ecrew";
+const ICREW = /^https:\/\/([a-z0-9-]+\.)*goindigo\.in\//i;
+const indigo = () => { try { return (window.__contract && window.__contract.airline && window.__contract.airline()) === "indigo"; } catch(e){ return false; } };
+const P = () => indigo() ? {name: "iCrew", key: ICREW_KEY, def: ICREW_URL, re: ICREW, site: "…goindigo.in"} : {name: "Crew Access", key: KEY, def: DEFAULT_URL, re: CAE, site: "…flightservices.cae.com"};
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const get = () => { try { return localStorage.getItem(KEY) || DEFAULT_URL; } catch(e){ return DEFAULT_URL; } };
-const put = v => { try { localStorage.setItem(KEY, v); } catch(e){} };
+const get = () => { const p = P(); try { return localStorage.getItem(p.key) || p.def; } catch(e){ return p.def; } };
+const put = v => { try { localStorage.setItem(P().key, v); } catch(e){} };
 const msg = t => { const el = $("cvt-msg"); el.textContent = t; el.hidden = !t; };
 
 // What runs inside the Crew Access page. Results come back through the browser's message channel
@@ -155,8 +160,14 @@ function pageReader(){
       j.crewOnFlightList.forEach(function(c){ var m = c.crewMember || {};
         if (me && String(m.staffNumber) === String(me) && (c.trainings || []).length && !(a.tr || []).length)
           a.tr = c.trainings.map(function(t){ return {code: t.code || t.trainingCode, role: t.role || ''}; }); });
+      // The aircraft (type, registration) usually comes with the flight's crew details, not the month's data.
+      if (!a.ac || !a.reg){ var x = aircraft(j); if (!a.ac && x.ac) a.ac = x.ac; if (!a.reg && x.reg) a.reg = x.reg;
+        if (!x.ac && !x.reg && !window.__cvAcKeys){ window.__cvAcKeys = 1; var ks = []; (function list(o, p, d){ if (!o || typeof o !== 'object' || d > 2) return;
+          Object.keys(o).forEach(function(k){ if (/crew/i.test(k)) return; ks.push(p + k); if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) list(o[k], p + k + '.', d + 1); }); })(j, '', 0);
+          send({k: 'step', v: 'No aircraft in the crew details. Their fields: ' + ks.slice(0, 60).join(', ')}); } }
       return j.crewOnFlightList.filter(pilotRank).map(function(c){ var m = c.crewMember || {};
-        return {name: m.preferredName || ((m.firstName || '') + ' ' + (m.lastName || '')).trim(), rank: c.actingRankCode || m.rankCode || '', staff: m.staffNumber || '', pic: !!c.pilotInCommand}; }); });
+        return {name: m.preferredName || ((m.firstName || '') + ' ' + (m.lastName || '')).trim(), rank: c.actingRankCode || m.rankCode || '', staff: m.staffNumber || '', pic: !!c.pilotInCommand,
+          me: !!me && String(m.staffNumber) === String(me)}; }); });
   }
   window.__cvReadCAE = function(){
     get('/rest/batch?includeUnpublished=true').then(function(b){
@@ -183,11 +194,51 @@ function pageReader(){
       var cap = new Promise(function(ok){ setTimeout(ok, 90000); });   // at most 90 s for the crew
       return Promise.race([all, cap]).then(function(){
         var got = fl.filter(function(a){ return a.crew; }).length, w = Object.keys(why).map(function(k){ return k + ' ×' + why[k]; }).join(', ');
-        send({k: 'step', v: 'Crew found for ' + got + ' of ' + fl.length + ' flights' + (w ? ' (crew requests that failed: ' + w + ')' : '')});
+        send({k: 'step', v: 'Crew found for ' + got + ' of ' + fl.length + ' flights' + (w ? ' (crew requests that failed: ' + w + ')' : '') + '. Aircraft found for ' + fl.filter(function(a){ return a.ac || a.reg; }).length});
         send({k: 'step', v: 'Headers reused from Crew Access: ' + (Object.keys(window.__cvHdr || {}).join(', ') || 'none')});
         send({k: 'cae', v: out}); });
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
+}
+// What runs inside IndiGo iCrew pages. It never runs on a sign-in page (any page with a password box, or a
+// login/auth address) and never on another site. It reads only what the roster page shows, the way Paste roster does,
+// and sends the app the layout of the page's tables with every value masked (letters become A, digits 9), so the
+// reading can be fitted to iCrew. Your ID and password are never touched.
+function icrewScript(){
+  if (!/(^|\.)goindigo\.in$/i.test(location.hostname) || !document.body) return;
+  function send(o){ try { var c = window.cordova_iab || (window.webkit && webkit.messageHandlers && webkit.messageHandlers.cordova_iab); if (c) c.postMessage(JSON.stringify(o)); } catch(e){} }
+  var docs = []; (function all(d){ try { if (!d || !d.body) return; docs.push(d); var f = d.querySelectorAll('iframe,frame'); for (var i = 0; i < f.length; i++){ try { all(f[i].contentDocument); } catch(e){} } } catch(e){} })(document);
+  var signin = /\/(auth|login|logon|signin|sso|saml|oauth|adfs)/i.test(location.pathname) || docs.some(function(d){ return !!d.querySelector('input[type=password]'); });
+  var old = document.getElementById('cv-imp');
+  if (signin){ if (old) old.remove(); return; }
+  if (!window.__cvBlobs){ window.__cvBlobs = {}; var mk = URL.createObjectURL;
+    URL.createObjectURL = function(o){ var u = mk.apply(URL, arguments); try { if (o instanceof Blob) window.__cvBlobs[u] = o; } catch(e){} return u; }; }
+  function text(){ return docs.map(function(d){ var b = d.getElementById('cv-imp'), n = d.getElementById('cv-note');
+    if (b) b.style.display = 'none'; if (n) n.style.display = 'none'; var t = d.body.innerText;
+    if (b) b.style.display = ''; if (n) n.style.display = ''; return t; }).join('\n'); }
+  var mask = function(v){ return String(v).replace(/\s+/g, ' ').trim().replace(/\p{L}/gu, 'A').replace(/\p{N}/gu, '9').slice(0, 24); };
+  // The page's layout, masked: column headings (short headings only, digits masked; anything like a name is masked)
+  // and two rows of each table with every letter and digit masked.
+  var shape = []; docs.forEach(function(d){ var tb = d.querySelectorAll('table'); for (var i = 0; i < tb.length && shape.length < 8; i++){ var t = tb[i];
+    if (t.querySelector('table') || t.rows.length < 2) continue;
+    var hd = Array.prototype.map.call(t.querySelectorAll('th'), function(c){ var x = c.innerText.replace(/\s+/g, ' ').trim();
+      return x.length <= 18 && !/\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(x) ? x.replace(/\d/g, '9') : mask(x); }).slice(0, 30);
+    var rows = []; for (var r = 0; r < t.rows.length && rows.length < 2; r++){ var cs = t.rows[r].cells; if (!cs.length || t.rows[r].querySelector('th')) continue;
+      rows.push(Array.prototype.map.call(cs, function(c){ return mask(c.innerText); }).slice(0, 30).join(' | ')); }
+    shape.push('table ' + t.rows.length + ' rows' + (hd.length ? '\n  headings: ' + hd.join(' | ') : '') + (rows.length ? '\n  ' + rows.join('\n  ') : '')); } });
+  var all = text(), lines = all.split(/\n/).map(mask).filter(function(x){ return /9:99|9999/.test(x); }).slice(0, 6);
+  var sh = location.pathname.split('/').map(function(g){ return /\d/.test(g) || g.length > 24 ? mask(g) : g; }).join('/') + '\n' + (shape.join('\n') || 'no tables')
+    + (lines.length ? '\nlines with times:\n  ' + lines.join('\n  ') : '');
+  if (sh !== window.__cvShape){ window.__cvShape = sh; send({k: 'shape', v: sh}); }
+  if (!old && /\d{1,2}:?\d{2}/.test(all)){
+    var b = document.createElement('button'); b.id = 'cv-imp'; b.type = 'button';
+    b.textContent = '⬇  Import this roster to CrewVault';
+    b.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;bottom:18px;padding:15px 12px;border:0;border-radius:14px;background:#0062d1;color:#fff;font:600 16px/1.2 system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.35)';
+    b.onclick = function(){ b.textContent = 'Reading the roster…'; send({k: 'tap', v: text()});
+      setTimeout(function(){ b.textContent = '⬇  Import this roster to CrewVault'; }, 6000); };
+    document.body.appendChild(b); }
+  // Flights on the page: sent once (and again only if it changes) for the app to check.
+  if (all !== window.__cvLast && /\d{1,2}:?\d{2}/.test(all) && /\b[A-Z]{3}\b/.test(all)){ window.__cvLast = all; send({k: 'peek', v: all}); }
 }
 function pageFetch(url, name){
   function send(o){ try { var c = window.cordova_iab || (window.webkit && webkit.messageHandlers && webkit.messageHandlers.cordova_iab); if (c) c.postMessage(JSON.stringify(o)); } catch(e){} }
@@ -210,9 +261,10 @@ const call = (fn, ...args) => "(" + fn.toString() + ")(" + args.map(a => JSON.st
 
 // Does this text hold flights? The same reading as Paste roster, without changing anything on the page.
 function flightsIn(text){
-  if (!/\d{1,2}:\d{2}/.test(text) || !/\b[A-Z]{3}\s*[-–]\s*[A-Z]{3}\b/.test(text)) return 0;
-  try { const lines = text.replace(/ /g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[–—−]/g, "-").trim()).filter(Boolean);
-    return window.__roster.parse(lines).filter(e => e.kind === "flight").length; } catch(e){ return 0; }
+  if (!/\d{1,2}:?\d{2}/.test(text)) return 0;
+  try { const lines = text.replace(/\u00a0/g, " ").split(/\r?\n/).map(l => l.replace(/[\t ]+/g, " ").replace(/[\u2013\u2014\u2212]/g, "-").trim()).filter(Boolean);
+    const n = /\b[A-Z]{3}\s*-\s*[A-Z]{3}\b/.test(lines.join("\n")) ? window.__roster.parse(lines).filter(e => e.kind === "flight").length : 0;
+    return n || (indigo() ? window.__roster.parseLoose(lines).length : 0); } catch(e){ return 0; }
 }
 let ref = null, timer = null, done = false, log = [], apis = {}, learn = false;
 const learn0 = () => !!($("cvt-learn") && $("cvt-learn").checked);
@@ -233,18 +285,20 @@ const note = t => run(call(pageNote, t));
 function finish(t){ done = true; clearInterval(timer); timer = null; try { ref.close(); } catch(e){} msg(t || "");
   setTimeout(() => { const r = $("rmsg"); if (r) r.scrollIntoView({block: "center", behavior: "smooth"}); }, 1200); }
 function open(){
+  const p = P(), ic = p.name === "iCrew";
   let url = $("cvt-url").value.trim();
-  if (!url){ msg("Type the Crew Access address you use to see your roster in a browser, then tap Open."); $("cvt-url").focus(); return; }
+  if (!url){ msg("Type the " + p.name + " address you use to see your roster in a browser, then tap Open."); $("cvt-url").focus(); return; }
   if (!/^https:\/\//i.test(url)) url = "https://" + url.replace(/^[a-z]+:\/\//i, "");
-  if (!CAE.test(url)){ msg("Only Crew Access addresses (…flightservices.cae.com) can be opened here."); return; }
+  if (!p.re.test(url)){ msg("Only " + p.name + " addresses (" + p.site + ") can be opened here."); return; }
   put(url); $("cvt-url").value = url;
   const IAB = window.cordova && window.cordova.InAppBrowser;
   if (!IAB){ msg("The sign-in browser isn't available in this build."); return; }
-  done = false; log = []; step("Build " + BUILD + (learn0() ? ", learning mode" : "") + ": opened Crew Access");
-  msg("Sign in on the airline page. CrewVault Test then reads your duties, training and the pilots on each flight by itself, and closes Crew Access when it's done (it can take a minute).");
+  done = false; log = []; step("Build " + BUILD + (learn0() ? ", learning mode" : "") + ": opened " + p.name);
+  msg(ic ? "Sign in to iCrew, then open your roster. CrewVault Test reads the flights from the page by itself and closes iCrew when it's done. If it doesn't, tap Import this roster at the bottom of the page."
+    : "Sign in on the airline page. CrewVault Test then reads your duties, training and the pilots on each flight by itself, and closes Crew Access when it's done (it can take a minute).");
   ref = IAB.open(url, "_blank", "location=yes,hideurlbar=no,toolbar=yes,toolbarcolor=#0b1220,closebuttoncolor=#ffffff,closebuttoncaption=Close,navigationbuttoncolor=#ffffff,clearcache=no,clearsessioncache=no,hardwareback=yes,zoom=no,useWideViewPort=yes,footer=no");
   learn = !!($("cvt-learn") && $("cvt-learn").checked); apis = {}; const ap = $("cvt-api"); if (ap) ap.textContent = "";
-  const scan = () => { if (!done){ if (learn) run("window.__cvLearn=1;window.__cvLearnOnly=1"); run(call(pageReader)); run(call(pageScript)); } };
+  const scan = () => { if (!done && ic){ run(call(icrewScript)); return; } if (!done){ if (learn) run("window.__cvLearn=1;window.__cvLearnOnly=1"); run(call(pageReader)); run(call(pageScript)); } };
   // A page that fails to load (often the phone's network not finding the address for a moment) is tried again,
   // up to 3 times, a few seconds apart. Only https pages are retried.
   let tries = 0;
@@ -259,6 +313,9 @@ function open(){
     if (d.k === "api"){ if (apis[d.v] === d.s) return; apis[d.v] = d.s; const el = $("cvt-api");
       if (el){ el.textContent = Object.entries(apis).map(([u, sh]) => "▸ " + u + "\n" + sh).join("\n\n"); el.closest("details").hidden = false; }
       step("Recorded: " + d.v); return; }
+    if (d.k === "shape"){ if (apis["iCrew page"] === d.v) return; apis["iCrew page"] = d.v; const el = $("cvt-api");
+      if (el){ el.textContent = Object.entries(apis).map(([u, sh]) => "▸ " + u + "\n" + sh).join("\n\n"); el.closest("details").hidden = false; }
+      step("iCrew page layout recorded (values masked)"); return; }
     if (d.k === "cae"){ const v = d.v || {}, acts = (v.acts || []).length, fl = (v.acts || []).filter(a => a.fn).length, cr = (v.acts || []).filter(a => a.crew).length;
       step("Crew Access data received: " + acts + " activities, " + fl + " flights, crew for " + cr);
       if (!acts || !fl){ step((acts ? "No flights recognised in it" : "No activities in it") + ": using the calendar PDF instead"); run("window.__cvCAEfail=1"); return; }
@@ -273,16 +330,17 @@ function open(){
       setTimeout(() => { const b = $("rsync"); if (b) b.click(); }, 400);  // and fetched now, shown here
       return; }
     if (d.k === "peek"){ const n = flightsIn(String(d.v || "")); step("Page with times read: " + n + " flights found");
-      if (n > 0){ const t = d.v; finish("Imported " + n + " flights from the Crew Access page. Check them below."); window.__roster.loadText(t); } }
+      if (n > 0){ const t = d.v; finish("Imported " + n + " flights from the " + p.name + " page. Check them below."); window.__roster.loadText(t); } }
     else if (d.k === "tap"){ const t = String(d.v || ""), n = flightsIn(t); step("Import tapped: " + n + " flights found");
-      if (n > 0){ finish("Imported " + n + " flights from the Crew Access page. Check them below."); window.__roster.loadText(t); }
-      else note("No flight list on this page. Open the Schedule Summary, or tap the download (↓) button, and it will be imported."); }
+      if (n > 0){ finish("Imported " + n + " flights from the " + p.name + " page. Check them below."); window.__roster.loadText(t); }
+      else { note(ic ? "No flights found on this page. Open your roster (the month or schedule view with flight numbers and times) and tap Import again." : "No flight list on this page. Open the Schedule Summary, or tap the download (↓) button, and it will be imported.");
+        if (ic) step("Import tapped, but the page layout wasn't recognised: send the Details to the developer"); } }
     else if (d.k === "file"){ const b64 = d.b64 || "", size = Math.floor(b64.length * 3 / 4), kind = b64 ? kindOf(b64, d.mime) : "an empty file";
       step("Download received: " + (kind === "pdf" ? "PDF" : kind === "ics" ? "calendar file" : kind) + ", " + kb(size));
       if (kind !== "pdf" && kind !== "ics"){
-        note("Crew Access's download was " + kind + " (" + kb(size) + "), not a PDF or calendar file. Try another download option, or open the Schedule Summary.");
-        msg("Crew Access's download was " + kind + ", not a PDF or calendar file."); return; }
-      finish("Received your roster from Crew Access (" + (kind === "pdf" ? "PDF" : "calendar file") + ", " + kb(size) + "). The result is below.");
+        note(p.name + "'s download was " + kind + " (" + kb(size) + "), not a PDF or calendar file. Try another download option, or open the Schedule Summary.");
+        msg(p.name + "'s download was " + kind + ", not a PDF or calendar file."); return; }
+      finish("Received your roster from " + p.name + " (" + (kind === "pdf" ? "PDF" : "calendar file") + ", " + kb(size) + "). The result is below.");
       window.__cvShare({b64, name: d.name || "roster", mime: d.mime || ""}); }
     else if (d.k === "fileerr"){ step("Download couldn't be read: " + d.v); note("Couldn't read the downloaded file (" + d.v + "). Open the Schedule Summary instead, or try again."); }
   };
@@ -291,21 +349,32 @@ function open(){
   ref.addEventListener("customscheme", e => { const h = e && e.url; if (h && /^webcals?:/i.test(h)) onMsg({data: {k: "cal", v: h}}); });
   ref.addEventListener("download", e => { if (done || !e || !e.url) return;
     const u = e.url, name = ((e.contentDisposition || "").match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i) || [])[1] || "roster";
-    if (!/^(blob:|data:|https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\/)/i.test(u)){ note("That download isn't from Crew Access, so it wasn't read."); return; }
+    if (!/^(blob:|data:)/i.test(u) && !p.re.test(u)){ note("That download isn't from " + p.name + ", so it wasn't read."); return; }
     step("Download started: " + (/^blob:/.test(u) ? "made in the page" : /^data:/.test(u) ? "data" : host(u)) + (e.mimetype ? ", " + e.mimetype : ""));
     note("Reading the downloaded roster…"); run(call(pageFetch, u, decodeURIComponent(name)));
   });
   ref.addEventListener("exit", () => { clearInterval(timer); timer = null; ref = null;
-    if (!done){ step("Crew Access closed"); msg("Crew Access was closed before a roster was imported. What happened is listed under Details: a screenshot of it helps fix this."); } });
+    if (!done){ step(p.name + " closed"); msg(p.name + " was closed before a roster was imported. What happened is listed under Details: a screenshot of it helps fix this."); } });
   clearInterval(timer); timer = setInterval(scan, 1500);
 }
 
 function add(){
   if (!native() || $("cvt-card")) return;
   const at = document.querySelector("#imp .imp-actions"); if (!at) return;
+  const p = P(), ic = p.name === "iCrew";
   const card = document.createElement("div");
   card.id = "cvt-card"; card.className = "cvt-card";
-  card.innerHTML = `<b>Sign in to Crew Access on this phone</b>
+  card.innerHTML = ic ? `<b>Sign in to iCrew on this phone</b>
+    <p class="foot">For IndiGo pilots. Opens IndiGo's own iCrew sign-in page here. Your ID and password go only to IndiGo: CrewVault Test never sees or keeps them. Once you're signed in, open your roster: CrewVault Test reads the flights on that page, on this phone, and imports them. Nothing is sent anywhere.</p>
+    <label class="foot" for="cvt-url">iCrew address</label>
+    <input id="cvt-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+    <button type="button" class="btn-primary" id="cvt-open">Open iCrew</button>
+    <button type="button" class="btn-plain" id="cvt-chrome">Sign-in page not showing? Open in Chrome instead</button>
+    <p class="foot" id="cvt-msg" role="status" hidden></p>
+    <details class="foot" hidden><summary>Details</summary><pre id="cvt-log" style="white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;margin:6px 0 0"></pre>
+      <pre id="cvt-api" style="white-space:pre-wrap;word-break:break-all;font:11px/1.35 ui-monospace,monospace;margin:8px 0 0;max-height:50vh;overflow:auto"></pre>
+      <button type="button" class="btn-plain" id="cvt-copy" style="margin-top:8px">Copy details</button></details>`
+  : `<b>Sign in to Crew Access on this phone</b>
     <p class="foot">Opens your airline's own sign-in page here. Your ID, password and Authenticator approval go only to the airline: CrewVault Test never sees or keeps them. Once you're signed in, CrewVault Test finds your Crew Access calendar link and saves it on this phone. From then on your roster updates by itself every time you open the app, with no need to sign in again.</p>
     <label class="foot" for="cvt-url">Crew Access address</label>
     <input id="cvt-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
@@ -318,17 +387,18 @@ function add(){
       <button type="button" class="btn-plain" id="cvt-copy" style="margin-top:8px">Copy details</button></details>`;
   at.parentNode.insertBefore(card, at);
   $("cvt-url").value = get();
-  try { if (localStorage.getItem("srcdr-callink")) msg("Your calendar link is saved: your roster updates by itself each time you open the app. Open Crew Access only if the link stops working."); } catch(e){}
+  try { if (!ic && localStorage.getItem("srcdr-callink")) msg("Your calendar link is saved: your roster updates by itself each time you open the app. Open Crew Access only if the link stops working."); } catch(e){}
   $("cvt-open").addEventListener("click", open);
   $("cvt-copy").addEventListener("click", () => { const t = $("cvt-log").textContent + "\n\n" + $("cvt-api").textContent;
     const done2 = () => { if (window.toast) toast("Details copied. Paste them in your message to the developer."); };
     try { navigator.clipboard.writeText(t).then(done2, () => { fallback(); }); } catch(e){ fallback(); }
     function fallback(){ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done2(); } catch(e){} ta.remove(); } });
   $("cvt-chrome").addEventListener("click", () => { // the phone's own browser: no automatic import there
-    const IAB = window.cordova && window.cordova.InAppBrowser; const url = $("cvt-url").value.trim() || DEFAULT_URL;
-    if (!CAE.test(url)){ msg("Only Crew Access addresses (…flightservices.cae.com) can be opened here."); return; }
+    const IAB = window.cordova && window.cordova.InAppBrowser; const url = $("cvt-url").value.trim() || p.def;
+    if (!p.re.test(url)){ msg("Only " + p.name + " addresses (" + p.site + ") can be opened here."); return; }
     if (IAB) IAB.open(url, "_system");
-    msg("Crew Access opened in Chrome. Sign in there, download your Schedule Summary PDF or calendar file, then come back and tap Choose file. (The automatic import works only inside this app.)"); });
+    msg(ic ? "iCrew opened in Chrome. Sign in there, save or export your roster (PDF or calendar file) if iCrew offers it, then come back and tap Choose file. (The automatic import works only inside this app.)"
+      : "Crew Access opened in Chrome. Sign in there, download your Schedule Summary PDF or calendar file, then come back and tap Choose file. (The automatic import works only inside this app.)"); });
 }
 // iPhone (CrewVault Test web app): a web page can't open Crew Access and read it, so an Apple Shortcut does it.
 // The "CrewVault Sync" shortcut runs this script in Safari, on the Crew Access page the pilot is signed in to,
@@ -496,7 +566,11 @@ function start(){
   document.documentElement.classList.add("cvt");
   try { localStorage.setItem("cv-test-noreport", "1"); } catch(e){} // test app: no error reports
   const b = document.createElement("div"); b.className = "cvt-banner"; b.textContent = "CrewVault TEST " + (web ? "web app" : "app (Android)") + " · build " + BUILD + " · not a release"; document.body.prepend(b);
-  if (web) addWeb(); else add(); onboard();
+  if (web) addWeb(); else { add(); // the sign-in card follows the airline: iCrew for IndiGo, Crew Access for the others
+    let was = indigo(); const redo = () => { if (indigo() === was) return; was = indigo(); const c = $("cvt-card"); if (c) c.remove(); add(); };
+    document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(redo, 0); }, true);
+    document.addEventListener("click", () => setTimeout(redo, 50), true); }
+  onboard();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
