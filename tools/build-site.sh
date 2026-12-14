@@ -2,6 +2,8 @@
 # Collects the CrewVault website into _site: the app's files, plus the CrewVault Test web copy
 # (from the android-test branch) under crewvault-test/. Used by GitHub Pages (.github/workflows/deploy.yml)
 # and by Cloudflare Pages (crewvault.pages.dev: build command "sh tools/build-site.sh", output directory "_site").
+# Cloudflare only rebuilds when main changes: after a new test build lands on android-test, push main (or retry
+# the latest deployment in Cloudflare) so crewvault.pages.dev/crewvault-test picks it up.
 set -e
 rm -rf _site && mkdir -p _site
 cp -R index.html report.js roster.js profile.js fixedblock.js engine.js app.js app.css festive.js festive.css \
