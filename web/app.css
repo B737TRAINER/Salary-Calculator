@@ -638,3 +638,4 @@ dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
 .mv2-paste textarea{font:inherit;font-size:.85rem;color:inherit;background:var(--card);border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:10px}
 .al-btns .mv2-al{background:none;font-weight:500;font-size:.9rem;color:var(--text2);text-decoration:underline}
 .mv-card p.mv2-end{margin:-4px 0 10px;color:#c2410c;font-weight:600;font-size:.88rem}
+.mv-card p.mv2-link{margin:-4px 0 10px;font-weight:600;color:inherit}.mv-card p.mv2-link a{color:var(--accent,#0a84ff);text-decoration:underline}
