@@ -34,6 +34,10 @@ function card(title, text, buttons){
   buttons.forEach(([label, fn, plain]) => { const b = document.createElement("button"); b.type = "button"; b.className = plain ? "pill" : "btn-tinted";
     b.textContent = label; b.addEventListener("click", fn); box.appendChild(b); });
   if (location.hostname === OLD){ // the old address closes: say when, on every card there
+    const l = document.createElement("p"); l.className = "mv2-link"; l.innerHTML = "New link: <a></a>";
+    const href = l.querySelector("a"); href.href = NEW; href.target = "_blank"; href.rel = "noopener"; href.textContent = NEW.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    href.addEventListener("click", e => { if (ios && alone){ e.preventDefault(); location.href = "x-safari-" + NEW; } });
+    c.querySelector("div").insertBefore(l, box);
     const n = document.createElement("p"); n.className = "mv2-end"; n.textContent = endNote(); c.querySelector("div").insertBefore(n, box); }
   c.hidden = false; return c;
 }
@@ -57,12 +61,12 @@ function oldSide(){
     open(NEW + "?moved=1#" + data.replace(/\+/g, "-").replace(/\//g, "_")); later();
   };
   const later = () => card("Your data is on its way", ios && alone
-      ? `Safari is opening ${name}: tap Share, then Add to Home Screen. Open the new CrewVault icon and tap Restore my data. Then delete this old icon.`
-      : `Open CrewVault at ${name} and add it to your home screen from there. Then delete this old icon. Your data here stays as it is.`,
+      ? `Safari is opening the new link: tap Share, then Add to Home Screen. Open the new CrewVault icon and tap Restore my data. Then delete this old icon.`
+      : `Open the new link and add it to your home screen from there. Then delete this old icon. Your data here stays as it is.`,
     [["Open " + name, () => open(NEW)], ["Move again", move, true]]);
-  if (!had){ card("CrewVault has moved", `CrewVault now lives at ${name}. Open it there and add it to your home screen.`, [["Open " + name, () => open(NEW)]]); return; }
+  if (!had){ card("CrewVault has moved", `Open the new link and add it to your home screen.`, [["Open " + name, () => open(NEW)]]); return; }
   if (raw("cv-move-sent")){ later(); return; }
-  card("CrewVault has moved", `CrewVault now lives at ${name}. Move my data takes your rosters, logbook, contract, history and settings across. Nothing is uploaded: it goes from this phone to this phone.`,
+  card("CrewVault has moved", `Move my data takes your rosters, logbook, contract, history and settings across. Nothing is uploaded: it goes from this phone to this phone.`,
     [["Move my data", move]]);
 }
 
