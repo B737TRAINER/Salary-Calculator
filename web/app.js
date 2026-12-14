@@ -91,7 +91,8 @@ function route(){
   if (ALIAS[v]){ history.replaceState(null, "", "#" + ALIAS[v]); v = ALIAS[v]; }
   if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
-  for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  for (const a of qa("[data-nav]")) a.dataset.nav.split(" ").includes(v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  if (v === "calc" || v === "breakdown") for (const a of qa('[data-nav="calc breakdown"]')) a.href = "#" + v; // the Salary tab opens the side used last
   document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",settings:"set"}[v]}`).textContent + " · CrewVault Test";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
@@ -461,6 +462,8 @@ $("p-use").addEventListener("click", () => { vals[rank].bh = hhmm(planH); persis
 $("p-target").addEventListener("input", () => { store.rawSet("aix-target", $("p-target").value); renderTarget(); });
 new ResizeObserver(() => { if (!$("p-body").hidden) renderPlanner(); }).observe($("p-chart"));
 // History
+// Salary tab: Calculator | Breakdown switch at the top of both pages
+for (const sg of qa(".sal-tabs")) sg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.getAttribute("aria-checked") === "true") return; haptic(); go(b.dataset.go); });
 $("hist-tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.t === histTab) return; haptic(); histTab = b.dataset.t; renderHistory(); });
 $("hist-fy").addEventListener("change", e => { histFY = +e.target.value; renderHistory(); });
 $("hist-add").addEventListener("click", addToHistory); $("bd-hist").addEventListener("click", addToHistory);

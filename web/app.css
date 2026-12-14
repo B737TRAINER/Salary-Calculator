@@ -69,7 +69,7 @@ h1{font-family:var(--font-d);font-size:2.05rem;line-height:1.1;font-weight:700;l
 .foot.top{margin:0 0 14px}
 
 /* ---------- Tab bar (phone) ---------- */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);
   padding:6px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
   background:var(--chrome);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep-strong)}
 .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;text-decoration:none;color:var(--text3);font-size:.62rem;font-weight:500;border-radius:10px}
@@ -272,6 +272,7 @@ h1{font-family:var(--font-d);font-size:2.05rem;line-height:1.1;font-weight:700;l
 
 /* ---------- History ---------- */
 #hist-tabs{margin-bottom:18px}
+.sal-tabs{margin-bottom:18px}
 .hist-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:16px}
 .hist-top .btn-tinted{min-height:50px;padding:0 16px}
 @media (max-width:480px){.hist-top{grid-template-columns:minmax(0,1fr)}}
