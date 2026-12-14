@@ -1132,11 +1132,18 @@ window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericI
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 
-// "Open Crew Access" on the Roster tab: Akasa Air has its own Crew Access address; Air India, Air India Express and IndiGo keep theirs.
+// "Open Crew Access" on the Roster tab: Akasa Air has its own Crew Access address, IndiGo uses iCrew;
+// Air India and Air India Express keep the usual Crew Access address.
 (() => {
   const a = document.getElementById("rcrew"); if (!a) return;
-  const usual = a.href, AKASA = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-qp.crew.flightservices.cae.com";
-  const set = () => { let al = ""; try { al = window.__contract.airline(); } catch(e){} a.href = al === "akasa" ? AKASA : usual; };
-  set(); a.addEventListener("click", set); // checked again on each tap, in case the airline was changed
-  document.addEventListener("change", e => { if (e.target && e.target.id === "airline") set(); }, true);
+  const note = document.querySelector(".crew-note"), usualNote = note ? note.textContent : "";
+  const usual = a.href, AKASA = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-qp.crew.flightservices.cae.com",
+    ICREW = "https://icrew.goindigo.in/ecrew";
+  const label = t => { a.firstChild.nodeValue = t + " "; };
+  const set = () => { let al = ""; try { al = window.__contract.airline(); } catch(e){}
+    if (al === "indigo") { a.href = ICREW; label("Open iCrew");
+      if (note) note.textContent = "Opens iCrew in its own tab. Sign in there to see your roster. Your sign-in stays on IndiGo's site: CrewVault can't see it."; }
+    else { a.href = al === "akasa" ? AKASA : usual; label("Open Crew Access"); if (note) note.textContent = usualNote; } };
+  set(); document.addEventListener("click", set, true); // checked again on each tap, in case the airline was changed
+  document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(set, 0); }, true); // after the app has saved the new airline
 })();
