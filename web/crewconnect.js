@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "41"; // the build number, filled in when the app is built
+const BUILD = "42"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -548,6 +548,7 @@ function ask(title, text, opts, done){
 const CON_RANKS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 function onboard(){
   try { if (localStorage.getItem("cvt-onboarded")) return; } catch(e){}
+  if (/[?&](restore|add|moved)=1/.test(location.search)) return; // moving from the old address: the restored data brings these answers
   const C = window.__contract || {};
   const airline = () => C.airline ? C.airline() || "aix" : "aix";
   const builtIn = () => C.builtIn ? C.builtIn(airline()) : airline() === "aix" || airline() === "ai";
@@ -571,6 +572,7 @@ function onboard(){
         if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
   };
   const go = () => {
+    if (window.__cvRestoring) return; // restoring from the old address instead
     if (!builtIn()){ // Akasa, IndiGo, Others: pay comes from My contract; the rank is kept for reference
       ask("What's your rank?", "You can change it later in Settings.", CON_RANKS.map(([v, label]) => ({label, v})), k => {
         try { localStorage.setItem("cvt-con-rank", k); } catch(e){}

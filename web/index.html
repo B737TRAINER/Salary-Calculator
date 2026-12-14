@@ -568,6 +568,7 @@
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>try{if(window.Capacitor)localStorage.setItem("cv-test-noreport","1")}catch(e){}</script>
+<script src="move.js"></script>
 <script src="report.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
