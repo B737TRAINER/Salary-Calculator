@@ -504,7 +504,8 @@ renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
 const APP_VERSION = 53; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v49"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const TEST_BUILD = "54"; // the test build number, filled in when the app is built (Android build and web copy)
+const VERSION_NAME = "Test build " + (/^\d+$/.test(TEST_BUILD) ? TEST_BUILD : "dev"); // the same name as the banner and the web copy's sw.js
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
