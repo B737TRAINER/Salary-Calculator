@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "50"; // the build number, filled in when the app is built
+const BUILD = "51"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -646,6 +646,27 @@ function onboard(){
   const al = $("al-dlg");
   if (al && al.open) al.addEventListener("close", () => setTimeout(go, 250), {once: true}); else setTimeout(go, 400);
 }
+// Android test app: a newer test build on crewvault.pages.dev? Say so on Home, with a Download button.
+// (An APK installed by hand is never updated by the phone itself.) Only the build number is fetched: nothing is sent.
+const APK_URL = "https://crewvault.pages.dev/CrewVault-Test.apk", BUILD_URL = "https://crewvault.pages.dev/crewvault-test/build.json";
+function updateCheck(){
+  if (!/^\d+$/.test(BUILD) || window.__cvUpdShown) return;
+  fetch(BUILD_URL + "?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => {
+    const n = j && +j.build; if (!n || n <= +BUILD || $("cvt-upd")) return;
+    try { if (sessionStorage.getItem("cvt-upd-later") === String(n)) return; } catch(e){}
+    window.__cvUpdShown = 1;
+    const c = document.createElement("div"); c.id = "cvt-upd"; c.className = "card mv-card"; c.setAttribute("role", "status");
+    c.innerHTML = `<img src="cv-icon-180.png" width="52" height="52" alt=""><div><b></b><p></p><div class="mv-btns">
+      <button type="button" class="btn-tinted" id="cvt-upd-go">Download build ${n}</button><button type="button" class="pill" id="cvt-upd-x">Later</button></div></div>`;
+    c.querySelector("b").textContent = "New test build " + n + " available";
+    c.querySelector("p").textContent = "You have build " + BUILD + ". Download the new one, then tap Install when Android asks. Your data stays as it is.";
+    const home = $("v-home"); if (!home) return; const at = home.querySelector(".card"); if (at && at.parentNode) at.parentNode.insertBefore(c, at); else home.prepend(c);
+    $("cvt-upd-go").addEventListener("click", () => { const IAB = window.cordova && window.cordova.InAppBrowser;
+      if (IAB) IAB.open(APK_URL, "_system"); else window.open(APK_URL, "_blank");
+      c.querySelector("p").textContent = "The download opened in your browser. When it finishes, open it and tap Install (allow installing from the browser if Android asks)."; });
+    $("cvt-upd-x").addEventListener("click", () => { try { sessionStorage.setItem("cvt-upd-later", String(n)); } catch(e){} c.remove(); });
+  }).catch(() => {}); // offline: try again next time
+}
 function start(){
   const web = !native() && !!window.__cvTestWeb; // the CrewVault Test web copy (iPhone / browser)
   if (!native() && !web) return;
@@ -657,6 +678,7 @@ function start(){
   document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(redo, 0); }, true);
   document.addEventListener("click", () => setTimeout(redo, 50), true);
   onboard();
+  if (!web){ updateCheck(); document.addEventListener("visibilitychange", () => { if (!document.hidden) updateCheck(); }); }
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
