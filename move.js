@@ -33,7 +33,16 @@ function card(title, text, buttons){
   const box = c.querySelector(".mv-btns");
   buttons.forEach(([label, fn, plain]) => { const b = document.createElement("button"); b.type = "button"; b.className = plain ? "pill" : "btn-tinted";
     b.textContent = label; b.addEventListener("click", fn); box.appendChild(b); });
+  if (location.hostname === OLD){ // the old address closes: say when, on every card there
+    const n = document.createElement("p"); n.className = "mv2-end"; n.textContent = endNote(); c.querySelector("div").insertBefore(n, box); }
   c.hidden = false; return c;
+}
+const END = new Date(window.__cvMoveEnd || "2026-12-21T00:00:00+05:30"); // 7 days after the move notice went out
+function endNote(){
+  const days = Math.ceil((END - Date.now()) / 864e5), on = END.toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "Asia/Kolkata"});
+  return days > 1 ? `This old link will stop working in ${days} days (on ${on}). Move your data before then.`
+    : days === 1 ? `This old link will stop working tomorrow (${on}). Move your data now.`
+    : "This old link is closing. Move your data now.";
 }
 const close = () => { const c = $("mv2-card"); if (c) c.remove(); };
 
