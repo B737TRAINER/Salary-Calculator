@@ -579,7 +579,7 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
 // Moving to a new home-screen icon. iPhone keeps the name and icon a home-screen app had when it was
 // added, and each icon has its own storage, so the data is copied from the old icon and pasted into the new one.
 (() => {
-  const MINE = k => /^(aix-|srcdr)/.test(k) && !/^aix-mv-/.test(k);
+  const MINE = k => /^(aix-|srcdr|cv-|sr-)/.test(k) && !/^(aix-mv-|cv-move|cv-page-reload-)/.test(k); // every saved item, logbook included
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const alone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   const keys = () => { const a = []; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (MINE(k)) a.push(k); } } catch(e){} return a; };
@@ -590,7 +590,7 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
     const o = unpack(t); if (!o){ toast("That isn't CrewVault data. Copy it again from the old icon."); return; }
     const ks = Object.keys(o).filter(k => MINE(k) && typeof o[k] === "string");
     if (!ks.length){ toast("The copied data is empty."); return; }
-    if (keys().some(k => k !== "aix-theme") && !confirm("Replace the data in this icon with the copied data?")) return;
+    if (keys().some(k => !/^(aix-(theme|festive)|cv-last-ver)$/.test(k)) && !confirm("Replace the data in this icon with the copied data?")) return;
     keys().forEach(k => store.del(k)); ks.forEach(k => store.rawSet(k, o[k])); store.rawSet("aix-mv-new", "1"); store.rawSet("aix-mv-done", "1");
     toast("Data loaded. Restarting…"); setTimeout(() => location.reload(), 700);
   };
@@ -607,7 +607,7 @@ window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; //
   const show = (title, msg, btn, later) => { t.textContent = title; m.textContent = msg; go.textContent = btn; go.hidden = !btn; x.textContent = later || ""; x.hidden = !later; card.hidden = false; };
   const hide = () => { card.hidden = true; };
   const SITE = location.origin + location.pathname.replace(/[^/]*$/, "");
-  const hasData = keys().some(k => k !== "aix-theme");
+  const hasData = keys().some(k => !/^(aix-(theme|festive)|cv-last-ver)$/.test(k));
   if (!alone){
     // Safari, opened from the old icon's Update now.
     if (!/[?&]add=1/.test(location.search)) return;
