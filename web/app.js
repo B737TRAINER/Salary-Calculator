@@ -503,8 +503,9 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 53; // keep the same as the version in sw.js; used only to spot updates
-const TEST_BUILD = "54"; // the test build number, filled in when the app is built (Android build and web copy)
+const TEST_BUILD = "55"; // the test build number, filled in when the app is built (Android build and web copy)
+// The test build number is the version: the web copy's sw.js reports the same number, so every new build is offered as an update.
+const APP_VERSION = /^\d+$/.test(TEST_BUILD) ? +TEST_BUILD : 0;
 const VERSION_NAME = "Test build " + (/^\d+$/.test(TEST_BUILD) ? TEST_BUILD : "dev"); // the same name as the banner and the web copy's sw.js
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
@@ -536,6 +537,7 @@ function applyUpdate(){
   setTimeout(() => location.reload(), 4000); // in case the switch-over isn't reported
 }
 async function checkUpdate(manual){
+  if (!swReg && window.__cvNativeCheck) return window.__cvNativeCheck(manual); // Android test app: compares with the newest test build
   if (!swReg){ if (manual) toast(navigator.onLine === false ? "You're offline" : "Updates aren't available in this browser"); return; }
   if (manual){ $("ver-state").textContent = "Checking for updates…"; updHidden = false; }
   try { await swReg.update(); } catch(e){}
@@ -545,7 +547,7 @@ if ("serviceWorker" in navigator){
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (wantReload) location.reload(); });
   addEventListener("load", async () => {
     try { swReg = await navigator.serviceWorker.register("sw.js"); } catch(e){ swReg = null; }
-    if (!swReg){ $("ver-state").textContent = "Updates aren't available in this browser."; return; }
+    if (!swReg){ if (window.__cvNativeCheck) window.__cvNativeCheck(false); else $("ver-state").textContent = "Updates aren't available in this browser."; return; }
     swReg.addEventListener("updatefound", () => { const w = swReg.installing; if (!w) return;
       $("ver-state").textContent = "Downloading an update…";
       w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) onWaiting(w); else if (w.state === "activated" || w.state === "redundant") showUpdate(); }); });
@@ -553,7 +555,7 @@ if ("serviceWorker" in navigator){
   });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
   setInterval(() => checkUpdate(false), 30 * 60000);
-} else $("ver-state").textContent = "Updates aren't available in this browser.";
+} else setTimeout(() => { if (window.__cvNativeCheck) window.__cvNativeCheck(false); else $("ver-state").textContent = "Updates aren't available in this browser."; }, 0);
 $("upd-go").addEventListener("click", applyUpdate);
 $("ver-go").addEventListener("click", applyUpdate);
 $("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });

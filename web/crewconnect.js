@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "54"; // the build number, filled in when the app is built
+const BUILD = "55"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -649,10 +649,17 @@ function onboard(){
 // Android test app: a newer test build on crewvault.pages.dev? Say so on Home, with a Download button.
 // (An APK installed by hand is never updated by the phone itself.) Only the build number is fetched: nothing is sent.
 const APK_URL = "https://crewvault.pages.dev/CrewVault-Test.apk", BUILD_URL = "https://crewvault.pages.dev/crewvault-test/build.json";
-function updateCheck(){
-  if (!/^\d+$/.test(BUILD) || window.__cvUpdShown) return;
+function updateCheck(manual){
+  if (!/^\d+$/.test(BUILD)) return;
+  const say = t => { const v = $("ver-state"); if (v) v.textContent = t; };
+  if (manual) say("Checking for updates…");
   fetch(BUILD_URL + "?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => {
-    const n = j && +j.build; if (!n || n <= +BUILD || $("cvt-upd")) return;
+    const n = j && +j.build;
+    if (!n){ say("Couldn't check for updates. Try again later."); return; }
+    if (n <= +BUILD){ say("You have the latest test build."); if (manual && window.toast) window.toast("You have the latest version"); return; }
+    say("New test build " + n + " is available. Download it from the card on Home.");
+    if (manual){ try { sessionStorage.removeItem("cvt-upd-later"); } catch(e){} const old = $("cvt-upd"); if (old) old.remove(); window.__cvUpdShown = 0; }
+    if (window.__cvUpdShown || $("cvt-upd")) return;
     try { if (sessionStorage.getItem("cvt-upd-later") === String(n)) return; } catch(e){}
     window.__cvUpdShown = 1;
     const c = document.createElement("div"); c.id = "cvt-upd"; c.className = "card mv-card"; c.setAttribute("role", "status");
@@ -665,8 +672,10 @@ function updateCheck(){
       if (IAB) IAB.open(APK_URL, "_system"); else window.open(APK_URL, "_blank");
       c.querySelector("p").textContent = "The download opened in your browser. When it finishes, open it and tap Install (allow installing from the browser if Android asks)."; });
     $("cvt-upd-x").addEventListener("click", () => { try { sessionStorage.setItem("cvt-upd-later", String(n)); } catch(e){} c.remove(); });
-  }).catch(() => {}); // offline: try again next time
+    if (manual && location.hash !== "#home") location.hash = "#home";
+  }).catch(() => say(navigator.onLine === false ? "You're offline. Connect to check for updates." : "Couldn't check for updates. Try again later.")); // try again next time
 }
+window.__cvNativeCheck = manual => { if (native()) updateCheck(manual); };
 function start(){
   const web = !native() && !!window.__cvTestWeb; // the CrewVault Test web copy (iPhone / browser)
   if (!native() && !web) return;
