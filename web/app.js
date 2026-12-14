@@ -67,6 +67,7 @@ function toast(msg, action){
   t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), action ? 5000 : 2600);
 }
 window.toast = toast;
+window.__cvDialog = o => dialog(o); // used by account.js
 function dialog({title, text = "", input = null, buttons}){
   return new Promise(res => {
     const d = $("dlg"); $("dlg-t").textContent = title; $("dlg-p").textContent = text;
@@ -81,7 +82,7 @@ function dialog({title, text = "", input = null, buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","roster","history","fdtl","logbook","settings"];
+const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","settings"];
 const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
@@ -91,7 +92,7 @@ function route(){
   if (!VIEWS.includes(v)) v = "home";
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",history:"hist",fdtl:"fdtl",logbook:"logbook",settings:"set"}[v]}`).textContent + " · CrewVault Test";
+  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",settings:"set"}[v]}`).textContent + " · CrewVault Test";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);

@@ -1009,8 +1009,16 @@ function flightDetail(e){
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
   const pilots = (e.crew && e.crew.cockpit) || [];
   if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
+  if (pilots.length) h += `<p class="foot fd-note" id="fd-acct-note" hidden></p>`;
   $("fd-body").innerHTML = h; fd.showModal();
   if (PHONES_ON && pilots.length && getCode()) phones(pilots);
+  // Pilots on this flight who shared their number with CrewVault (only when both rostered on it, and you shared yours too).
+  const title = $("fd-t").textContent;
+  if (pilots.length && window.__cvAccount) window.__cvAccount.crewPhones(e).then(r => {
+    if ($("fd-t").textContent !== title) return;
+    r.matches.forEach(m => { const el = $("fd-ph-" + m.i); if (el && !el.innerHTML) el.innerHTML = tel({phone: /^\+91\d{10}$/.test(m.phone) ? "+91 " + m.phone.slice(3, 8) + " " + m.phone.slice(8) : m.phone}); });
+    const n = $("fd-acct-note"); if (n && r.note){ n.textContent = r.note; n.hidden = false; }
+  }).catch(() => {});
 }
 $("rv-list").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) flightDetail(rvItems[+b.dataset.rv]); });
 // Crew Access lists "LAST, FIRST": names are shown "First Last"

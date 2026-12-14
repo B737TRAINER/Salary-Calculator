@@ -26,6 +26,7 @@
  <div class="sb-title">CrewVault</div>
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
+ <a href="#friends" data-nav="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg>Friends</a>
  <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg>Calculator</a>
  <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg>Breakdown</a>
  <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg>History</a>
@@ -262,6 +263,13 @@
 </section>
 
 <!-- ROSTER: every roster imported on this phone, kept month by month -->
+<section class="view" id="v-friends" data-view="friends" aria-labelledby="t-friends">
+ <header class="lt-head"><h1 id="t-friends">Friends</h1>
+  <span class="fr-acts"><button type="button" class="icon-btn fr-reqbtn" id="fr-req" aria-label="Friend requests" hidden><svg aria-hidden="true"><use href="#i-friends"/></svg><span class="fr-badge" id="fr-badge" hidden></span></button>
+  <button type="button" class="icon-btn" id="fr-add" aria-label="Add a friend" hidden><svg aria-hidden="true"><use href="#i-padd"/></svg></button></span></header>
+ <div id="fr-main"></div>
+</section>
+
 <section class="view" id="v-roster" data-view="roster" aria-labelledby="t-rost">
  <header class="lt-head"><h1 id="t-rost">Roster</h1></header>
  <div class="rv-nav">
@@ -389,6 +397,10 @@
 
 <section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
  <header class="lt-head"><h1 id="t-set">Settings</h1></header>
+ <details class="disclosure pf-box acct-box" id="set-acct">
+ <summary><span class="pf-sum"><span>CrewVault account</span><small id="acct-now">Not signed in</small></span></summary>
+ <div class="pf-in" id="acct"></div>
+ </details>
  <h2 class="group-h">Appearance</h2>
  <div class="seg wide" role="radiogroup" aria-label="Appearance" id="theme">
   <button type="button" role="radio" data-theme="system">Automatic</button>
@@ -479,6 +491,7 @@
 <nav class="tabbar" aria-label="Sections">
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
+ <a href="#friends" data-nav="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></a>
  <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Calculator</span></a>
  <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Breakdown</span></a>
  <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg><span>History</span></a>
@@ -560,6 +573,8 @@
  <symbol id="i-logbook" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></g></symbol>
 <symbol id="i-fdtl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/></g></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+ <symbol id="i-friends" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><circle cx="17" cy="9.2" r="2.6"/><path d="M16.6 14.5c2.4.1 4.1 1.8 4.6 4.7"/></g></symbol>
+ <symbol id="i-padd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20.5c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M19 7.5v6M16 10.5h6"/></g></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
  <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
@@ -584,5 +599,8 @@
 <script src="routes.js"></script>
 <script src="logbook.js"></script>
 <script src="fdtl.js"></script>
+<script src="account.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="friends.js"></script>
 </body>
 </html>
