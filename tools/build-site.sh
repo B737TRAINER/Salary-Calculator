@@ -13,5 +13,8 @@ REPO=$(git remote get-url origin 2>/dev/null || echo https://github.com/B737TRAI
 if git fetch -q --depth 1 "$REPO" android-test 2>/dev/null; then
   mkdir -p _site/crewvault-test
   git archive FETCH_HEAD web | tar -x -C _site/crewvault-test --strip-components=1 || rm -rf _site/crewvault-test
+  # The Android test app: crewvault.pages.dev/CrewVault-Test.apk (downloaded, never cached by the app's service worker)
+  git archive FETCH_HEAD CrewVault-Test.apk | tar -x -C _site || true
+  printf '/CrewVault-Test.apk\n  Content-Type: application/vnd.android.package-archive\n  Content-Disposition: attachment; filename="CrewVault-Test.apk"\n  Cache-Control: no-cache\n' > _site/_headers
 fi
 echo "Site collected: $(find _site -type f | wc -l) files"

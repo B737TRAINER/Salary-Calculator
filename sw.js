@@ -9,7 +9,7 @@ self.addEventListener('message',e=>{const d=e.data||{};
 });
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('salary-sr-cmdr')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
-  const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+  const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||/\.apk$/i.test(new URL(r.url).pathname))return; // the Android test app downloads as itself
   // The PDF reader never changes at this path: use the saved copy.
   if(r.url.includes('/lib/')){e.respondWith(caches.match(r).then(h=>h||fetch(r)));return;}
   // Everything else: newest version when online, saved copy when offline.
