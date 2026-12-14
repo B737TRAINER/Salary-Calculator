@@ -16,7 +16,8 @@ function ask(title, text, opts, done){
 }
 const CON_RANKS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 function onboard(){
-  try { if (localStorage.getItem("cv-onboarded") || localStorage.getItem("cv-profile") || window.__freshInstall === false) return; } catch(e){} // existing pilots: nothing asked
+  try { if (localStorage.getItem("cv-onboarded") || localStorage.getItem("cv-profile") || window.__freshInstall === false) return; } catch(e){}
+  if (/[?&](restore|add|moved)=1/.test(location.search)) return; // moving from the old CrewVault: the restored data brings these answers // existing pilots: nothing asked
   const C = window.__contract || {};
   const airline = () => C.airline ? C.airline() || "aix" : "aix";
   const builtIn = () => C.builtIn ? C.builtIn(airline()) : airline() === "aix" || airline() === "ai";
@@ -33,6 +34,7 @@ function onboard(){
         if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
   };
   const go = () => {
+    if (window.__cvRestoring) return; // restoring from the old CrewVault instead
     if (!builtIn()){ // Akasa, IndiGo, Others: pay comes from My contract; the rank is kept for reference
       ask("What's your rank?", "You can change it later in Settings.", CON_RANKS.map(([v, label]) => ({label, v})), k => {
         try { localStorage.setItem("cv-con-rank", k); } catch(e){}

@@ -58,6 +58,28 @@ function oldSide(){
 }
 
 // ---------- The new address: data arriving in the link ----------
+function bring(o, ks){ keys().forEach(k => { try { localStorage.removeItem(k); } catch(e){} }); ks.forEach(k => setRaw(k, o[k])); setRaw("cv-move-in", "1"); }
+
+// Restore my data, on the Home card: the data copied by Move my data on the old CrewVault, pasted here.
+function restore(c){
+  const use = t => { const o = unpack(t); if (!o){ toast("That isn't CrewVault data. On the old CrewVault, tap Move my data (or Move again), then come back."); return; }
+    const ks = Object.keys(o).filter(k => MINE(k) && typeof o[k] === "string");
+    if (!ks.length){ toast("The copied data is empty."); return; }
+    if (hasData() && !confirm("Replace the data here with the data from the old CrewVault?")) return;
+    bring(o, ks); toast("Data restored. Restarting…"); setTimeout(() => location.reload(), 700); };
+  return async () => {
+    try { const t = await navigator.clipboard.readText(); if (/CREWVAULT1:/.test(t)) return use(t); } catch(e){}
+    let box = c.querySelector(".mv2-paste");
+    if (!box){ box = document.createElement("div"); box.className = "mv2-paste";
+      box.innerHTML = '<textarea rows="3" placeholder="Touch and hold here, then tap Paste"></textarea><button type="button" class="btn-tinted">Load data</button>';
+      c.querySelector(".mv-btns").before(box);
+      const ta = box.querySelector("textarea");
+      box.querySelector("button").addEventListener("click", () => use(ta.value));
+      ta.addEventListener("input", () => { if (/CREWVAULT1:[A-Za-z0-9+/=_-]{20,}/.test(ta.value)) use(ta.value); }); }
+    box.querySelector("textarea").focus(); toast("Touch and hold the box, tap Paste, then Load data.");
+  };
+}
+
 // Runs as soon as this file loads (before the rest of the app), so the app starts with the moved data.
 function arrive(){
   const h = location.hash.slice(1);
@@ -68,13 +90,12 @@ function arrive(){
     const ks = Object.keys(o).filter(k => MINE(k) && typeof o[k] === "string");
     if (!ks.length){ toast("No data came across. On the old address, tap Move my data again."); return; }
     if (hasData() && !confirm("Replace the data at this address with the data from the old address?")) return;
-    keys().forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
-    ks.forEach(k => setRaw(k, o[k])); setRaw("cv-move-in", "1");
-    location.reload(); return true;
+    bring(o, ks); location.reload(); return true;
   }
 }
 function newSide(){
-  if (raw("cv-move-in") === "1"){
+  const st = raw("cv-move-in");
+  if (st === "1"){ // the data has just arrived
     let ask = null; window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; });
     const add = () => { if (ask){ ask.prompt(); ask = null; return; }
       toast(ios ? "Tap Share, then Add to Home Screen." : "Open the browser menu (⋮), then Install app or Add to Home screen."); };
@@ -84,11 +105,25 @@ function newSide(){
         ? "Add CrewVault to your home screen from here: tap Share, then Add to Home Screen. Then delete the old CrewVault icon."
         : "Add CrewVault to your home screen from here, then delete the old CrewVault icon.",
       [["Add to home screen", add], ["Done", done, true]]);
+    return;
   }
+  if (st) return; // moved, or not needed
+  if (ios && !alone && /[?&]add=1/.test(location.search)) return; // Safari, adding the new icon: that card shows instead
+  const c = card("CrewVault has moved here", "Used CrewVault at its old address? On the old CrewVault, tap Move my data. Then come back here and tap Restore my data: your rosters, logbook, contract, calendar link and settings come across.", []);
+  if (!c) return;
+  // A first-open question covers this card: offer the restore inside it too (the answers come with the data).
+  const al = $("al-dlg"), go = restore(c);
+  if (al && !al.querySelector(".mv2-al")){ const b = document.createElement("button"); b.type = "button"; b.className = "mv2-al";
+    b.textContent = "Restore my data from the old CrewVault";
+    b.addEventListener("click", () => { window.__cvRestoring = true; al.close(); go(); });
+    (al.querySelector(".al-btns") || al).appendChild(b); }
+  const box = c.querySelector(".mv-btns");
+  [["Restore my data", go], ["Not needed", () => { setRaw("cv-move-in", "3"); close(); }, true]].forEach(([label, fn, plain]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = plain ? "pill" : "btn-tinted"; b.textContent = label; b.addEventListener("click", fn); box.appendChild(b); });
 }
 
 const isOld = location.hostname === OLD;
 if (!isOld && arrive()) return;
-const start = () => { if (isOld){ const m = $("mv-card"); if (m) m.remove(); oldSide(); } else newSide(); }; // one card at a time
+const start = () => { if (isOld){ const m = $("mv-card"); if (m) m.remove(); oldSide(); } else { if (!(ios && !alone && /[?&]add=1/.test(location.search))){ const m = $("mv-card"); if (m) m.remove(); } newSide(); } }; // one card at a time
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

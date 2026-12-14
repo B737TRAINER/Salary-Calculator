@@ -620,3 +620,6 @@ body:not(.con) .con-only{display:none!important}
 .ax-heads .chip{font:inherit;font-size:.9rem;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:5px 11px}
 .ax-heads .chip:disabled{opacity:.6}
 #v-settings .pf-box>#payfrom-box{margin-top:10px}
+.mv2-paste{display:grid;gap:8px;margin:0 0 12px}
+.mv2-paste textarea{font:inherit;font-size:.85rem;color:inherit;background:var(--card);border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:10px}
+.al-btns .mv2-al{background:none;font-weight:500;font-size:.9rem;color:var(--text2);text-decoration:underline}
