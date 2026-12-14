@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "47"; // the build number, filled in when the app is built
+const BUILD = "48"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -123,6 +123,7 @@ function pageReader(){
     var t = new Promise(function(_, no){ setTimeout(function(){ no(new Error('no answer in 20 s')); }, 20000); });
     return Promise.race([t, F(u, {credentials: 'include', headers: Object.assign({'Accept': 'application/json'}, window.__cvHdr || {})})
       .then(function(r){ if (!r.ok) throw new Error('the server answered ' + r.status); return r.json(); })]); }
+  var VT = /^VT-?[A-Z]{3}$/;   // an Indian aircraft registration (VT-BXO, VTBXO): the tail number, whatever the field is called
   function pick(o, re){ for (var k in o) if (re.test(k) && o[k] != null && typeof o[k] !== 'object' && String(o[k]) !== '') return o[k]; return null; }
   // The aircraft on a flight, wherever Crew Access keeps it (for example aircraftType, equipment.type, tailNumber, aircraft.registration).
   function aircraft(a){
@@ -134,7 +135,7 @@ function pageReader(){
         var v = x[k], p = path ? path + '.' + k : k;
         if (v && typeof v === 'object' && !Array.isArray(v)) return walk(v, p, d + 1);
         if (v == null || typeof v === 'object' || String(v) === '' || String(v).length > 14) return;
-        if (!o.reg && /regist|tail/i.test(k)) o.reg = String(v);
+        if (!o.reg && (/tail(number|no|num|reg)?$|regist/i.test(k) || VT.test(String(v)))) o.reg = String(v);
         else if (!o.ac && ((/aircraft|equip|fleet/i.test(p) && /(type|model|code)$/i.test(k)) || /^ac(Type|SubType|Model)$/.test(k) || /^(aircraft|equipment)$/i.test(k))) o.ac = String(v);
       });
     })(a, '', 0);
@@ -148,11 +149,12 @@ function pageReader(){
       if (Array.isArray(x)){ x.forEach(function(v){ walk(v, d + 1); }); return; }
       var fn = pick(x, /flight.?(number|no|num)$/i), dt = pick(x, /((flight|departure|leg|operat\w*).?date|^date)$/i), r = null, ac = null;
       Object.keys(x).forEach(function(k){ var v = x[k]; if (v == null || typeof v === 'object') return; var t = String(v);
-        if (!r && /tail|regist/i.test(k) && /^[A-Z0-9-]{3,8}$/i.test(t)) r = t;
+        if (!r && ((/tail(number|no|num|reg)?$|regist/i.test(k) && /^[A-Z0-9-]{3,8}$/i.test(t)) || VT.test(t))) r = t;
         else if (!ac && /^(equipment|aircraft)(Type|Code|SubType|TypeCode)?$/i.test(k) && t.length <= 8) ac = t; });
       if (!r && fn){ // the tail number one level down (an "aircraft" or "equipment" object)
         Object.keys(x).forEach(function(k){ var v = x[k]; if (r || !v || typeof v !== 'object' || Array.isArray(v) || !/aircraft|equip|tail|plane/i.test(k)) return;
-          var q = pick(v, /tail|regist/i); if (q && /^[A-Z0-9-]{3,8}$/i.test(String(q))) r = String(q); if (!ac) ac = pick(v, /(type|code|model)$/i); }); }
+          var q = pick(v, /tail(number|no|num|reg)?$|regist/i); if (q && /^[A-Z0-9-]{3,8}$/i.test(String(q))) r = String(q);
+          if (!r) Object.keys(v).some(function(k2){ return VT.test(String(v[k2])) && (r = String(v[k2])); }); if (!ac) ac = pick(v, /(type|code|model)$/i); }); }
       if (r && fn) m[fnOf(fn) + '|' + String(dt || '').slice(0, 10)] = {reg: r, ac: ac ? String(ac) : null};
       Object.keys(x).forEach(function(k){ if (/crew|document|hotel|profile/i.test(k)) return; var v = x[k]; if (v && typeof v === 'object') walk(v, d + 1); });
     })(root, 0);
@@ -162,9 +164,10 @@ function pageReader(){
   function pageTails(){
     var t = ''; try { t = document.body.innerText || ''; } catch(e){}
     var m = {}; t.split(/Flight:\s*/i).slice(1).forEach(function(blk){ blk = blk.slice(0, 400);
-      var f = blk.match(/^([A-Z0-9]{2})?\s*0*(\d{1,5})\b/i), r = blk.match(/Tail\s*Number:\s*([A-Z0-9-]{3,8})\b/i), ac = blk.match(/Equipment\s*Type:\s*([A-Z0-9-]{2,8})\b/i);
-      if (!f || !r) return; var k = f[2];
-      if (m[k] === undefined) m[k] = {reg: r[1], ac: ac ? ac[1] : null}; else if (m[k] && m[k].reg !== r[1]) m[k] = null; }); // the same flight on two days, two aircraft: can't tell which
+      var f = blk.match(/^([A-Z0-9]{2})?\s*0*(\d{1,5})\b/i), r = blk.match(/Tail\s*Number:\s*([A-Z0-9-]{3,8})\b/i) || blk.match(/\b(VT-?[A-Z]{3})\b/), ac = blk.match(/Equipment\s*Type:\s*([A-Z0-9-]{2,8})\b/i);
+      if (!f || !r) return; var k = f[2], o = {reg: r[1], ac: ac ? ac[1] : null}, dp = blk.match(/Departs\s*([A-Z]{3})\s*(\d{1,2}:\d{2})/i);
+      if (dp) m[k + '|' + dp[1].toUpperCase() + '|' + ('0' + dp[2]).slice(-5)] = o;   // flight, airport and local time: one flight
+      if (m[k] === undefined) m[k] = o; else if (m[k] && m[k].reg !== r[1]) m[k] = null; }); // the same flight on two days, two aircraft: can't tell which
     return m;
   }
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -209,12 +212,26 @@ function pageReader(){
           fn: K.flightNumber || pick(a, /flight.?(number|no|num)$/i), al: K.airlineCode || pick(a, /airline.?(code|designator)/i), leg: K.legSequenceNumber || pick(a, /legSeq/i),
           from2: K.departureAirportCode, to2: K.arrivalAirportCode, tr: (a.trainings || []).map(function(t){ return {code: t.trainingCode || t.code, role: (t.trainingDetails && t.trainingDetails.trainingRole) || t.role || ''}; })}); });
       var fl = out.acts.filter(function(a){ return a.fn && a.from && a.to && a.s && a.e; }), n = 0;
-      var tm = tails(b), pt = pageTails(), fnk = function(a){ return String(a.fn).replace(/^0+/, ''); };
-      fl.forEach(function(a){ if (a.reg) return; var f = fnk(a), hit = null;
-        [a.fk && a.fk.date, a.sl, a.s].some(function(d){ d = String(d || '').slice(0, 10); return d && (hit = tm[f + '|' + d]); });
+      var urls = []; try { performance.getEntriesByType('resource').forEach(function(e){ var u = String(e.name || '');
+        if (u.indexOf(location.origin + '/rest/') === 0 && !/\/rest\/(batch|crewonflight)\b/.test(u) && urls.indexOf(u) < 0) urls.push(u); }); } catch(e){}
+      urls = urls.slice(-12);
+      var quick = function(u){ return Promise.race([new Promise(function(ok){ setTimeout(function(){ ok(null); }, 6000); }), get(u).catch(function(){ return null; })]); };
+      return Promise.all(urls.map(quick)).then(function(more){
+      var tm = tails(b), pt = pageTails(), fnk = function(a){ return String(a.fn).replace(/^0+/, ''); }, src = {data: 0, other: 0, page: 0};
+      var tm2 = {}; more.forEach(function(j){ if (j){ var t = tails(j); Object.keys(t).forEach(function(k){ if (!tm[k]) tm2[k] = t[k]; }); } });
+      var paths = []; (function list(o, p, d){ if (!o || typeof o !== 'object' || d > 7 || paths.length > 12) return;
+        if (Array.isArray(o)){ if (o.length) list(o[0], p + '[]', d + 1); return; }
+        Object.keys(o).forEach(function(k){ if (/crew|document|profile/i.test(k)) return; var q = p ? p + '.' + k : k;
+          if ((/tail(number|no|num|reg)?$|regist/i.test(k) || (typeof o[k] !== 'object' && VT.test(String(o[k])))) && paths.indexOf(q) < 0) paths.push(q); if (o[k] && typeof o[k] === 'object') list(o[k], q, d + 1); }); })({batch: b, other: more}, '', 0);
+      fl.forEach(function(a){ var had = !!a.reg; if (had){ src.data++; return; } var f = fnk(a), hit = null, from = 'data';
+        [a.fk && a.fk.date, a.sl, a.s].some(function(d){ d = String(d || '').slice(0, 10); return d && (hit = tm[f + '|' + d] || null); });
         if (!hit) hit = tm[f + '|'] || null;
-        if (!hit && pt[f] && fl.filter(function(o){ return fnk(o) === f; }).length === 1) hit = pt[f];
-        if (hit){ a.reg = hit.reg; if (!a.ac && hit.ac) a.ac = hit.ac; } });
+        if (!hit){ from = 'other'; [a.fk && a.fk.date, a.sl, a.s].some(function(d){ d = String(d || '').slice(0, 10); return d && (hit = tm2[f + '|' + d] || null); }); if (!hit) hit = tm2[f + '|'] || null; }
+        if (!hit){ from = 'page'; hit = pt[f + '|' + String(a.from2 || a.from || '').toUpperCase() + '|' + String(a.sl || '').slice(11, 16)] || null;
+          if (!hit && pt[f] && fl.filter(function(o){ return fnk(o) === f; }).length === 1) hit = pt[f]; }
+        if (hit){ src[from]++; a.reg = hit.reg; if (!a.ac && hit.ac) a.ac = hit.ac; } });
+      send({k: 'step', v: 'Registration found for ' + (src.data + src.other + src.page) + ' of ' + fl.length + ' flights (roster data ' + src.data + ', other Crew Access data ' + src.other + ', page ' + src.page + '). Other data read: ' +
+        (urls.map(function(u){ return u.slice(location.origin.length).split('?')[0].replace(/[0-9]+/g, '9'); }).join(', ') || 'none') + '. Tail number fields: ' + (paths.join(', ') || 'none')});
       if (window.__cvOnActs) window.__cvOnActs(out, fl);   // iPhone shortcut: hand the duties over at once
       send({k: 'step', v: 'Read ' + out.acts.length + ' activities (' + fl.length + ' flights, ' + fl.filter(function(a){ return (a.tr || []).length; }).length + ' with training). Fetching the crew…'});
       var withAc = fl.filter(function(a){ return a.ac || a.reg; }).length, k0 = Object.keys(A).map(function(k){ return A[k]; }).find(function(a){ return a.flightKey; });
@@ -230,6 +247,7 @@ function pageReader(){
         send({k: 'step', v: 'Crew found for ' + got + ' of ' + fl.length + ' flights' + (w ? ' (crew requests that failed: ' + w + ')' : '') + '. Aircraft found for ' + fl.filter(function(a){ return a.ac || a.reg; }).length});
         send({k: 'step', v: 'Headers reused from Crew Access: ' + (Object.keys(window.__cvHdr || {}).join(', ') || 'none')});
         send({k: 'cae', v: out}); });
+      });
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
 }
