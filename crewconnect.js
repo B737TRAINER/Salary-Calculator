@@ -141,6 +141,33 @@ function pageReader(){
     })(a, '', 0);
     return o;
   }
+  // Tail numbers Crew Access keeps outside the duty itself (a list of flights or legs, for example): by flight number and date.
+  function tails(root){
+    var m = {}, n = 0, fnOf = function(v){ return String(v).replace(/^[A-Z]{2}(?=\d)/i, '').replace(/^0+/, ''); };
+    (function walk(x, d){
+      if (!x || typeof x !== 'object' || d > 7 || n++ > 30000) return;
+      if (Array.isArray(x)){ x.forEach(function(v){ walk(v, d + 1); }); return; }
+      var fn = pick(x, /flight.?(number|no|num)$/i), dt = pick(x, /((flight|departure|leg|operat\w*).?date|^date)$/i), r = null, ac = null;
+      Object.keys(x).forEach(function(k){ var v = x[k]; if (v == null || typeof v === 'object') return; var t = String(v);
+        if (!r && /tail|regist/i.test(k) && /^[A-Z0-9-]{3,8}$/i.test(t)) r = t;
+        else if (!ac && /^(equipment|aircraft)(Type|Code|SubType|TypeCode)?$/i.test(k) && t.length <= 8) ac = t; });
+      if (!r && fn){ // the tail number one level down (an "aircraft" or "equipment" object)
+        Object.keys(x).forEach(function(k){ var v = x[k]; if (r || !v || typeof v !== 'object' || Array.isArray(v) || !/aircraft|equip|tail|plane/i.test(k)) return;
+          var q = pick(v, /tail|regist/i); if (q && /^[A-Z0-9-]{3,8}$/i.test(String(q))) r = String(q); if (!ac) ac = pick(v, /(type|code|model)$/i); }); }
+      if (r && fn) m[fnOf(fn) + '|' + String(dt || '').slice(0, 10)] = {reg: r, ac: ac ? String(ac) : null};
+      Object.keys(x).forEach(function(k){ if (/crew|document|hotel|profile/i.test(k)) return; var v = x[k]; if (v && typeof v === 'object') walk(v, d + 1); });
+    })(root, 0);
+    return m;
+  }
+  // And as Crew Access shows it on the page: "Flight: IX1364  Tail Number: VTBXO  Equipment Type: 7MK".
+  function pageTails(){
+    var t = ''; try { t = document.body.innerText || ''; } catch(e){}
+    var m = {}; t.split(/Flight:\s*/i).slice(1).forEach(function(blk){ blk = blk.slice(0, 400);
+      var f = blk.match(/^([A-Z0-9]{2})?\s*0*(\d{1,5})\b/i), r = blk.match(/Tail\s*Number:\s*([A-Z0-9-]{3,8})\b/i), ac = blk.match(/Equipment\s*Type:\s*([A-Z0-9-]{2,8})\b/i);
+      if (!f || !r) return; var k = f[2];
+      if (m[k] === undefined) m[k] = {reg: r[1], ac: ac ? ac[1] : null}; else if (m[k] && m[k].reg !== r[1]) m[k] = null; }); // the same flight on two days, two aircraft: can't tell which
+    return m;
+  }
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   function pilotRank(c){ return /COCKPIT|FLIGHT.?DECK|PILOT/i.test(String(c.crewType || '') + ' ' + String(c.crewCategory || '')) || /^(CP|CAPT?|FO|SFO|JFO|TRI|TRE|LTC|DE|CDR|SCDR|CMDR)$/i.test(String(c.actingRankCode || (c.crewMember && c.crewMember.rankCode) || '')); }
   var me = '';
@@ -183,6 +210,12 @@ function pageReader(){
           fn: K.flightNumber || pick(a, /flight.?(number|no|num)$/i), al: K.airlineCode || pick(a, /airline.?(code|designator)/i), leg: K.legSequenceNumber || pick(a, /legSeq/i),
           from2: K.departureAirportCode, to2: K.arrivalAirportCode, tr: (a.trainings || []).map(function(t){ return {code: t.trainingCode || t.code, role: (t.trainingDetails && t.trainingDetails.trainingRole) || t.role || ''}; })}); });
       var fl = out.acts.filter(function(a){ return a.fn && a.from && a.to && a.s && a.e; }), n = 0;
+      var tm = tails(b), pt = pageTails(), fnk = function(a){ return String(a.fn).replace(/^0+/, ''); };
+      fl.forEach(function(a){ if (a.reg) return; var f = fnk(a), hit = null;
+        [a.fk && a.fk.date, a.sl, a.s].some(function(d){ d = String(d || '').slice(0, 10); return d && (hit = tm[f + '|' + d]); });
+        if (!hit) hit = tm[f + '|'] || null;
+        if (!hit && pt[f] && fl.filter(function(o){ return fnk(o) === f; }).length === 1) hit = pt[f];
+        if (hit){ a.reg = hit.reg; if (!a.ac && hit.ac) a.ac = hit.ac; } });
       if (window.__cvOnActs) window.__cvOnActs(out, fl);   // iPhone shortcut: hand the duties over at once
       send({k: 'step', v: 'Read ' + out.acts.length + ' activities (' + fl.length + ' flights, ' + fl.filter(function(a){ return (a.tr || []).length; }).length + ' with training). Fetching the crew…'});
       var withAc = fl.filter(function(a){ return a.ac || a.reg; }).length, k0 = Object.keys(A).map(function(k){ return A[k]; }).find(function(a){ return a.flightKey; });
