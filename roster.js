@@ -1123,3 +1123,12 @@ $("rv-clear").addEventListener("click", () => {
 window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
+
+// "Open Crew Access" on the Roster tab: Akasa Air has its own Crew Access address; Air India, Air India Express and IndiGo keep theirs.
+(() => {
+  const a = document.getElementById("rcrew"); if (!a) return;
+  const usual = a.href, AKASA = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-qp.crew.flightservices.cae.com";
+  const set = () => { let al = ""; try { al = window.__contract.airline(); } catch(e){} a.href = al === "akasa" ? AKASA : usual; };
+  set(); a.addEventListener("click", set); // checked again on each tap, in case the airline was changed
+  document.addEventListener("change", e => { if (e.target && e.target.id === "airline") set(); }, true);
+})();

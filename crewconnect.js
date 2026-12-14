@@ -16,7 +16,12 @@ const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Cre
 const ICREW_KEY = "cvt-icrew-url", ICREW_URL = "https://icrew.goindigo.in/ecrew";
 const ICREW = /^https:\/\/([a-z0-9-]+\.)*goindigo\.in\//i;
 const indigo = () => { try { return (window.__contract && window.__contract.airline && window.__contract.airline()) === "indigo"; } catch(e){ return false; } };
-const P = () => indigo() ? {name: "iCrew", key: ICREW_KEY, def: ICREW_URL, re: ICREW, site: "…goindigo.in"} : {name: "Crew Access", key: KEY, def: DEFAULT_URL, re: CAE, site: "…flightservices.cae.com"};
+// Akasa Air has its own Crew Access address (and its own saved copy, so the Air India one never takes its place).
+const AKASA_KEY = "cvt-crew-url-akasa", AKASA_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-qp.crew.flightservices.cae.com";
+const akasa = () => { try { return (window.__contract && window.__contract.airline && window.__contract.airline()) === "akasa"; } catch(e){ return false; } };
+const P = () => indigo() ? {name: "iCrew", key: ICREW_KEY, def: ICREW_URL, re: ICREW, site: "…goindigo.in"}
+  : akasa() ? {name: "Crew Access", key: AKASA_KEY, def: AKASA_URL, re: CAE, site: "…flightservices.cae.com"}
+  : {name: "Crew Access", key: KEY, def: DEFAULT_URL, re: CAE, site: "…flightservices.cae.com"};
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const get = () => { const p = P(); try { return localStorage.getItem(p.key) || p.def; } catch(e){ return p.def; } };
 const put = v => { try { localStorage.setItem(P().key, v); } catch(e){} };
@@ -649,8 +654,11 @@ function onboard(){
 }
 function start(){ // the live website: the import cards only (the welcome questions are in welcome.js)
   if (native()) return;
-  addWeb(); // the card follows the airline: iCrew for IndiGo, Crew Access for the others
-  let was = indigo(); const redo = () => { if (indigo() === was) return; was = indigo(); const c = $("cvt-card"); if (c) c.remove(); addWeb(); };
+  // Only IndiGo's iCrew card (copy and paste) is on the live app. The Crew Access card needs the CrewVault Sync
+  // Shortcut made on the iPhone first, so it stays in the test app for now.
+  const put = () => { if (indigo()) addWeb(); };
+  put();
+  let was = indigo(); const redo = () => { if (indigo() === was) return; was = indigo(); const c = $("cvt-card"); if (c) c.remove(); put(); };
   document.addEventListener("change", e => { if (e.target && e.target.id === "airline") setTimeout(redo, 0); }, true);
   document.addEventListener("click", () => setTimeout(redo, 50), true);
 }
