@@ -14,8 +14,8 @@
 // POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
 //               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
 //               The directory is never in this public repository.
-// Only the app's website may send reports or use the calendar relay.
-const APP = "https://b737trainer.github.io";
+// Only the app's websites may send reports or use the calendar relay.
+const APPS = ["https://crewvault.pages.dev", "https://b737trainer.github.io"];
 const HOSTS = [/(^|\.)icloud\.com$/i, /^calendar\.google\.com$/i, /(^|\.)cae\.com$/i, /(^|\.)airroster\.com$/i];
 
 // The only GitHub repository allowed to collect reports (its permanent id, so a renamed or
@@ -25,7 +25,8 @@ const AUDIENCE = "roster-relay";
 
 export default {
   async fetch(req, env = {}, ctx) {
-    const cors = { "Access-Control-Allow-Origin": APP, "Vary": "Origin", "Cache-Control": "no-store" };
+    const origin = req.headers.get("Origin"), ok = APPS.includes(origin);
+    const cors = { "Access-Control-Allow-Origin": ok ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
     const path = new URL(req.url).pathname;
     if (path === "/reports" || path === "/reports/ack") return collect(req, env, path);
@@ -34,17 +35,16 @@ export default {
       if (!env.CREWBOOK) return new Response("No storage", { status: 500 });
       return book(env).fetch("https://book/load", { method: "POST", body: await req.text() });
     }
-    const origin = req.headers.get("Origin");
-    if (origin && origin !== APP) return new Response("Forbidden", { status: 403 });
+    if (origin && !ok) return new Response("Forbidden", { status: 403 });
     if (req.method === "POST" && path === "/report") {
-      if (origin !== APP) return new Response("Forbidden", { status: 403 });
+      if (!ok) return new Response("Forbidden", { status: 403 });
       const text = await req.text(); // read now: the body can't be read once the answer has gone back
       const job = fileReport(req, env, text).catch(() => {});
       if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
       return new Response(null, { status: 204, headers: cors });
     }
     if (req.method === "POST" && path === "/crew") {
-      if (origin !== APP || !env.CREWBOOK) return new Response("Forbidden", { status: 403, headers: cors });
+      if (!ok || !env.CREWBOOK) return new Response("Forbidden", { status: 403, headers: cors });
       const body = await req.text(); if (body.length > 4000) return new Response("Too long", { status: 413, headers: cors });
       const ip = await hash(req.headers.get("CF-Connecting-IP") || "?");
       const r = await book(env).fetch("https://book/find", { method: "POST", body: JSON.stringify({ ip, q: body }) });
@@ -73,7 +73,7 @@ export default {
 // Remove anything that could be personal, whatever the app sent.
 const scrub = (v, n = 300) => String(v == null ? "" : v)
   .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
-  .replace(/\b(?:https?|webcals?):\/\/(?!b737trainer\.github\.io)[^\s)"'`]+/gi, "[link]")
+  .replace(/\b(?:https?|webcals?):\/\/(?!b737trainer\.github\.io|crewvault\.pages\.dev)[^\s)"'`]+/gi, "[link]")
   .replace(/\d{6,}/g, "[number]")
   .replace(/[`<>]/g, "'")
   .slice(0, n);

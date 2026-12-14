@@ -1,0 +1,15 @@
+#!/bin/sh
+# Collects the CrewVault website into _site: the app's files, plus the CrewVault Test web copy
+# (from the android-test branch) under crewvault-test/. Used by GitHub Pages (.github/workflows/deploy.yml)
+# and by Cloudflare Pages (crewvault.pages.dev: build command "sh tools/build-site.sh", output directory "_site").
+set -e
+rm -rf _site && mkdir -p _site
+cp -R index.html report.js roster.js profile.js fixedblock.js engine.js app.js app.css festive.js festive.css \
+  routes.js routes.css routes-data.js fdtl.js logbook.js contract.js annexure.js welcome.js sw.js \
+  manifest.webmanifest manifest-move.webmanifest cv-icon-*.png lib _site/
+REPO=$(git remote get-url origin 2>/dev/null || echo https://github.com/B737TRAINER/Salary-Calculator.git)
+if git fetch -q --depth 1 "$REPO" android-test 2>/dev/null; then
+  mkdir -p _site/crewvault-test
+  git archive FETCH_HEAD web | tar -x -C _site/crewvault-test --strip-components=1 || rm -rf _site/crewvault-test
+fi
+echo "Site collected: $(find _site -type f | wc -l) files"

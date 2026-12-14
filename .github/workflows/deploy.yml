@@ -25,17 +25,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Collect site files
-        run: |
-          mkdir -p _site
-          cp -R index.html report.js roster.js profile.js fixedblock.js engine.js app.js app.css festive.js festive.css routes.js routes.css routes-data.js fdtl.js logbook.js contract.js annexure.js welcome.js sw.js manifest.webmanifest manifest-move.webmanifest cv-icon-*.png lib _site/
-
-      - name: Add CrewVault Test (separate test copy, from the android-test branch)
-        run: |
-          if git fetch --depth 1 origin android-test; then
-            mkdir -p _site/crewvault-test
-            git archive FETCH_HEAD web | tar -x -C _site/crewvault-test --strip-components=1 || rm -rf _site/crewvault-test
-          fi
+      - name: Collect site files (the app, and CrewVault Test from the android-test branch)
+        run: sh tools/build-site.sh
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

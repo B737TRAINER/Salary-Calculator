@@ -19,7 +19,7 @@ const enabled = () => { try { return localStorage.getItem(OFF_KEY) !== "1"; } ca
 // Remove anything that could be personal: emails, links, long numbers, quoted text.
 const scrub = s => String(s == null ? "" : s)
   .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
-  .replace(/\b(?:https?|webcals?):\/\/(?!b737trainer\.github\.io)[^\s)"']+/gi, "[link]")
+  .replace(/\b(?:https?|webcals?):\/\/(?!b737trainer\.github\.io|crewvault\.pages\.dev)[^\s)"']+/gi, "[link]")
   .replace(/\d{6,}/g, "[number]")
   .replace(/"[^"]{40,}"/g, '"[text]"')
   .slice(0, 600);
@@ -54,7 +54,7 @@ window.addEventListener("error", e => {
   // Safari shows errors from browser extensions (ad blockers, password managers) as a bare "Script error."
   // with no file or line. They never come from the app's own files, so they are not reported.
   if (/^Script error\.?$/i.test(e.message) && !e.filename && !e.lineno) return;
-  if (e.filename && !/b737trainer\.github\.io|localhost|127\.0\.0\.1/.test(e.filename)) return; // browser extensions
+  if (e.filename && !/b737trainer\.github\.io|crewvault\.pages\.dev|localhost|127\.0\.0\.1/.test(e.filename)) return; // browser extensions
   report("crash", e.message, {where: frames(e.error && e.error.stack) || `${(e.filename || "").split("/").pop()}:${e.lineno}`});
 });
 window.addEventListener("unhandledrejection", e => {
