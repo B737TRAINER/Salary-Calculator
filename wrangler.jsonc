@@ -7,6 +7,12 @@
   "workers_dev": true,
   // Error reports wait here until the reports repository's scheduled job collects them (free plan: SQLite storage).
   // The pilots' phone directory (loaded from the private reports repository) lives in the CrewBook.
-  "durable_objects": { "bindings": [{ "name": "REPORTS", "class_name": "ReportBox" }, { "name": "CREWBOOK", "class_name": "CrewBook" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportBox"] }, { "tag": "v2", "new_sqlite_classes": ["CrewBook"] }]
+  "durable_objects": { "bindings": [{ "name": "REPORTS", "class_name": "ReportBox" }, { "name": "CREWBOOK", "class_name": "CrewBook" },
+    { "name": "ACCOUNTS", "class_name": "AccountGate" }, { "name": "VAULTS", "class_name": "AccountVault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportBox"] }, { "tag": "v2", "new_sqlite_classes": ["CrewBook"] },
+    { "tag": "v3", "new_sqlite_classes": ["AccountGate", "AccountVault"] }],
+  // Accounts (relay/accounts.js) are set in Cloudflare (Workers > roster-relay > Settings > Variables and Secrets), never here:
+  // secrets ACCOUNT_SECRET, RESEND_API_KEY, WA_TOKEN; text MAIL_FROM, FIREBASE_PROJECT_ID, FIREBASE_API_KEY, FIREBASE_APP_ID, WA_PHONE_ID.
+  // keep_vars: a deploy keeps the text settings made there.
+  "keep_vars": true
 }

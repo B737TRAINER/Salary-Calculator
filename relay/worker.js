@@ -14,8 +14,12 @@
 // POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
 //               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
 //               The directory is never in this public repository.
+import { accounts, AccountGate, AccountVault } from "./accounts.js";
+export { AccountGate, AccountVault };
 // Only the app's websites may send reports or use the calendar relay.
 const APPS = ["https://crewvault.pages.dev", "https://b737trainer.github.io"];
+// The Android test app runs from https://localhost (Capacitor); it may use accounts too.
+const APP_ORIGINS = [...APPS, "https://localhost"];
 const HOSTS = [/(^|\.)icloud\.com$/i, /^calendar\.google\.com$/i, /(^|\.)cae\.com$/i, /(^|\.)airroster\.com$/i];
 
 // The only GitHub repository allowed to collect reports (its permanent id, so a renamed or
@@ -27,8 +31,17 @@ export default {
   async fetch(req, env = {}, ctx) {
     const origin = req.headers.get("Origin"), ok = APPS.includes(origin);
     const cors = { "Access-Control-Allow-Origin": ok ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
-    if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
     const path = new URL(req.url).pathname;
+    // Accounts, backup and family view (relay/accounts.js).
+    if (path.startsWith("/acct/") || path === "/family/view") {
+      const allowed = APP_ORIGINS.includes(origin);
+      const c = { "Access-Control-Allow-Origin": allowed ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
+      if (req.method === "OPTIONS") return new Response(null, { headers: { ...c, "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Family-Code", "Access-Control-Max-Age": "86400" } });
+      if (origin && !allowed) return new Response("Forbidden", { status: 403 });
+      return accounts(req, env, path, c);
+    }
+    if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
     if (path === "/reports" || path === "/reports/ack") return collect(req, env, path);
     if (path === "/directory/load"){
       if (req.method !== "POST" || !(await githubJob(req))) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401, headers: { "Content-Type": "application/json" } });
