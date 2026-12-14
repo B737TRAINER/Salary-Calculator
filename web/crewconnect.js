@@ -8,14 +8,19 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "55"; // the build number, filled in when the app is built
+const BUILD = "56"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
 const ICREW_KEY = "cvt-icrew-url", ICREW_URL = "https://icrew.goindigo.in/ecrew";
 const ICREW = /^https:\/\/([a-z0-9-]+\.)*goindigo\.in\//i;
 const indigo = () => { try { return (window.__contract && window.__contract.airline && window.__contract.airline()) === "indigo"; } catch(e){ return false; } };
-const P = () => indigo() ? {name: "iCrew", key: ICREW_KEY, def: ICREW_URL, re: ICREW, site: "…goindigo.in"} : {name: "Crew Access", key: KEY, def: DEFAULT_URL, re: CAE, site: "…flightservices.cae.com"};
+// Akasa Air has its own Crew Access address (and its own saved copy, so the Air India one never takes its place).
+const AKASA_KEY = "cvt-crew-url-akasa", AKASA_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-qp.crew.flightservices.cae.com";
+const akasa = () => { try { return (window.__contract && window.__contract.airline && window.__contract.airline()) === "akasa"; } catch(e){ return false; } };
+const P = () => indigo() ? {name: "iCrew", key: ICREW_KEY, def: ICREW_URL, re: ICREW, site: "…goindigo.in"}
+  : akasa() ? {name: "Crew Access", key: AKASA_KEY, def: AKASA_URL, re: CAE, site: "…flightservices.cae.com"}
+  : {name: "Crew Access", key: KEY, def: DEFAULT_URL, re: CAE, site: "…flightservices.cae.com"};
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const get = () => { const p = P(); try { return localStorage.getItem(p.key) || p.def; } catch(e){ return p.def; } };
 const put = v => { try { localStorage.setItem(P().key, v); } catch(e){} };
