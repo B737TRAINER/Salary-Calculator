@@ -745,16 +745,25 @@ function render(){
   if (!events.length) return;
   const s = totals(list);
   $("rtot").innerHTML = totsHTML(s);
-  $("rtb").innerHTML = list.length ? list.map(e => {
-    const what = e.kind === "flight" ? `${esc(e.name)} ${esc(e.route)}${e.role ? " · " + esc(fromFOseat(e) ? roleShort(e) : e.role) : ""}${e.instr ? " · Instructor" : (e.trn || (e.codes && e.codes.length)) ? " · Training" : ""}`
-      : e.kind === "stay" ? `${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}<br><small>${hm(e.mins)} away, ${esc(fmtT(e.arr))} to ${esc(fmtT(e.dep))} UTC</small>`
-      : e.kind === "hotel" ? `Hotel ${esc(e.stn)}${e.intl ? " · International" : ""}` : `${esc(e.name)}${e.instr ? (e.assumed ? " · instructor?" : " · instructor") : ""}`;
-    const codes = e.codes && e.codes.length ? `<br><small>${esc(e.codes.join(", "))}</small>` : "";
-    if (e.kind === "off") return `<tr class="unpaid"><td>${esc(fmtD(e.date))}</td><td>${esc(e.name)}</td><td class="n"></td><td><small>Not paid</small></td></tr>`;
-    const opts = (e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : trgOn() ? ["block", "sod", "trg"] : ["block", "sod"])
-      .map(c => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${c}"${e.f[c] ? " checked" : ""}>${CATS[c]}</label>`).join("");
-    return `<tr><td>${esc(fmtD(e.date))}</td><td>${what}${codes}</td><td class="n">${e.kind === "flight" ? basisCell(e) : amountTxt(e)}</td><td><div class="chks">${opts}</div></td></tr>`;
-  }).join("") : `<tr><td colspan="4">Nothing on the roster between these dates.</td></tr>`;
+  // Grouped by day, as on the Roster tab: each duty with its times, then what it counts towards
+  const ctl = e => {
+    if (e.kind === "off") return "";
+    const ks = e.kind === "hotel" || e.kind === "stay" ? ["lay", "intl"] : trgOn() ? ["block", "sod", "trg"] : ["block", "sod"];
+    let h = ks.map(k => `<label class="chk"><input type="checkbox" data-id="${e.id}" data-k="${k}"${e.f[k] ? " checked" : ""}>${CATS[k]}</label>`).join("");
+    if (e.kind === "flight" && e.fixed != null)
+      h = ["actual", "fixed"].map(b => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}>${b === "actual" ? "Actual" : "Fixed"} ${hm(b === "actual" ? e.mins : e.fixed)}</label>`).join("") + h;
+    return `<div class="chks rv-ctl">${h}</div>`; };
+  const item = e => {
+    const times = e.start && e.arr ? `${clock(e.start)}–${clock(e.arr)}` : e.start && e.mins ? `${clock(e.start)}–${clock(new Date(+e.start + e.mins * 60000))}` : "";
+    if (e.kind === "flight") return `<button type="button" class="rv-it k-flight" data-fd="${e.id}"><b>${esc(e.name)} ${esc(e.route)}</b> <small>${esc([times, roleShort(e), e.instr ? "Instructor" : (e.trn || (e.codes && e.codes.length)) ? "Training" : ""].filter(Boolean).join(" · "))}</small><span class="chev" aria-hidden="true"></span></button>${ctl(e)}`;
+    if (e.kind === "ground") return `<button type="button" class="rv-it k-ground" data-fd="${e.id}"><b>${esc(e.name.replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "))}</b> <small>${esc([times, e.instr ? (e.assumed ? "instructor?" : "Instructor") : "", (e.codes || []).slice(0, 3).join(", ")].filter(Boolean).join(" · "))}</small><span class="chev" aria-hidden="true"></span></button>${ctl(e)}`;
+    if (e.kind === "stay") return `<span class="rv-it k-stay"><b>${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}</b> <small>${esc(amountTxt(e))} · ${hm(e.mins)} away</small></span>${ctl(e)}`;
+    if (e.kind === "hotel") return `<span class="rv-it k-stay"><b>Hotel ${esc(e.stn || "")}</b> <small>${esc(amountTxt(e))}</small></span>${ctl(e)}`;
+    return `<span class="rv-it k-off"><b>${esc(e.name)}</b> <small>Not paid</small></span>`; };
+  const days = []; for (const e of list){ const d = new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()); let g = days.find(x => +x.d === +d); if (!g) days.push(g = {d, its: []}); g.its.push(e); }
+  days.sort((a, b) => a.d - b.d);
+  $("rtb").innerHTML = days.length ? days.map(g => `<div class="row rv-day"><span class="rv-date"><b>${g.d.getDate()}</b><small>${g.d.toLocaleDateString("en-IN", {weekday: "short"})}</small></span><span class="row-main">${g.its.sort((a, b) => (a.start || a.date) - (b.start || b.date)).map(item).join("")}</span></div>`).join("")
+    : '<p class="foot">Nothing on the roster between these dates.</p>';
 }
 
 const R = (p, i) => { try { window.AppReport && window.AppReport.roster(p, i); } catch(e){} };
@@ -807,7 +816,10 @@ function showLink(edit){
 // A roster within one month gets that whole month (1st to last day).
 const newCount = () => events.first ? events.filter(e => +e.date >= +events.first && +e.date <= +events.last).length : events.length;
 function newRange(){
-  const a = events.first || events[0].date, b = events.last || events[events.length-1].date;
+  let a = events.first || events[0].date, b = events.last || events[events.length-1].date;
+  if (events.source === "cacal"){ // the month calendar also shows a few days of the months either side: use the month it is for
+    const n = {}; for (const e of events) if (e.date >= a && e.date <= b){ const k = e.date.getFullYear() * 12 + e.date.getMonth(); n[k] = (n[k] || 0) + 1; }
+    const k = +Object.entries(n).sort((x, y) => y[1] - x[1])[0][0]; a = b = new Date(Math.floor(k / 12), k % 12, 1); }
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()){
     $("rfrom").value = ymd(new Date(a.getFullYear(), a.getMonth(), 1)); $("rto").value = ymd(new Date(a.getFullYear(), a.getMonth() + 1, 0));
   } else { $("rfrom").value = ymd(a); $("rto").value = ymd(b); }
@@ -895,6 +907,7 @@ function apply(){
 $("rf").addEventListener("change", e => { const f = e.target.files[0]; if (f) load(f); e.target.value = ""; });
 $("rfrom").addEventListener("change", render);
 $("rto").addEventListener("change", render);
+$("rtb").addEventListener("click", e => { const b = e.target.closest("[data-fd]"); if (b) flightDetail(events[+b.dataset.fd]); });
 $("rtb").addEventListener("change", e => { const id = e.target.dataset.id;
   if (id != null && e.target.dataset.basis){ events[+id].basis = e.target.dataset.basis; events[+id].basisUser = true; saveHist(events); render(); return; } // picked by hand
   if (id != null){ const ev = events[+id], k = e.target.dataset.k; ev.f[k] = e.target.checked;
