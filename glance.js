@@ -190,7 +190,7 @@ function blockHTML(b, ctx){
       const tag = t === "dh" ? " · Deadhead" : t === "red" ? " · Red-eye" : t === "early" ? " · Early" : "";
       h += `<button type="button" class="pass t-${t}" data-gi="${dayItems.push(f) - 1}"><span class="ps-h"><span>${esc(f.name)}${tag}</span><span>${esc([f.ac, f.reg].filter(Boolean).join(" · "))}</span></span>` +
         `<span class="ps-m"><span><b>${esc(c[0] || "")}</b><small>${clock(f.start)}</small></span><span class="ps-mid">${ico(t === "dh" ? "dh" : "fly")}${a ? dur((a - f.start) / 6e4) : ""}</span>` +
-        `<span><b>${esc(c[c.length - 1] || "")}</b><small>${a ? clock(a) : ""}${plus1(a, f.start)}</small></span></span></button>`; });
+        `<span><b>${esc(c[c.length - 1] || "")}</b><small>${a ? clock(a) : ""}${plus1(a, f.start)}</small><i class="chev ps-go" aria-hidden="true"></i></span></span></button>`; });
     return `<section class="dv-card pc">${h}${est ? '<i class="dv-est" hidden></i>' : ""}</section>`;
   }
   const e = b.e, st = e.start, en = endOf(e);
@@ -198,10 +198,10 @@ function blockHTML(b, ctx){
     const rep = e.rep || st, rel = e.rel || en, t = dutyT(e), sim = gshort(e) === "SIM";
     const title = gname(e).replace(/_/g, " ");
     return `<section class="dv-card">${rep && rel ? sumHTML(sim ? "Simulator" : "Training", rep, rel, e.rep ? `Report · ${esc(e.stn || "")}` : esc(e.stn || ""), e.rel ? `Release · ${esc(e.stn || "")}` : "", false) : ""}` +
-      `<div class="dv-list"><div class="dv-row">${tile(t ? "t-" + t : "k-trg", ico("trg"))}<span class="dv-main"><b>${esc(title)}${t === "red" ? " <em>Red-eye</em>" : t === "early" ? " <em>Early</em>" : ""}</b><small>${esc(e.stn || "")}${st && en ? " · " + dur((en - st) / 6e4) : ""}${(e.codes || []).length ? " · " + esc(e.codes.join(", ")) : ""}</small></span>` +
-      `${st && en ? `<span class="dv-time">${clock(st)}<small>${clock(en)}${plus1(en, st)}</small></span>` : ""}</div></div></section>`;
+      `<div class="dv-list"><button type="button" class="dv-row" data-gi="${dayItems.push(e) - 1}">${tile(t ? "t-" + t : "k-trg", ico("trg"))}<span class="dv-main"><b>${esc(title)}${t === "red" ? " <em>Red-eye</em>" : t === "early" ? " <em>Early</em>" : ""}</b><small>${esc(e.stn || "")}${st && en ? " · " + dur((en - st) / 6e4) : ""}${(e.codes || []).length ? " · " + esc(e.codes.join(", ")) : ""}</small></span>` +
+      `${st && en ? `<span class="dv-time">${clock(st)}<small>${clock(en)}${plus1(en, st)}</small></span>` : ""}<span class="chev" aria-hidden="true"></span></button></div></section>`;
   }
-  if (b.kind === "stay") return `<section class="dv-card"><div class="dv-list"><div class="dv-row">${tile("k-lay", ico("bed"))}<span class="dv-main"><b>${e.intl ? "International layover" : "Layover"} · ${esc(e.stn)}</b><small>${e.dep ? `Until ${esc(dt(e.dep))}` : ""}${e.mins ? ` · ${dur(e.mins)}` : ""}</small></span></div></div></section>`;
+  if (b.kind === "stay") return `<section class="dv-card"><div class="dv-list"><button type="button" class="dv-row" data-gi="${dayItems.push(e) - 1}">${tile("k-lay", ico("bed"))}<span class="dv-main"><b>${e.intl ? "International layover" : "Layover"} · ${esc(e.stn)}</b><small>${e.dep ? `Until ${esc(dt(e.dep))}` : ""}${e.mins ? ` · ${dur(e.mins)}` : ""}</small></span><span class="chev" aria-hidden="true"></span></button></div></section>`;
   if (b.kind === "off"){ const w = offWord(e), name = w === "sby" ? "Standby" : w === "leave" ? "Leave" : "Day off";
     const code = (e.name.match(/\(([^)]+)\)/) || [])[1] || "";
     // a stretch of off that began on an earlier day or ends on a later one: say when it starts or ends
@@ -210,7 +210,7 @@ function blockHTML(b, ctx){
     if (src){ const s0 = src.start, e0 = new Date(+s0 + src.mins * 6e4), d0 = +ctx.d, d1 = d0 + 864e5;
       const sIn = +s0 > d0 && +s0 < d1, eIn = +e0 > d0 && +e0 < d1;
       when = sIn && eIn ? `${clock(s0)} – ${clock(e0)}` : sIn ? `From ${clock(s0)}` : eIn ? `Until ${clock(e0)}` : "All day"; }
-    return `<section class="dv-card"><div class="dv-list"><div class="dv-row">${tile("k-" + w, ico(w))}<span class="dv-main"><b>${name}</b><small>${[when, code && code !== "W-OFF" ? code : ""].filter(Boolean).join(" · ") || "All day"}</small></span></div></div></section>`; }
+    return `<section class="dv-card"><div class="dv-list"><button type="button" class="dv-row" data-gi="${dayItems.push(src || e) - 1}">${tile("k-" + w, ico(w))}<span class="dv-main"><b>${name}</b><small>${[when, code && code !== "W-OFF" ? code : ""].filter(Boolean).join(" · ") || "All day"}</small></span><span class="chev" aria-hidden="true"></span></button></div></section>`; }
   return "";
 }
 function openDay(d){
@@ -227,7 +227,7 @@ function openDay(d){
   const html = dutyBlocks(list).map(b => blockHTML(b, ctx)).join("");
   $("gl-dlg-b").innerHTML = html || '<p class="foot dd-none">Nothing on the roster for this day.</p>';
   if (/dv-est/.test(html)) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">* Estimated: your roster file didn\'t list this Report or Release, so they\'re shown 1 hour before the first departure and 15 minutes after the last landing.</p>');
-  if (dayItems.length) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">Tap a flight for its aircraft, registration and crew.</p>');
+  if (dayItems.length) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">Tap a duty for its details: aircraft, registration and crew for flights.</p>');
   dlg.showModal();
 }
 document.addEventListener("click", e => { const b = e.target.closest(".gl-d"); if (!b || !b.closest("#h-glance")) return; openDay(new Date(+b.dataset.day)); });
