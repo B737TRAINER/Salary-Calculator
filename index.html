@@ -59,11 +59,13 @@
  </div>
 
  <div id="h-glance" class="h-glance"></div>
+ <div id="h-docs" class="h-docs" hidden></div>
  <h2 class="group-h">Shortcuts</h2>
- <div class="shortcuts">
+ <div class="shortcuts sc4">
   <button type="button" class="shortcut" data-open-import><svg aria-hidden="true"><use href="#i-import"/></svg><span>Import Roster</span></button>
   <a class="shortcut" href="#fdtl"><svg aria-hidden="true"><use href="#i-fdtl"/></svg><span>FDTL</span></a>
   <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
+  <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
  </div>
 
  <h2 class="group-h con-only">Your contract</h2>
@@ -387,6 +389,31 @@
  <div class="list rv-del"><button type="button" class="row link danger" id="lb-del" hidden><span class="row-main">Delete logbook from this phone</span></button></div>
 </section>
 
+<section class="view" id="v-docs" data-view="docs" aria-labelledby="t-docs">
+ <header class="lt-head"><h1 id="t-docs">Documents</h1><button type="button" class="icon-btn dc-add" data-doc-add aria-label="Add document"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></header>
+ <p class="lead">Licence, medical, ratings, checks, training and passport, with when each one expires. Home shows them when they're due. Only names and dates are kept, on this phone.</p>
+ <div class="dc-sum" id="docs-sum" hidden></div>
+ <div id="docs-list"></div>
+ <div id="docs-empty">
+  <div class="empty"><svg aria-hidden="true"><use href="#i-doc"/></svg><p>No documents added yet.</p></div>
+  <h2 class="group-h">Start with the usual ones</h2>
+  <div class="dc-quick">
+   <button type="button" class="dc-chip" data-doc-quick="ATPL" data-type="licence">ATPL</button>
+   <button type="button" class="dc-chip" data-doc-quick="Class 1 medical" data-type="medical">Class 1 medical</button>
+   <button type="button" class="dc-chip" data-doc-quick="IR" data-type="rating">IR</button>
+   <button type="button" class="dc-chip" data-doc-quick="PPC / LPC" data-type="check">PPC / LPC</button>
+   <button type="button" class="dc-chip" data-doc-quick="Line check" data-type="check">Line check</button>
+   <button type="button" class="dc-chip" data-doc-quick="ELP (English)" data-type="rating">ELP (English)</button>
+   <button type="button" class="dc-chip" data-doc-quick="CRM" data-type="training">CRM</button>
+   <button type="button" class="dc-chip" data-doc-quick="DGR" data-type="training">DGR</button>
+   <button type="button" class="dc-chip" data-doc-quick="SEP" data-type="training">SEP</button>
+   <button type="button" class="dc-chip" data-doc-quick="Passport" data-type="travel">Passport</button>
+  </div>
+ </div>
+ <div class="imp-actions"><button type="button" class="btn-tinted" data-doc-add><svg aria-hidden="true"><use href="#i-plus"/></svg>Add document</button></div>
+ <p class="foot">A reminder only: check the dates against your licence, your medical and your company's training records.</p>
+</section>
+
 <section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
  <header class="lt-head"><h1 id="t-set">Settings</h1></header>
  <h2 class="group-h">Appearance</h2>
@@ -535,6 +562,30 @@
  <div id="fd-body"></div>
  <button type="button" class="btn-tinted" id="fd-x">Close</button>
 </dialog>
+<dialog id="dc-ed" class="fd lb-ed dc-ed" aria-labelledby="dc-t">
+ <form method="dialog" id="dc-f">
+  <h2 id="dc-t">Add document</h2>
+  <div class="list fields">
+   <div class="field"><label for="dc-type">Type</label><div class="ctl"><select id="dc-type" class="pf-sel"></select></div></div>
+   <div class="field"><label for="dc-name">Name</label><div class="ctl"><input id="dc-name" list="dc-names" autocomplete="off" maxlength="60" placeholder="e.g. Class 1 medical"><datalist id="dc-names"></datalist></div></div>
+  </div>
+  <div class="dc-chips" id="dc-chips"></div>
+  <div class="list fields">
+   <div class="field"><label for="dc-done">Date done</label><div class="ctl"><input id="dc-done" type="date"></div></div>
+   <div class="field" id="dc-valid-f"><label for="dc-valid">Valid for</label><div class="ctl"><select id="dc-valid" class="pf-sel"></select></div></div>
+   <div class="field dc-tog" id="dc-eom-f"><label for="dc-eom">To the end of that month</label><div class="ctl"><input id="dc-eom" type="checkbox" class="sw"></div></div>
+   <div class="field" id="dc-exp-f"><label for="dc-exp">Expires</label><div class="ctl"><input id="dc-exp" type="date"></div></div>
+   <div class="field dc-tog"><label for="dc-noexp">No expiry</label><div class="ctl"><input id="dc-noexp" type="checkbox" class="sw"></div></div>
+   <div class="field" id="dc-warn-f"><label for="dc-warn">Show on Home</label><div class="ctl"><select id="dc-warn" class="pf-sel"></select></div></div>
+  </div>
+  <p class="foot dc-hint" id="dc-hint"></p>
+  <div class="list fields"><div class="field dc-notes"><label for="dc-notes">Notes</label><div class="ctl"><input id="dc-notes" autocomplete="off" maxlength="500" placeholder="Optional"></div></div></div>
+  <p class="foot dc-msg" id="dc-msg" role="status" aria-live="polite"></p>
+  <button type="button" class="btn-tinted" id="dc-renew" hidden>Renewed today</button>
+  <div class="dc-btns"><button type="button" class="btn-tinted" id="dc-x">Cancel</button><button type="submit" class="btn-primary">Save</button></div>
+  <button type="button" class="btn-tinted danger" id="dc-del" hidden>Delete</button>
+ </form>
+</dialog>
 <dialog id="lb-ed" class="fd lb-ed" aria-labelledby="lb-ed-t">
  <form method="dialog" id="lb-ed-f">
   <h2 id="lb-ed-t">Correct this sector</h2>
@@ -561,6 +612,7 @@
  <symbol id="i-logbook" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></g></symbol>
 <symbol id="i-fdtl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/></g></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.6 16c.5-1.5 1.6-2.2 2.9-2.2s2.4.7 2.9 2.2M14 10h4M14 13.5h3"/></g></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
  <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
@@ -584,6 +636,7 @@
 <script src="routes-data.js"></script>
 <script src="routes.js"></script>
 <script src="logbook.js"></script>
+<script src="docs.js"></script>
 <script src="fdtl.js"></script>
 </body>
 </html>

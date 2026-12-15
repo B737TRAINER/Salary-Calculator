@@ -784,3 +784,54 @@ button.dv-row{cursor:pointer}button.dv-row:active{background:var(--fill)}
 .pc-est{padding:0 16px}
 .pass{position:relative;padding-bottom:24px}
 .ps-go{position:absolute;right:17px;bottom:11px;width:.45rem;height:.45rem;margin:0}
+/* Documents: expiry of licence, medical, checks and travel documents */
+.shortcuts.sc4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.shortcuts.sc4 .shortcut{position:relative;padding:12px 3px;gap:10px;font-size:min(.8rem,3.4vw);letter-spacing:-.01em;min-height:84px;align-items:center;text-align:center}
+.shortcuts.sc4 .shortcut span{max-width:100%;overflow-wrap:normal;word-break:keep-all}
+.sc-n{position:absolute;top:9px;right:9px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--err);color:#fff;font-size:.72rem;font-weight:700;display:grid;place-items:center}
+.sc-n[hidden]{display:none}
+.dc-ok{--dc:var(--earn)} .dc-due{--dc:#e08a00} .dc-exp{--dc:var(--err)} .dc-none{--dc:var(--text3)}
+:root[data-theme=dark] .dc-due{--dc:#ffb340}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dc-due{--dc:#ffb340}}
+.dc-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 4px}
+.dc-stat{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.dc-stat b{font-size:1.6rem;font-weight:700;color:var(--dc);line-height:1.1}
+.dc-stat span{font-size:.78rem;color:var(--text2)}
+.dc-row{gap:12px}
+.dc-dot{width:10px;height:10px;border-radius:50%;background:var(--dc);flex:none}
+.dc-dot.dc-none{background:none;box-shadow:inset 0 0 0 1.5px var(--text3)}
+.dc-cap{flex:none;font-size:.76rem;font-weight:600;color:var(--dc);background:color-mix(in srgb,var(--dc) 14%,transparent);padding:4px 9px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dc-cap.dc-ok{color:var(--text2);background:var(--fill)}
+.h-docs{margin-top:14px}
+.dc-home{display:block;text-decoration:none;color:var(--text);padding:16px 18px}
+.dc-home .eyebrow{margin-bottom:8px}
+.dc-home .eyebrow svg{width:18px;height:18px;color:var(--err)}
+.dc-home .eyebrow .chev{margin-left:auto}
+.dc-hrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:.5px solid var(--sep)}
+.dc-hn{flex:1;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-ht{font-size:.84rem;font-weight:600;color:var(--dc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dc-more{font-size:.8rem;color:var(--text2);padding-top:6px}
+.dc-quick,.dc-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.dc-chips{margin:10px 2px 12px}
+.dc-chips:empty{display:none}
+.dc-chip{border:0;border-radius:999px;padding:8px 13px;background:var(--card);box-shadow:var(--shadow);color:var(--accent);font:inherit;font-size:.86rem;font-weight:500;cursor:pointer}
+.dc-chips .dc-chip{background:var(--accent-soft);box-shadow:none;padding:6px 11px;font-size:.82rem}
+.dc-chip:active{transform:scale(.96)}
+#v-docs .imp-actions{margin-top:18px}
+#v-docs .empty{padding:30px 24px 6px}
+dialog.dc-ed .list+.list{margin-top:12px}
+dialog.dc-ed .fields .field{grid-template-columns:minmax(7em,1fr) minmax(0,1.2fr)}
+dialog.dc-ed .field[hidden]{display:none}
+dialog.dc-ed input[type=date]{text-align:right;min-height:40px;font:inherit;color:var(--text);background:transparent;border:0;width:100%}
+dialog.dc-ed .dc-tog .ctl{justify-content:flex-end;display:flex}
+dialog.dc-ed .dc-hint{text-align:left;margin:6px 4px 0}
+dialog.dc-ed .dc-hint:empty,dialog.dc-ed .dc-msg:empty{display:none}
+dialog.dc-ed .dc-msg{color:var(--err);text-align:left;margin:8px 4px 0}
+.dc-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.dc-btns .btn-tinted,.dc-btns .btn-primary{margin-top:0!important;width:100%}
+dialog.dc-ed #dc-renew{margin-top:12px}
+dialog.dc-ed #dc-del{margin-top:10px;background:none}
+input.sw{-webkit-appearance:none;appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill2);position:relative;cursor:pointer;transition:background .2s;flex:none;min-height:0!important}
+input.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .25s var(--spring)}
+input.sw:checked{background:#34c759}
+input.sw:checked::after{transform:translateX(20px)}
