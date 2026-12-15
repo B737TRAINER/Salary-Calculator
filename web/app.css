@@ -754,7 +754,7 @@ dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
 .gl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--fill);font-size:.82rem;color:var(--text2)}
 .gl-chip b{color:var(--text)}
 .gl-chip i{width:8px;height:8px;border-radius:50%;background:var(--k-fly)}
-.gl-chip.c-off i{background:var(--k-off)}.gl-chip.c-lay i{background:var(--k-lay)}.gl-chip.c-sby i{background:var(--k-sby)}.gl-chip.c-trg i{background:var(--k-trg)}
+.gl-chip.c-tot i{background:var(--text)}.gl-chip.c-sim i{background:var(--k-trg)}.gl-chip.c-off i{background:var(--k-off)}.gl-chip.c-lay i{background:var(--k-lay)}.gl-chip.c-sby i{background:var(--k-sby)}.gl-chip.c-trg i{background:var(--k-trg)}
 .gl-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 24px;gap:6px 4px}
 .gl-h{text-align:center;font-size:.62rem;font-weight:600;color:var(--text3);text-transform:uppercase}
 .gl-h.wk{font-size:.5rem;line-height:1.1}

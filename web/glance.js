@@ -79,8 +79,11 @@ function glance(all, now){
   const mine = all.filter(inMonth);
   if (!mine.length) return "";
   const days = (f) => new Set(mine.filter(f).map(e => key(dayOf(e)))).size;
+  const flyM = mine.reduce((s, e) => s + blockOf(e), 0), totM = mine.reduce((s, e) => s + weekOf(e), 0);
   const chips = [
-    ["fly", "Block", hm(mine.reduce((s, e) => s + blockOf(e), 0))],
+    ["tot", "Total Hours", hm(totM)],
+    ["fly", "Flight Hours", hm(flyM)],
+    ["sim", "Sim Hours", hm(totM - flyM)],
     ["off", "OFF", days(e => e.kind === "off" && offWord(e) === "off" && !(e.mins && e.mins < 1440))],
     ["lay", "Layovers", mine.filter(e => e.kind === "stay").length],
     ["sby", "Standby", days(e => e.kind === "off" && offWord(e) === "sby")],
@@ -106,7 +109,7 @@ function glance(all, now){
     }
     rows += `<span class="gl-wk">${blk ? hm(blk) : "–"}</span>`;
   }
-  const hd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Block<br>+ SIM</span>';
+  const hd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Total</span>';
   const leg = [["fly", "t-day", "Day"], ["fly", "t-early", "Early"], ["fly", "t-red", "Red-eye"], ["dh", "t-dh", "Deadhead"], ["off", "c-off", "OFF"], ["trg", "c-trg", "Training"], ["sby", "c-sby", "Standby"]]
     .map(([i, c, n]) => `<span class="gl-lg ${c}">${ico(i)}${n}</span>`).join("") + '<span class="gl-lg"><span class="gl-lgbar"></span>one trip or duty</span>';
   return `<div class="card gl-card"><div class="gl-head"><div class="eyebrow">Roster</div><span class="gl-mon">${esc(first.toLocaleDateString("en-IN", {month: "long", year: "numeric"}))}</span></div>` +

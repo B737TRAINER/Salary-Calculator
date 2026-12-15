@@ -703,7 +703,7 @@ function inRange(list = events){
 }
 const trgOn = () => !window.isTrainer || window.isTrainer(); // Training counts only for a Trainer
 function totals(list){
-  const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
+  const s = {block:0, fly:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
   for (const e of list){
     if (e.kind === "stay"){
       if (e.f.lay) s.lay += e.intl ? Math.max(1, Math.ceil((e.mins - 75) / 1440)) : nightsIn(e);
@@ -713,6 +713,7 @@ function totals(list){
     if (e.f.lay) s.lay++;
     if (e.f.intl) s.intl += 1;
     for (const k of ["block", "sod", "trg"]) if (e.f[k] && (k !== "trg" || trgOn())) s[k] += paid(e);
+    if (e.kind === "flight" && e.f.block) s.fly += paid(e); // flying only, without simulator duties
     if (e.kind === "flight"){ s.flights++; if (e.fixed != null && e.basis === "fixed") s.fixedN++; }
     if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
   }
@@ -732,7 +733,7 @@ function basisCell(e){
   const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : listedFor(e) != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
   return `<div class="chks bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
-const totsHTML = s => [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
+const totsHTML = s => [["Block hours", hm(s.block)], ["Flight hours", hm(s.fly)], ["Sim hours", hm(s.sim)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["SOD hours", hm(s.sod)], ["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
 function render(){
   const list = inRange();
