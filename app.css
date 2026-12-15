@@ -635,3 +635,93 @@ body:not(.con) .con-only{display:none!important}
 .fd-staff{display:block;font-weight:400;color:var(--muted,#6b7280)}
 .cvt-steps{margin:0;padding-left:20px;display:grid;gap:4px}
 .cvt-card textarea{font:inherit;color:inherit;background:var(--card,#fff);border:1px solid rgba(127,127,127,.4);border-radius:10px;padding:10px}
+
+/* Home: Next duty and Roster (glance.js). iPhone system colours: Day flights in the app's blue, Early in a lighter red,
+   Red-eye in dark red, Deadhead in grey, Layover in indigo, OFF and Leave in green, Training in orange, Standby in teal. */
+:root{--k-fly:#0062d1;--k-fly-bg:rgba(0,98,209,.09);--k-early:#e0442c;--k-early-bg:rgba(255,69,58,.10);--k-red:#9b1c1c;--k-red-bg:rgba(155,28,28,.10);--k-dh:#6e6e73;--k-dh-bg:rgba(142,142,147,.14);--k-lay:#5856d6;--k-lay-bg:rgba(88,86,214,.11);--k-off:#248a3d;--k-off-bg:rgba(52,199,89,.13);--k-trg:#c25e00;--k-trg-bg:rgba(255,149,0,.13);--k-sby:#0e8a91;--k-sby-bg:rgba(48,176,199,.13)}
+:root[data-theme=dark]{--k-fly:#409cff;--k-fly-bg:rgba(64,156,255,.16);--k-early:#ff8a80;--k-early-bg:rgba(255,105,97,.16);--k-red:#ff6961;--k-red-bg:rgba(180,40,40,.30);--k-dh:#aeaeb2;--k-dh-bg:rgba(142,142,147,.20);--k-lay:#7d7aff;--k-lay-bg:rgba(125,122,255,.18);--k-off:#30d158;--k-off-bg:rgba(48,209,88,.15);--k-trg:#ff9f0a;--k-trg-bg:rgba(255,159,10,.16);--k-sby:#5ad8e6;--k-sby-bg:rgba(64,200,224,.15)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--k-fly:#409cff;--k-fly-bg:rgba(64,156,255,.16);--k-early:#ff8a80;--k-early-bg:rgba(255,105,97,.16);--k-red:#ff6961;--k-red-bg:rgba(180,40,40,.30);--k-dh:#aeaeb2;--k-dh-bg:rgba(142,142,147,.20);--k-lay:#7d7aff;--k-lay-bg:rgba(125,122,255,.18);--k-off:#30d158;--k-off-bg:rgba(48,209,88,.15);--k-trg:#ff9f0a;--k-trg-bg:rgba(255,159,10,.16);--k-sby:#5ad8e6;--k-sby-bg:rgba(64,200,224,.15)}}
+.h-glance{display:grid;gap:14px;margin:14px 0 18px}
+.h-glance .card{margin:0}
+.nd-row{display:flex;align-items:center;gap:12px;margin-top:8px}
+.nd-tile{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex:none;color:#fff;background:var(--k-fly)}
+.nd-tile.k-trg{background:var(--k-trg)}.nd-tile.k-sby{background:var(--k-sby)}.nd-tile.t-dh{background:var(--k-dh)}.nd-tile.t-red{background:var(--k-red)}.nd-tile.t-early{background:var(--k-early)}
+.nd-tile .gl-ic{width:24px;height:24px}
+.nd-main{display:flex;flex-direction:column;min-width:0}
+.nd-title{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.nd-main small{color:var(--text2);font-size:.85rem}
+.nd-when{margin:10px 0 0;font-size:1rem}
+.nd-until{margin:2px 0 0;color:var(--text2);font-size:.9rem}
+.nd-empty p{color:var(--text2);margin:6px 0 12px}
+.gl-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gl-mon{font-weight:600;font-size:.92rem}
+.gl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.gl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--fill);font-size:.82rem;color:var(--text2)}
+.gl-chip b{color:var(--text)}
+.gl-chip i{width:8px;height:8px;border-radius:50%;background:var(--k-fly)}
+.gl-chip.c-off i{background:var(--k-off)}.gl-chip.c-lay i{background:var(--k-lay)}.gl-chip.c-sby i{background:var(--k-sby)}.gl-chip.c-trg i{background:var(--k-trg)}
+.gl-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 24px;gap:6px 4px}
+.gl-h{text-align:center;font-size:.62rem;font-weight:600;color:var(--text3);text-transform:uppercase}
+.gl-h.wk{font-size:.5rem;line-height:1.1}
+.gl-d{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:84px;padding:4px 2px 0;border:0;border-radius:10px;background:var(--fill);color:var(--text3);font:inherit;cursor:pointer;min-width:0;text-align:center}
+.gl-blank{background:none;cursor:default}
+.gl-n{font-size:.92rem;font-weight:600;line-height:1.5;min-width:1.6rem;border-radius:999px;color:var(--text);font-variant-numeric:tabular-nums}
+.gl-d.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.gl-d.today .gl-n{background:var(--accent);color:var(--accent-ink)}
+.gl-icw{height:20px;display:grid;place-items:center}
+.gl-icw .gl-ic{width:18px;height:18px}
+.gl-stn{font-size:.66rem;color:var(--text2);line-height:1.2;min-height:.8rem}
+.gl-lab{font-size:.56rem;font-weight:700;line-height:1.1;letter-spacing:.03em}
+.gl-route{font-size:.56rem;font-weight:700;line-height:1.25;letter-spacing:.01em;word-break:keep-all;overflow-wrap:anywhere}
+.gl-sp{flex:1}
+.gl-bar{align-self:stretch;height:4px;margin:4px 5px 5px;border-radius:2px;background:transparent}
+.gl-bar.on{background:currentColor;opacity:.8}
+.gl-bar.jl{margin-left:-4px;border-top-left-radius:0;border-bottom-left-radius:0}
+.gl-bar.jr{margin-right:-4px;border-top-right-radius:0;border-bottom-right-radius:0}
+.gl-d.jr-wrap{overflow:visible}
+.gl-d.t-day{background:var(--k-fly-bg);color:var(--k-fly)}.gl-d.t-early{background:var(--k-early-bg);color:var(--k-early)}.gl-d.t-red{background:var(--k-red-bg);color:var(--k-red)}.gl-d.t-dh{background:var(--k-dh-bg);color:var(--k-dh)}
+.gl-d.k-trg{background:var(--k-trg-bg);color:var(--k-trg)}.gl-d.k-sby{background:var(--k-sby-bg);color:var(--k-sby)}.gl-d.k-off,.gl-d.k-leave{background:var(--k-off-bg);color:var(--k-off)}
+.gl-wk{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:.62rem;font-weight:600;color:var(--text2);font-variant-numeric:tabular-nums}
+.gl-lgbar{display:inline-block;width:22px;height:4px;border-radius:2px;background:var(--text3)}
+.gl-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:12px;font-size:.78rem;color:var(--text2)}
+.gl-lg{display:inline-flex;align-items:center;gap:4px}
+.gl-lg .gl-ic{width:14px;height:14px}
+.gl-lg.t-day{color:var(--k-fly)}.gl-lg.t-early{color:var(--k-early)}.gl-lg.t-red{color:var(--k-red)}.gl-lg.t-dh{color:var(--k-dh)}.gl-lg.c-lay{color:var(--k-lay)}.gl-lg.c-off{color:var(--k-off)}.gl-lg.c-trg{color:var(--k-trg)}.gl-lg.c-sby{color:var(--k-sby)}
+.gl-lg .gl-plus{margin:0 2px 0 0}
+.gl-card .foot{margin:10px 0 0}
+/* A day's duty (glance.js): Report, flights and Release, each with a coloured bar */
+.gl-dlg{border:0;padding:0;border-radius:18px;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 80px);background:var(--bg);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.gl-dlg::backdrop{background:rgba(0,0,0,.35)}
+.gl-dlg-h{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--bg);z-index:1}
+.gl-dlg-h h2{margin:0;font-size:1.1rem}
+#gl-dlg-b{padding:0 12px 14px;display:grid;gap:12px}
+.dd-card{background:var(--card);border-radius:14px;overflow:hidden}
+.dd-head{padding:12px 14px;font-weight:700;font-size:1rem;border-bottom:1px solid var(--sep)}
+.dd-head small{font-weight:600;font-size:.82rem;color:var(--text2)}
+.dd-row{display:grid;grid-template-columns:34px 4px 1fr auto;align-items:stretch;gap:0 10px;width:100%;padding:0 12px 0 8px;border:0;border-top:1px solid var(--sep);background:none;color:var(--text);font:inherit;text-align:left}
+.dd-card .dd-row:first-child,.dd-head+.dd-row{border-top:0}
+button.dd-row{cursor:pointer}
+.dd-row .chev{align-self:center}
+.dd-ic{display:grid;place-items:center;color:var(--text2)}
+.dd-ic .gl-ic{width:22px;height:22px}
+.dd-bar{background:var(--text3)}
+.dd-main{display:flex;flex-direction:column;padding:10px 0;min-width:0}
+.dd-t{font-size:1rem}
+.dd-t small{font-weight:500;color:var(--text3);font-size:.75rem;margin-left:4px}
+.dd-two{display:flex;align-items:flex-end;gap:8px;margin-top:4px}
+.dd-col{display:flex;flex-direction:column}
+.dd-col.r{margin-left:auto;text-align:right}
+.dd-col small{color:var(--text2);font-size:.75rem}
+.dd-col b{font-size:.98rem;font-variant-numeric:tabular-nums}
+.dd-col sup{font-size:.6rem;color:var(--text2)}
+.dd-arrow{flex:1;text-align:center;color:var(--text3);padding-bottom:2px}
+.dd-gap{flex:1}
+.dd-sub{color:var(--text2);font-size:.82rem;margin-top:2px}
+.r-fly .dd-ic{color:var(--k-fly)}.r-fly .dd-bar{background:var(--k-fly)}
+.r-fly.t-early .dd-ic{color:var(--k-early)}.r-fly.t-early .dd-bar{background:var(--k-early)}
+.r-fly.t-red .dd-ic{color:var(--k-red)}.r-fly.t-red .dd-bar{background:var(--k-red)}
+.r-fly.t-dh .dd-ic{color:var(--k-dh)}.r-fly.t-dh .dd-bar{background:var(--k-dh)}
+.r-trg .dd-ic{color:var(--k-trg)}.r-trg .dd-bar{background:var(--k-trg)}
+.r-lay .dd-ic{color:var(--k-lay)}.r-lay .dd-bar{background:var(--k-lay)}
+.r-off .dd-ic,.r-leave .dd-ic{color:var(--k-off)}.r-off .dd-bar,.r-leave .dd-bar{background:var(--k-off)}
+.dd-note,.dd-none{margin:0 4px}

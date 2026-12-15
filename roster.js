@@ -154,6 +154,7 @@ async function pdfLines(buf){
 }
 
 function parse(lines){
+  let pendRep = null; // a Report line's time, kept with the next duty
   let date = null; const ev = [], bases = {};
   for (const l of lines){
     const d = l.match(DATE);
@@ -164,7 +165,9 @@ function parse(lines){
     let mins = (+t[3]*60 + +t[4]) - (+t[1]*60 + +t[2]);
     if (t[5] || mins < 0) mins += 1440;
     const stn = (rest.match(/\b[A-Z]{3}\b/) || [""])[0];
-    if (/^Report\b/i.test(name)){ bases[stn] = (bases[stn] || 0) + 1; continue; }
+    if (/^Report\b/i.test(name)){ bases[stn] = (bases[stn] || 0) + 1; pendRep = wall(date.getFullYear(), date.getMonth(), date.getDate(), +t[1], +t[2], stn); continue; }
+    if (/^Release\b/i.test(name)){ const lf = ev[ev.length - 1]; if (lf && (lf.kind === "flight" || lf.kind === "ground"))
+      lf.rel = wall(date.getFullYear(), date.getMonth(), date.getDate(), +t[3], +t[4], stn, t[5] || (+t[3]*60 + +t[4]) < (+t[1]*60 + +t[2]) ? 1 : 0); continue; }
     const ft = l.match(/Flight\s*Time:?\s*(\d+)\s*:\s*(\d{2})/i);
     const instr = /\binstructor\b/i.test(rest), trn = /\b(trainee|training|check|LIFUS|line\s*training)\b/i.test(rest.replace(/Flight\s*Time.*/i, ""));
     const route = rest.match(/\b([A-Z]{3})\s*-\s*([A-Z]{3})\b/);
@@ -185,6 +188,7 @@ function parse(lines){
     else if (OFFW.test(name.replace(/\s*\(.*$/, ""))){ Object.assign(e, offItem(name.replace(/\s*\(.*$/, ""), (name.match(/\(([^)]+)\)/) || [])[1]), {mins}); }
     else continue;
     if (e.kind === "off"){ for (const o of offDays(e, +t[1]*60 + +t[2], mins, date)) ev.push(o); continue; }
+    if (pendRep && (e.kind === "flight" || e.kind === "ground")){ if (!e.start || (e.start - pendRep >= 0 && e.start - pendRep < 5 * 36e5)) e.rep = pendRep; pendRep = null; }
     e.id = ev.length; ev.push(e);
   }
   const base = Object.entries(bases).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -269,24 +273,26 @@ function parseCAcal(rows){
     } else joined.push(Object.assign({}, it, {endDay: it.day, e: it.e == null ? it.s : it.e}));
   }
   // To CrewVault items, as the Schedule Summary reader makes them
+  let calRep = null;
   const ev = [], bases = {}, hm2 = m => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   for (const j of joined){
     const Y = j.day.getFullYear(), Mo = j.day.getMonth(), Dd = j.day.getDate();
     const plus = dayN(j.endDay) - dayN(j.day), mins = plus * 1440 + j.e - j.s;
     const time = hm2(j.s) + "–" + hm2(j.e) + (plus === 1 ? " +1" : plus > 1 ? " +" + plus : "");
     const base = {date: j.day, name: j.name, stn: j.from || j.to, instr: false, trn: false, role: "", codes: [], route: "", time};
-    if (/^Report$/i.test(j.name)){ if (j.from) bases[j.from] = (bases[j.from] || 0) + 1; continue; }
-    if (/^Release$/i.test(j.name)) continue;
+    if (/^Report$/i.test(j.name)){ if (j.from) bases[j.from] = (bases[j.from] || 0) + 1; if (j.s != null) calRep = wall(Y, Mo, Dd, Math.floor(j.s / 60), j.s % 60, j.from || j.to); continue; }
+    if (/^Release$/i.test(j.name)){ const lf = ev[ev.length - 1]; if (lf && (lf.kind === "flight" || lf.kind === "ground") && j.e != null) lf.rel = wall(Y, Mo, Dd, Math.floor(j.e / 60) % 24, j.e % 60, j.from || j.to, plus + Math.floor(j.e / 1440)); continue; }
+    const takeRep = e => { if (calRep && (!e.start || (e.start - calRep >= 0 && e.start - calRep < 5 * 36e5))) e.rep = calRep; calRep = null; };
     if (FNUM.test(j.name) && j.from && j.to){
       const e = Object.assign(base, {kind: "flight", cat: "block", mins, route: j.from + "–" + j.to, name: j.name.replace(/\s/g, "")});
       e.start = wall(Y, Mo, Dd, Math.floor(j.s / 60), j.s % 60, j.from);
       e.arr = wall(Y, Mo, Dd, Math.floor(j.e / 60), j.e % 60, j.to, plus); e.date = utcDay(e.start);
-      e.id = ev.length; ev.push(e); continue; }
+      takeRep(e); e.id = ev.length; ev.push(e); continue; }
     if (/^Hotel$/i.test(j.name)){ const e2 = Object.assign(base, {kind: "hotel", mins: 0, cat: "lay"}); e2.id = ev.length; ev.push(e2); continue; }
     const offWord = /^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE)$/i.test(j.name) ? "Leave" : /SBY|STBY|STANDBY|RESERVE|^RES/i.test(j.name) ? "Standby" : OFFW.test(j.name) || /OFF$/i.test(j.name) ? "Off" : null;
     if (offWord){ const o = Object.assign(base, offItem(offWord, offWord === "Off" && /^W-?OFF$/i.test(j.name) ? "" : j.name), {date: j.day, mins, time});
       for (const x of offDays(o, j.s, mins, j.day)) ev.push(x); continue; }
-    if (j.s != null && mins > 0){ const g = Object.assign(base, {kind: "ground", mins, cat: "none"}); g.id = ev.length; ev.push(g); continue; } // SIM_DUTY, classroom and other timed duties
+    if (j.s != null && mins > 0){ const g = Object.assign(base, {kind: "ground", mins, cat: "none"}); takeRep(g); g.id = ev.length; ev.push(g); continue; } // SIM_DUTY, classroom and other timed duties
     unread.push(j.raw);
   }
   const b = Object.entries(bases).sort((a, c) => c[1] - a[1])[0]?.[0];
@@ -941,7 +947,7 @@ let rvMonth = null;
 const two = n => String(n).padStart(2, "0"), clock = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
 function saved(){
   let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
-  a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined}));
+  a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined, rep: o.rep ? new Date(o.rep) : undefined, rel: o.rel ? new Date(o.rel) : undefined}));
   return a.length ? rules(a) : a; // ticks and fixed block as on the import screen
 }
 let rvAll = [];
@@ -1120,7 +1126,7 @@ $("rv-clear").addEventListener("click", () => {
   view();
 });
 
-window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines};
+window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 
