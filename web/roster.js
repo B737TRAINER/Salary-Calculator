@@ -822,7 +822,7 @@ async function sync(){
   if (!link){ // the link is saved in Settings
     $("imp-close").click(); location.hash = "settings";
     setTimeout(() => { $("set-link").open = true; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); }, 350);
-    if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import roster."); return; }
+    if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import Roster."); return; }
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {

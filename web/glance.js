@@ -150,7 +150,7 @@ function nextDuty(all, now){
 function draw(){
   const box = $("h-glance"); if (!box) return;
   const all = load(), now = new Date();
-  if (!all.length){ box.innerHTML = `<div class="card nd-card nd-empty"><div class="eyebrow">Next duty</div><p>Import your roster to see your next duty and your month at a glance here.</p><button type="button" class="btn-tinted" data-open-import>Import roster</button></div>`; return; }
+  if (!all.length){ box.innerHTML = `<div class="card nd-card nd-empty"><div class="eyebrow">Next duty</div><p>Import your roster to see your next duty and your month at a glance here.</p><button type="button" class="btn-tinted" data-open-import>Import Roster</button></div>`; return; }
   box.innerHTML = (nextDuty(all, now) || `<div class="card nd-card"><div class="eyebrow">Next duty</div><p class="nd-when">No more duties in the roster saved on this phone. Import the next month to see what's coming.</p></div>`) + glance(all, now);
 }
 // ---------- A day's duty, in a small card: Report, each flight, Release ----------
