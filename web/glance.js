@@ -48,6 +48,8 @@ function dayInfo(list){
   return o;
 }
 const blockOf = e => e.kind === "flight" && e.f && e.f.block ? (e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins || 0) : 0;
+// The weekly column adds simulator time (not simulator briefings) to the flying block hours.
+const weekOf = e => blockOf(e) || (e.kind === "ground" && gshort(e) === "SIM" && !/BRFG|BRIEF/i.test(e.name) ? e.mins || 0 : 0);
 
 // One day: the date, an icon for what it is, the station, and a bar under it for a duty day.
 // The bar joins the next day when the trip carries on (a layover, or a duty that ends after midnight).
@@ -94,7 +96,7 @@ function glance(all, now){
     for (let i = 0; i < 7; i++){
       const d = new Date(w.getFullYear(), w.getMonth(), w.getDate() + i);
       if (d.getMonth() !== M){ rows += '<span class="gl-d gl-blank"></span>'; prevR = false; continue; }
-      const list = by.get(+d) || [], o = dayInfo(list); blk += list.reduce((t, e) => t + blockOf(e), 0);
+      const list = by.get(+d) || [], o = dayInfo(list); blk += list.reduce((t, e) => t + weekOf(e), 0);
       const stn = o.k === "fly" ? codes(o.fl[0])[0] : o.k === "trg" ? (o.gr[0].stn || where) : where;
       const jr = carries(o, d) && i < 6 && d < last;
       rows += cellHTML(d, o, stn, prevR && i > 0, jr, today);
@@ -102,7 +104,7 @@ function glance(all, now){
     }
     rows += `<span class="gl-wk">${blk ? hm(blk) : "–"}</span>`;
   }
-  const hd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Week<br>block</span>';
+  const hd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Block<br>+ SIM</span>';
   const leg = [["fly", "t-day", "Day"], ["fly", "t-early", "Early"], ["fly", "t-red", "Red-eye"], ["dh", "t-dh", "Deadhead"], ["off", "c-off", "OFF"], ["trg", "c-trg", "Training"], ["sby", "c-sby", "Standby"]]
     .map(([i, c, n]) => `<span class="gl-lg ${c}">${ico(i)}${n}</span>`).join("") + '<span class="gl-lg"><span class="gl-lgbar"></span>one trip or duty</span>';
   return `<div class="card gl-card"><div class="gl-head"><div class="eyebrow">Roster</div><span class="gl-mon">${esc(first.toLocaleDateString("en-IN", {month: "long", year: "numeric"}))}</span></div>` +
