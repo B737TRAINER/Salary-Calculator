@@ -26,6 +26,11 @@ const I = {
 const ico = (k, c = "") => `<svg class="gl-ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 // Flights by the local time of the day's first departure: Red-eye 22:00–03:59, Early 04:00–06:59, otherwise Day.
 const flyType = f => { const h = f.start.getHours(); return h >= 22 || h < 4 ? "red" : h < 7 ? "early" : "day"; };
+// Flights (not deadhead) and simulator sessions by start time: red-eye 22:00–03:59, early 04:00–06:59.
+// A day takes red-eye colours over any other, then early, then its own.
+const timed = e => !!e.start && ((e.kind === "flight" && !isDH(e)) || isSim(e));
+const redEye = e => timed(e) && flyType(e) === "red", early = e => timed(e) && flyType(e) === "early";
+const dutyT = e => redEye(e) ? "red" : early(e) ? "early" : "";
 const TYPE_NAME = {day: "Day flight", early: "Early flight", red: "Red-eye flight", dh: "Deadhead"};
 
 function load(){ try { return (window.__roster && window.__roster.saved && window.__roster.saved()) || []; } catch(e){ return []; } }
@@ -39,11 +44,11 @@ function dayInfo(list){
   const o = {fl, gr, offs, stay, part};
   if (fl.length){
     const live = fl.filter(f => !isDH(f));
-    o.k = "fly"; o.t = live.length ? flyType(live[0]) : "dh";
+    const all2 = [...live, ...gr]; o.k = "fly"; o.t = all2.some(redEye) ? "red" : all2.some(early) ? "early" : live.length ? flyType(live[0]) : "dh";
     const ch = [codes(fl[0])[0]]; for (const f of fl){ const c = codes(f); if (c[0] !== ch[ch.length - 1]) ch.push(c[0]); ch.push(c[c.length - 1]); }
     o.chain = ch.filter(Boolean);
     o.plus = fl.some(f => { const a = endOf(f); return a && key(a) > key(f.start); });
-  } else if (gr.length){ o.k = "trg"; o.label = gshort(gr[0]); }
+  } else if (gr.length){ o.k = "trg"; o.label = gshort(gr[0]); o.tt = gr.some(redEye) ? "red" : gr.some(early) ? "early" : ""; }
   else if (offs.length){ o.k = offWord(offs[0]); }
   return o;
 }
@@ -53,19 +58,21 @@ const simMins = e => e.mins || (e.start && endOf(e) ? Math.round((endOf(e) - e.s
 const isSim = e => e.kind === "ground" && !/BRFG|BRIEF/i.test(e.name) && (gshort(e) === "SIM" || !!(e.f && e.f.block));
 const weekOf = e => blockOf(e) || (isSim(e) ? simMins(e) : 0);
 
-// One day: the date, an icon for what it is, the station, and a bar under it for a duty day.
-// The bar joins the next day when the trip carries on (a layover, or a duty that ends after midnight).
-function cellHTML(d, o, stn, joinL, joinR, today){
-  const k = o.k || "none";
-  let ic = "";
-  if (k === "fly") ic = ico(o.t === "dh" ? "dh" : "fly", "t-" + o.t);
-  else if (k === "trg" || k === "off" || k === "sby" || k === "leave") ic = ico(k);
-  const tone = k === "fly" ? "t-" + o.t : "k-" + k, duty = k === "fly" || k === "trg" || k === "sby";
-  const lab = k === "trg" ? o.label : k === "sby" ? "SBY" : k === "leave" ? "LEAVE" : k === "off" ? "OFF" : "";
-  return `<button type="button" class="gl-d ${tone}${+d === +today ? " today" : ""}" data-day="${+d}" aria-label="${esc(d.toLocaleDateString("en-IN", {weekday: "long", day: "numeric", month: "long"}))}">` +
-    `<b class="gl-n">${d.getDate()}</b><span class="gl-icw">${ic}</span>` +
-    (k === "fly" ? `<span class="gl-route">${o.chain.map(esc).join("<wbr>–")}</span>` : `<span class="gl-stn">${esc(stn || "")}</span><span class="gl-lab">${lab}</span>`) +
-    `<span class="gl-sp"></span><span class="gl-bar${duty || joinL ? " on" : ""}${joinL ? " jl" : ""}${joinR ? " jr" : ""}"></span></button>`;
+// One day, in the style of a calendar month: the date, a capsule for the duty and where the day starts.
+// The capsule runs on into the next day when the trip carries on (a layover, or a duty that ends after midnight).
+const TONE = o => o.k === "fly" ? "t-" + o.t : o.k === "trg" ? (o.tt ? "t-" + o.tt : "k-trg") : o.k ? "k-" + o.k : "";
+function pillText(o, stn, base){
+  if (o.k === "fly"){ const away = o.chain.filter(c => c !== stn && c !== base); return away.length ? away[away.length - 1] : o.chain[o.chain.length - 1] || ""; } // where the day takes you
+  return o.k === "trg" ? o.label : o.k === "sby" ? "SBY" : o.k === "leave" ? (((o.offs[0] || {}).name || "").match(/\(([A-Z]{1,3})\)/) || [, "PL"])[1] : o.k === "off" ? "Off" : "";
+}
+// Tile labels in capitals; a word too long for a tile is shortened (FLIGHT → FLT).
+const SHORT = {FLIGHT: "FLT", LEAVE: "PL", STANDBY: "SBY", TRAINING: "TRG", RESERVE: "RES", OFFICE: "OFC"};
+const short = t => { t = String(t || "").toUpperCase(); return t.length <= 4 ? t : SHORT[t] || t.slice(0, 3); };
+function cellHTML(d, o, stn, joinL, joinR, today, tail, base){
+  const tone = TONE(o) || (joinL ? tail : ""), txt = short(pillText(o, stn, base));
+  const cls = o.k ? tone : tone ? tone + " tail" : "none";
+  return `<button type="button" class="gl-d ${cls}${+d === +today ? " today" : ""}" data-day="${+d}" aria-label="${esc(d.toLocaleDateString("en-IN", {weekday: "long", day: "numeric", month: "long"}) + (txt ? ", " + txt : ""))}">` +
+    `<b class="gl-n">${d.getDate()}</b><small class="gl-lab">${esc(txt)}</small></button>`;
 }
 const lastStnOf = list => { const fl = list.filter(e => e.kind === "flight" && e.start).sort((a, b) => a.start - b.start);
   if (fl.length) return codes(fl[fl.length - 1]).slice(-1)[0]; const g = list.find(e => e.kind === "ground" && e.stn); return g ? g.stn : ""; };
@@ -80,41 +87,42 @@ function glance(all, now){
   if (!mine.length) return "";
   const days = (f) => new Set(mine.filter(f).map(e => key(dayOf(e)))).size;
   const flyM = mine.reduce((s, e) => s + blockOf(e), 0), totM = mine.reduce((s, e) => s + weekOf(e), 0);
-  const chips = [
-    ["tot", "Total Hours", hm(totM)],
-    ["fly", "Flight Hours", hm(flyM)],
-    ["sim", "Sim Hours", hm(totM - flyM)],
-    ["off", "OFF", days(e => e.kind === "off" && offWord(e) === "off" && !(e.mins && e.mins < 1440))],
-    ["lay", "Layovers", mine.filter(e => e.kind === "stay").length],
-    ["sby", "Standby", days(e => e.kind === "off" && offWord(e) === "sby")],
-    ["trg", "Training", days(e => e.kind === "ground")]
-  ].map(([c, n, v]) => `<span class="gl-chip c-${c}"><i></i>${n} <b>${v}</b></span>`).join("");
+  const n = (v, one, many) => `${v} ${v === 1 ? one : many}`;
+  const offN = days(e => e.kind === "off" && offWord(e) === "off" && !(e.mins && e.mins < 1440));
+  const stats = [["tot", "Total", hm(totM)], ["fly", "Flight", hm(flyM)], ["sim", "Sim", hm(totM - flyM)], ["off", "Off", offN]]
+    .map(([c, l, v]) => `<div class="gl-st s-${c}"><small>${l}</small><b>${v}</b></div>`).join("");
+  const counts = [
+    n(mine.filter(e => e.kind === "stay").length, "layover", "layovers"), n(days(e => e.kind === "off" && offWord(e) === "sby"), "standby", "standby"),
+    n(days(e => e.kind === "ground"), "training", "training")].join('<i aria-hidden="true">·</i>');
   let start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7)); // weeks start on Monday
   // Where the pilot is each day: the first departure, the training station, or where the last day ended
   const fromAll = all.filter(e => e.kind === "flight" && e.start).map(e => codes(e)[0]), cnt = {};
   for (const c of fromAll) cnt[c] = (cnt[c] || 0) + 1;
+  const home = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   let where = (all.base) || Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   { const before = all.filter(e => dayOf(e) < first).sort((a, b) => dayOf(a) - dayOf(b)); for (const e of before){ const x = lastStnOf([e]); if (x) where = x; } }
-  let rows = "", prevR = false;
+  let rows = "", prevR = false, prevTone = "";
   for (let w = new Date(start); w <= last; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)){
     let blk = 0;
     for (let i = 0; i < 7; i++){
       const d = new Date(w.getFullYear(), w.getMonth(), w.getDate() + i);
-      if (d.getMonth() !== M){ rows += '<span class="gl-d gl-blank"></span>'; prevR = false; continue; }
+      if (d.getMonth() !== M){ rows += '<span class="gl-d gl-blank"></span>'; prevR = false; prevTone = ""; continue; }
       const list = by.get(+d) || [], o = dayInfo(list); blk += list.reduce((t, e) => t + weekOf(e), 0);
       const stn = o.k === "fly" ? codes(o.fl[0])[0] : o.k === "trg" ? (o.gr[0].stn || where) : where;
       const jr = carries(o, d) && i < 6 && d < last;
-      rows += cellHTML(d, o, stn, prevR && i > 0, jr, today);
-      prevR = carries(o, d); const ls = lastStnOf(list); if (ls) where = ls; if (o.stay) where = o.stay.stn;
+      const jl = prevR && i > 0;
+      rows += cellHTML(d, o, stn, jl, jr && (!!o.k || jl), today, prevTone, all.base || home);
+      prevTone = TONE(o) || (jl ? prevTone : ""); prevR = carries(o, d); const ls = lastStnOf(list); if (ls) where = ls; if (o.stay) where = o.stay.stn;
     }
-    rows += `<span class="gl-wk">${blk ? hm(blk) : "–"}</span>`;
+    rows += `<span class="gl-wk">${blk ? hm(blk) : ""}</span>`;
   }
-  const hd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Total</span>';
-  const leg = [["fly", "t-day", "Day"], ["fly", "t-early", "Early"], ["fly", "t-red", "Red-eye"], ["dh", "t-dh", "Deadhead"], ["off", "c-off", "OFF"], ["trg", "c-trg", "Training"], ["sby", "c-sby", "Standby"]]
-    .map(([i, c, n]) => `<span class="gl-lg ${c}">${ico(i)}${n}</span>`).join("") + '<span class="gl-lg"><span class="gl-lgbar"></span>one trip or duty</span>';
-  return `<div class="card gl-card"><div class="gl-head"><div class="eyebrow">Roster</div><span class="gl-mon">${esc(first.toLocaleDateString("en-IN", {month: "long", year: "numeric"}))}</span></div>` +
-    `<div class="gl-chips">${chips}</div><div class="gl-grid">${hd}${rows}</div><div class="gl-legend">${leg}</div>` +
-    `<p class="foot">Each day shows where you start it. A line under days joined together is one trip. Tap a day to see its duty.</p></div>`;
+  const hd = ["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="gl-h">${x}</span>`).join("") + '<span class="gl-h wk">Hrs</span>';
+  const leg = [["t-day", "Day"], ["t-early", "Early"], ["t-red", "Red-eye"], ["t-dh", "Deadhead"], ["k-trg", "Training"], ["k-sby", "Standby"], ["k-off", "Off"]]
+    .map(([c, l]) => `<span class="gl-lg"><i class="${c}"></i>${l}</span>`).join("");
+  return `<div class="card gl-card"><div class="gl-head"><div class="eyebrow">Roster</div><h3 class="gl-mon">${esc(first.toLocaleDateString("en-IN", {month: "long"}))} <span>${Y}</span></h3></div>` +
+    `<div class="gl-stats">${stats}</div><p class="gl-counts">${counts}</p>` +
+    `<div class="gl-grid">${hd}${rows}</div><div class="gl-legend">${leg}</div>` +
+    `<p class="foot">Tap a day to see its duty. A faded day carries on the duty from the day before. Hrs is the week's flight and sim time.</p></div>`;
 }
 
 const until = ms => { const m = Math.max(0, Math.round(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
@@ -130,9 +138,9 @@ function nextDuty(all, now){
     k = isDH(e) ? "dh" : flyType(e); title = `${e.name} ${e.route}`; end = run[run.length - 1].rel || endOf(run[run.length - 1]) || end;
     if (run.length > 1){ const ch = [codes(run[0])[0], ...run.map(f => codes(f).slice(-1)[0])]; sub = `${run.length} sectors · ${ch.join("–")}`; }
     else sub = TYPE_NAME[k];
-  } else if (e.kind === "ground"){ k = "trg"; title = `${gname(e).replace(/_/g, " ")}${e.stn ? " " + e.stn : ""}`; sub = gshort(e) === "SIM" ? "Simulator" : "Training"; }
+  } else if (e.kind === "ground"){ k = dutyT(e) || "trg"; title = `${gname(e).replace(/_/g, " ")}${e.stn ? " " + e.stn : ""}`; sub = (gshort(e) === "SIM" ? "Simulator" : "Training") + (k === "red" ? " · Red-eye" : k === "early" ? " · Early" : ""); }
   else { k = "sby"; title = "Standby"; }
-  const icn = k === "trg" ? ico("trg") : k === "sby" ? ico("sby") : ico(k === "dh" ? "dh" : "fly");
+  const icn = e.kind === "ground" ? ico("trg") : k === "sby" ? ico("sby") : ico(k === "dh" ? "dh" : "fly");
   const rs = e.rep || e.start, on = rs <= now;
   const when = on ? `<b>On duty now</b>` : `${e.rep ? "Report" : "Starts"} <b>${esc(rs.toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short"}))} · ${clock(rs)}</b> · in <b>${until(rs - now)}</b>`;
   return `<div class="card nd-card"><div class="eyebrow">Next duty</div><div class="nd-row"><span class="nd-tile k-${k === "trg" || k === "sby" ? k : "fly"} t-${k}">${icn}</span><div class="nd-main"><b class="nd-title">${esc(title)}</b>` +
@@ -150,7 +158,7 @@ function draw(){
 // first departure, 15 minutes after the last landing) and marked as estimated.
 const REP_MIN = 60, REL_MIN = 15;
 const dt = d => `${d.getDate()} ${d.toLocaleDateString("en-IN", {month: "short"})} ${clock(d)}`;
-const dur = m => { m = Math.round(m); const h = Math.floor(m / 60), mm = m % 60; return mm ? `${h}h ${mm}m` : `${h}h`; };
+const dur = m => { m = Math.round(m); const h = Math.floor(m / 60), mm = m % 60; return !h ? `${mm}m` : mm ? `${h}h ${mm}m` : `${h}h`; };
 let dayItems = [];
 function dutyBlocks(list){
   const items = list.filter(e => e.kind !== "hotel").sort((a, b) => (a.start || a.date) - (b.start || b.date)), out = [];
@@ -161,46 +169,64 @@ function dutyBlocks(list){
   }
   return out;
 }
-const row = (cls, icon, inner, idx) => `<${idx != null ? `button type="button" data-gi="${idx}"` : "div"} class="dd-row ${cls}"><span class="dd-ic">${icon}</span><span class="dd-bar"></span><span class="dd-main">${inner}</span>${idx != null ? '<span class="chev" aria-hidden="true"></span>' : ""}</${idx != null ? "button" : "div"}>`;
-const two2 = (l1, v1, l2, v2, right) => `<span class="dd-col"><small>${l1}</small><b>${v1}</b></span>${right ? `<span class="dd-arrow" aria-hidden="true">→</span><span class="dd-col r"><small>${l2}</small><b>${v2}</b></span>` : ""}`;
-const RIN = '<path d="M10 7l5 5-5 5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-const ROUT = '<path d="M16 7l5 5-5 5M21 12H9M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+// The day's card, drawn like an iOS inset list: a summary of the duty on top, then each flight as a row.
+const RIN = "", ROUT = "";
 const svgI = p => `<svg class="gl-ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-function blockHTML(b){
-  if (b.kind === "flight"){
+const tile = (tone, icon) => `<span class="dv-tile ${tone}">${icon}</span>`;
+const plus1 = (a, b) => a && b && key(a) > key(b) ? '<sup>+1</sup>' : "";
+// Summary on top: start → end in large figures, what it is and how long, and Report / Release under them.
+function sumHTML(label, from, to, sub1, sub2, est){
+  return `<div class="dv-sum"><div class="dv-cap"><span>${label}</span><span>${dur((to - from) / 6e4)}</span></div>` +
+    `<div class="dv-big"><b>${clock(from)}</b><i aria-hidden="true"></i><b>${clock(to)}${plus1(to, from)}</b></div>` +
+    `<div class="dv-ends"><span>${sub1}</span><span>${sub2}</span></div>${est ? '<p class="dv-est">Report and Release estimated</p>' : ""}</div>`;
+}
+function blockHTML(b, ctx){
+  if (b.kind === "flight"){ // each flight as a pass: large airport codes, the plane between them, times under
     const f0 = b.fl[0], fl = b.fl[b.fl.length - 1], last = endOf(fl) || fl.start;
     const rep = f0.rep || new Date(+f0.start - REP_MIN * 6e4), rel = fl.rel || new Date(+last + REL_MIN * 6e4), est = !f0.rep || !fl.rel;
-    let h = `<div class="dd-head">${dt(rep)} – ${dt(rel)} <small>(${dur((rel - rep) / 6e4)})</small></div>`;
-    h += row("r-rep", svgI(RIN), `<b class="dd-t">Report${f0.rep ? "" : " <small>estimated</small>"}</b><span class="dd-two">${two2("Location", esc(codes(f0)[0] || ""), "Start", clock(rep), true).replace("Start</small><b>", "Start</small><b>")}</span>`.replace('<span class="dd-arrow" aria-hidden="true">→</span>', '<span class="dd-gap"></span>'));
-    for (const f of b.fl){ const c = codes(f), a = endOf(f), t = isDH(f) ? "dh" : flyType(f);
-      h += row("r-fly t-" + t, ico(t === "dh" ? "dh" : "fly"), `<b class="dd-t">${esc(f.name)}${isDH(f) ? " <small>deadhead</small>" : ""}</b><span class="dd-two">${two2("Departs", `${esc(c[0] || "")} ${clock(f.start)}`, "Arrives", `${esc(c[c.length - 1] || "")} ${a ? clock(a) : ""}${a && key(a) > key(f.start) ? " <sup>+1</sup>" : ""}`, true)}</span>`, dayItems.push(f) - 1); }
-    h += row("r-rel", svgI(ROUT), `<b class="dd-t">Release${fl.rel ? "" : " <small>estimated</small>"}</b><span class="dd-two">${two2("Location", esc(codes(fl).slice(-1)[0] || ""), "End", clock(rel), true).replace('<span class="dd-arrow" aria-hidden="true">→</span>', '<span class="dd-gap"></span>')}</span>`);
-    return `<div class="dd-card">${h}</div>${est ? "" : ""}`;
+    let h = `<div class="pc-top"><span><small>Report${est ? "*" : ""}</small><b>${clock(rep)}</b><small>${esc(codes(f0)[0] || "")}</small></span><span class="c"><small>Duty</small><b>${dur((rel - rep) / 6e4)}</b></span><span class="r"><small>Release${est ? "*" : ""}</small><b>${clock(rel)}${plus1(rel, rep)}</b><small>${esc(codes(fl).slice(-1)[0] || "")}</small></span></div>`;
+    b.fl.forEach((f, i) => { const c = codes(f), a = endOf(f), t = isDH(f) ? "dh" : flyType(f);
+      if (i){ const p = b.fl[i - 1], g = (f.start - (endOf(p) || p.start)) / 6e4; if (g > 0) h += `<p class="pass-gap">${dur(g)} at ${esc(c[0] || "")}</p>`; }
+      const tag = t === "dh" ? " · Deadhead" : t === "red" ? " · Red-eye" : t === "early" ? " · Early" : "";
+      h += `<button type="button" class="pass t-${t}" data-gi="${dayItems.push(f) - 1}"><span class="ps-h"><span>${esc(f.name)}${tag}</span><span>${esc([f.ac, f.reg].filter(Boolean).join(" · "))}</span></span>` +
+        `<span class="ps-m"><span><b>${esc(c[0] || "")}</b><small>${clock(f.start)}</small></span><span class="ps-mid">${ico(t === "dh" ? "dh" : "fly")}${a ? dur((a - f.start) / 6e4) : ""}</span>` +
+        `<span><b>${esc(c[c.length - 1] || "")}</b><small>${a ? clock(a) : ""}${plus1(a, f.start)}</small></span></span></button>`; });
+    return `<section class="dv-card pc">${h}${est ? '<i class="dv-est" hidden></i>' : ""}</section>`;
   }
   const e = b.e, st = e.start, en = endOf(e);
   if (b.kind === "ground"){
-    const rep = e.rep || st, rel = e.rel || en;
-    return `<div class="dd-card">${rep && rel ? `<div class="dd-head">${dt(rep)} – ${dt(rel)} <small>(${dur((rel - rep) / 6e4)})</small></div>` : ""}` +
-      row("r-trg", ico("trg"), `<b class="dd-t">${esc(gname(e).replace(/_/g, " "))}</b><span class="dd-two">${two2("Location", esc(e.stn || "–"), "Time", st && en ? `${clock(st)} – ${clock(en)}` : "", true).replace('<span class="dd-arrow" aria-hidden="true">→</span>', '<span class="dd-gap"></span>')}</span>${(e.codes || []).length ? `<small class="dd-sub">${esc(e.codes.join(", "))}</small>` : ""}`) + "</div>";
+    const rep = e.rep || st, rel = e.rel || en, t = dutyT(e), sim = gshort(e) === "SIM";
+    const title = gname(e).replace(/_/g, " ");
+    return `<section class="dv-card">${rep && rel ? sumHTML(sim ? "Simulator" : "Training", rep, rel, e.rep ? `Report · ${esc(e.stn || "")}` : esc(e.stn || ""), e.rel ? `Release · ${esc(e.stn || "")}` : "", false) : ""}` +
+      `<div class="dv-list"><div class="dv-row">${tile(t ? "t-" + t : "k-trg", ico("trg"))}<span class="dv-main"><b>${esc(title)}${t === "red" ? " <em>Red-eye</em>" : t === "early" ? " <em>Early</em>" : ""}</b><small>${esc(e.stn || "")}${st && en ? " · " + dur((en - st) / 6e4) : ""}${(e.codes || []).length ? " · " + esc(e.codes.join(", ")) : ""}</small></span>` +
+      `${st && en ? `<span class="dv-time">${clock(st)}<small>${clock(en)}${plus1(en, st)}</small></span>` : ""}</div></div></section>`;
   }
-  if (b.kind === "stay") return `<div class="dd-card">${row("r-lay", ico("bed"), `<b class="dd-t">${e.intl ? "International layover" : "Layover"} ${esc(e.stn)}</b><small class="dd-sub">${e.dep ? `Until ${esc(dt(e.dep))}` : ""}${e.mins ? ` · ${dur(e.mins)}` : ""}</small>`)}</div>`;
-  if (b.kind === "off"){ const w = offWord(e), part = st && e.mins && e.mins < 1440;
-    return `<div class="dd-card">${row("r-" + w, ico(w), `<b class="dd-t">${esc(e.name)}</b>${part ? `<small class="dd-sub">${clock(st)} – ${clock(en)}</small>` : ""}`)}</div>`; }
+  if (b.kind === "stay") return `<section class="dv-card"><div class="dv-list"><div class="dv-row">${tile("k-lay", ico("bed"))}<span class="dv-main"><b>${e.intl ? "International layover" : "Layover"} · ${esc(e.stn)}</b><small>${e.dep ? `Until ${esc(dt(e.dep))}` : ""}${e.mins ? ` · ${dur(e.mins)}` : ""}</small></span></div></div></section>`;
+  if (b.kind === "off"){ const w = offWord(e), name = w === "sby" ? "Standby" : w === "leave" ? "Leave" : "Day off";
+    const code = (e.name.match(/\(([^)]+)\)/) || [])[1] || "";
+    // a stretch of off that began on an earlier day or ends on a later one: say when it starts or ends
+    const src = (ctx || []).find(o => o.kind === "off" && o.name === e.name && o.start && o.mins > 0 && +o.start <= +ctx.d + 864e5 && +o.start + o.mins * 6e4 > +ctx.d) || (st && e.mins ? e : null);
+    let when = "";
+    if (src){ const s0 = src.start, e0 = new Date(+s0 + src.mins * 6e4), d0 = +ctx.d, d1 = d0 + 864e5;
+      const sIn = +s0 > d0 && +s0 < d1, eIn = +e0 > d0 && +e0 < d1;
+      when = sIn && eIn ? `${clock(s0)} – ${clock(e0)}` : sIn ? `From ${clock(s0)}` : eIn ? `Until ${clock(e0)}` : "All day"; }
+    return `<section class="dv-card"><div class="dv-list"><div class="dv-row">${tile("k-" + w, ico(w))}<span class="dv-main"><b>${name}</b><small>${[when, code && code !== "W-OFF" ? code : ""].filter(Boolean).join(" · ") || "All day"}</small></span></div></div></section>`; }
   return "";
 }
 function openDay(d){
-  const all = load(), list = all.filter(e => key(dayOf(e)) === +d);
+  const all = load(), list = all.filter(e => key(dayOf(e)) === +d), ctx = Object.assign(all.filter(e => e.kind === "off"), {d});
   dayItems = [];
   let dlg = $("gl-dlg");
   if (!dlg){ dlg = document.createElement("dialog"); dlg.id = "gl-dlg"; dlg.className = "gl-dlg";
-    dlg.innerHTML = '<div class="gl-dlg-h"><h2 id="gl-dlg-t"></h2><button type="button" class="pill" id="gl-dlg-x">Done</button></div><div id="gl-dlg-b"></div>';
+    dlg.innerHTML = '<div class="gl-dlg-h"><div><small id="gl-dlg-w"></small><h2 id="gl-dlg-t"></h2></div><button type="button" class="pill" id="gl-dlg-x">Done</button></div><div id="gl-dlg-b"></div>';
     document.body.appendChild(dlg);
     dlg.addEventListener("click", e => { if (e.target === dlg || e.target.id === "gl-dlg-x") dlg.close();
       const b = e.target.closest("[data-gi]"); if (b && window.__roster && window.__roster.flightDetail) window.__roster.flightDetail(dayItems[+b.dataset.gi]); }); }
-  $("gl-dlg-t").textContent = d.toLocaleDateString("en-IN", {weekday: "long", day: "numeric", month: "long"});
-  const html = dutyBlocks(list).map(blockHTML).join("");
+  $("gl-dlg-w").textContent = d.toLocaleDateString("en-IN", {weekday: "long"});
+  $("gl-dlg-t").textContent = d.toLocaleDateString("en-IN", {day: "numeric", month: "long"});
+  const html = dutyBlocks(list).map(b => blockHTML(b, ctx)).join("");
   $("gl-dlg-b").innerHTML = html || '<p class="foot dd-none">Nothing on the roster for this day.</p>';
-  if (/estimated/.test(html)) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">Estimated: your roster file didn\'t list this Report or Release, so it\'s shown 1 hour before the first departure and 15 minutes after the last landing.</p>');
+  if (/dv-est/.test(html)) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">* Estimated: your roster file didn\'t list this Report or Release, so they\'re shown 1 hour before the first departure and 15 minutes after the last landing.</p>');
   if (dayItems.length) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">Tap a flight for its aircraft, registration and crew.</p>');
   dlg.showModal();
 }
