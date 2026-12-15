@@ -1,4 +1,4 @@
-// CrewVault — Logbook: reads an electronic logbook PDF (Wingman "EBS" layout) on this phone and keeps
+// CrewVault — Logbook: reads a logbook on this phone (the DGCA eGCA e-Log Book PDF, the Wingman "EBS" PDF, or a CSV or Excel file) and keeps
 // each sector's date, aircraft, route, times and hours here, month by month. The PDF is not uploaded or kept,
 // and the names in it (pilot in command, co-pilot) are never saved.
 (() => {
@@ -29,7 +29,7 @@ function loadReader(){
 // and a right page (hours by category) for the same twelve rows; the rows line up by height.
 const near = (a, b, t = 4) => Math.abs(a - b) <= t;
 function words(tc){
-  return tc.items.filter(i => i.str && i.str.trim()).map(i => ({s: i.str.trim(), x: i.transform[4] + (i.width || 0) / 2, x0: i.transform[4], y: i.transform[5]}));
+  return tc.items.filter(i => i.str && i.str.trim()).map(i => ({s: i.str.trim(), x: i.transform[4] + (i.width || 0) / 2, x0: i.transform[4], x1: i.transform[4] + (i.width || 0), y: i.transform[5]}));
 }
 const find = (w, re) => w.filter(i => re.test(i.s));
 const isLeft = w => find(w, /^ATD$/).length && find(w, /^ATA$/).length && find(w, /Registration/).length;
@@ -96,13 +96,136 @@ function pageRows(left, right){
   });
 }
 
+// ---- DGCA eGCA "e-Log Book entries" PDF ----
+// One table across each page: a numbered row (Sr No) per sector, the hours under columns (1)–(17):
+// single-engine (1)–(6) and multi-engine (7)–(14) day and night (Dual, PIC, Co-pilot, PI(US)), instrument simulated (15)
+// and actual (16), instructional (17). Airports are ICAO codes ("*" marks an unlisted one). Rows rejected on eGCA are skipped.
+const isEGCA = w => find(w, /^PI\(US\)$/).length && find(w, /^Departure$/).length && find(w, /^\(16\)$/).length;
+const EG = {1: ["ut", 0], 2: ["pic", 0], 3: ["sic", 0], 4: ["ut", 1], 5: ["pic", 1], 6: ["sic", 1], 7: ["ut", 0], 8: ["pic", 0], 9: ["sic", 0], 10: ["p1", 0],
+            11: ["ut", 1], 12: ["pic", 1], 13: ["sic", 1], 14: ["p1", 1], 15: ["ifs", 0], 16: ["ifa", 0], 17: ["ins", 0]};
+const ICAO = {};
+function iata(c){
+  c = String(c || "").replace(/\*$/, "").toUpperCase();
+  if (!Object.keys(ICAO).length && window.__cvMap && window.__cvMap.icao) for (const p of window.__cvMap.icao.split(";")) ICAO[p.slice(0, 4)] = p.slice(4);
+  return c.length === 4 ? ICAO[c] || c : c;
+}
+const DMY = /^(\d{2})\/(\d{2})\/(\d{4})$/, ymd = s => { const m = DMY.exec(s); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+function readEGCA(w, prev){
+  const cols = [];
+  for (const i of w){ const m = /^\((\d{1,2})\)$/.exec(i.s); if (m && EG[+m[1]]) cols.push({n: +m[1], x: i.x0, y: i.y}); }
+  if (cols.length < 12) return [];
+  const top = Math.min(...cols.map(c => c.y)), hours0 = Math.min(...cols.map(c => c.x)) - 3;
+  const head = re => w.filter(i => re.test(i.s) && i.y > top).sort((a, b) => a.x0 - b.x0);
+  const xT = (head(/^Type$/)[0] || {}).x0, xR = (head(/^RegVT$|^Reg/)[0] || {}).x0, xE = (head(/^Engines$/)[0] || {}).x0, xS = (head(/^Status$/)[0] || {}).x0;
+  const xF = (head(/^From$/)[0] || {}).x0, xTo = (head(/^To$/)[0] || {}).x0;
+  const body = w.filter(i => i.y < top - 3);
+  const dates = body.filter(i => DMY.test(i.s));
+  const anchors = body.filter(i => /^\d{1,5}$/.test(i.s) && dates.some(d => near(d.y, i.y, 2) && d.x0 > i.x0 && d.x0 - i.x0 < 60))
+    .filter(i => !body.some(o => near(o.y, i.y, 2) && o.x0 < i.x0 - 2)).sort((a, b) => b.y - a.y);
+  const out = [];
+  // A row cut by the page break: the rest of its registration or type is at the top of the next page.
+  if (prev && anchors.length){
+    const rest = x0 => x0 == null ? "" : body.filter(i => i.y > anchors[0].y + 6 && i.x0 >= x0 - 3 && i.x0 < x0 + 20).map(i => i.s).join("");
+    if (/-$/.test(prev.r)) prev.r += rest(xR).replace(/[^A-Z0-9]/gi, "").toUpperCase();
+    if (/-$/.test(prev.t)) prev.t += rest(xT).replace(/\s+/g, "").toUpperCase();
+  }
+  anchors.forEach((a, k) => {
+    const hi = k ? (anchors[k - 1].y + a.y) / 2 : a.y + 6, lo = k < anchors.length - 1 ? (anchors[k + 1].y + a.y) / 2 : a.y - 16;
+    const band = body.filter(i => i.y <= hi && i.y > lo), line = band.filter(i => near(i.y, a.y, 2));
+    if (xS != null && band.some(i => i.x0 >= xS - 3 && /Rejected/i.test(i.s))) return;
+    const ds = line.filter(i => DMY.test(i.s)).sort((x, y) => x.x0 - y.x0);
+    const apAt = x => { const i = x == null ? null : line.find(i => near(i.x0, x, 3) && /^[A-Za-z]{3,4}\*?$/.test(i.s)); return i ? i.s : ""; };
+    const ap = xF != null && xTo != null ? [{s: apAt(xF)}, {s: apAt(xTo)}] : line.filter(i => /^[A-Z]{4}\*?$/.test(i.s) && i.s !== "MULTI" && i.x0 < hours0).sort((x, y) => x.x0 - y.x0);
+    const tm = line.filter(i => /^\d{1,2}:\d{2}$/.test(i.s)).sort((x, y) => x.x0 - y.x0);
+    // Type and registration wrap onto two lines ("VT-" / "BXK", "B 737-" / "800NG") either side of the row's line.
+    const cell = (x0, x1) => { if (x0 == null) return "";
+      const c = band.filter(i => i.x0 >= x0 - 3 && (x1 == null || i.x0 < x1 - 3) && Math.abs(i.y - a.y) <= 6);
+      const one = c.filter(i => !/-$/.test(i.s)).sort((x, y) => Math.abs(x.y - a.y) - Math.abs(y.y - a.y));
+      const head = c.filter(i => /-$/.test(i.s) && i.y >= a.y - 1).sort((x, y) => x.y - y.y)[0];
+      if (!head) return one[0] ? one[0].s : "";
+      const tail = one.filter(i => i.y < head.y - 2).sort((x, y) => y.y - x.y)[0];
+      return head.s + (tail ? tail.s : ""); };
+    const r = {d: ymd((ds[1] || ds[0] || {}).s), t: cell(xT, xR).replace(/\s+/g, "").toUpperCase().replace(/^B737-8AL$/, "B737-800"), r: cell(xR, xE).replace(/[^A-Z0-9-]/gi, "").toUpperCase(),
+      f: iata(ap[0] && ap[0].s), to: iata(ap[1] && ap[1].s), s: "", e: "", m: 0, n: 0, pic: 0, sic: 0, p1: 0, ut: 0, ins: 0, ifa: 0, ifs: 0};
+    const clock = tm.filter(i => i.x0 < hours0); r.s = clock[0] ? clock[0].s.padStart(5, "0") : ""; r.e = clock[1] ? clock[1].s.padStart(5, "0") : "";
+    for (const i of tm.filter(i => i.x0 >= hours0)){
+      const c = cols.slice().sort((p, q) => Math.abs(p.x - i.x0) - Math.abs(q.x - i.x0))[0]; if (!c || Math.abs(c.x - i.x0) > 8) continue;
+      const [k2, night] = EG[c.n], v = mins(i.s);
+      r[k2] += v; if (["pic", "sic", "p1", "ut"].includes(k2)){ r.m += v; if (night) r.n += v; }
+    }
+    if (!r.m && r.s && r.e){ r.m = mins(r.e) - mins(r.s); if (r.m < 0) r.m += 1440; }
+    if (r.d) out.push(r);
+  });
+  return out;
+}
+
+// ---- Any other logbook PDF laid out as a table ----
+// Rows are the lines that start with a date; columns come from where the values sit, and each column's heading is
+// every heading word above it (so "Departure" over "Place" and "Time" gives "Departure place", "Departure time").
+// The rows then read like a spreadsheet. A page with no dates (the right-hand page of a two-page spread) is read
+// on the rows of the page before it.
+const DATE1 = /^(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[-/. ][A-Za-z]{3,9}[-/. ,]+\d{2,4})$/;
+function lines(w){
+  const L = [];
+  for (const i of w.slice().sort((a, b) => b.y - a.y)){ const l = L.find(l => Math.abs(l.y - i.y) <= 2.5); if (l) l.items.push(i); else L.push({y: i.y, items: [i]}); }
+  return L;
+}
+function readGrid(w, prev){
+  const L = lines(w);
+  let anchors = L.filter(l => l.items.some(i => DATE1.test(i.s)));
+  const paired = !anchors.length && prev && prev.ys && prev.ys.length;
+  if (paired) anchors = prev.ys.map(y => L.find(l => Math.abs(l.y - y) <= 3) || {y, items: []});
+  if (!anchors.length) return null;
+  const gaps = anchors.slice(1).map((a, k) => anchors[k].y - a.y).filter(g => g > 3).sort((a, b) => a - b), gap = gaps.length ? gaps[gaps.length >> 1] : 14;
+  const topY = anchors[0].y, rowOf = (a, k) => { const hi = k ? (anchors[k - 1].y + a.y) / 2 : a.y + gap / 2, lo = k < anchors.length - 1 ? (anchors[k + 1].y + a.y) / 2 : a.y - gap / 2;
+    return w.filter(i => i.y <= hi && i.y > lo); };
+  // Columns: the spans the values cover, joined where they overlap.
+  const vals = anchors.flatMap(a => a.items);
+  const spans = vals.map(i => [i.x0, Math.max(i.x1, i.x0 + 2)]).sort((a, b) => a[0] - b[0]), cols = [];
+  for (const [a, b] of spans){ const c = cols[cols.length - 1]; if (c && a <= c[1] + 1) c[1] = Math.max(c[1], b); else cols.push([a, b]); }
+  if (cols.length < 3) return null;
+  const head = w.filter(i => i.y > topY + 3 && i.y < topY + 140 && !DATE1.test(i.s));
+  // Two headings read as one ("FROM TO" over two columns): one word to each column.
+  const over = i => cols.filter(([a, b]) => i.x0 <= b + 2 && i.x1 >= a - 2);
+  const hw = head.flatMap(i => { const c = over(i), ws = i.s.split(/\s+/);
+    return c.length > 1 && ws.length === c.length ? ws.map((s, k) => ({s, y: i.y, x0: c[k][0], x1: c[k][1]})) : [i]; });
+  const heads = cols.map(([a, b]) => hw.filter(i => (i.x0 <= b + 2 && i.x1 >= a - 2)).sort((p, q) => q.y - p.y || p.x0 - q.x0).map(i => i.s).join(" "));
+  const T = /^(\d{1,5}[:.]\d{2}|\d+)$/;
+  const rows = anchors.map((a, k) => { const band = rowOf(a, k);
+    return cols.map(([x0, x1]) => { const inCol = i => i.x0 + (i.x1 - i.x0) / 2 >= x0 - 1 && i.x0 + (i.x1 - i.x0) / 2 <= x1 + 1;
+      const own = a.items.filter(inCol).sort((p, q) => p.x0 - q.x0).map(i => i.s).join(" ");
+      if (own && !/-$/.test(own)) return own;
+      const more = band.filter(i => inCol(i) && !a.items.includes(i) && !T.test(i.s)).sort((p, q) => q.y - p.y || p.x0 - q.x0).map(i => i.s).join("");
+      return own + more; }); });
+  return {heads, rows, ys: anchors.map(a => a.y), paired};
+}
+
 async function readPDF(buf){
   await loadReader();
   pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
   const doc = await pdfjsLib.getDocument({data: buf}).promise;
-  const out = []; let left = null, career = null;
+  const out = []; let left = null, career = null, grid = null, table = [], anyText = false;
+  const flush = () => { if (table.length){ out.push(...readTable(table)); table = []; } };
   for (let p = 1; p <= doc.numPages; p++){
     const w = words(await (await doc.getPage(p)).getTextContent());
+    if (w.length > 20) anyText = true;
+    if (isEGCA(w)){ out.push(...readEGCA(w, out[out.length - 1])); continue; }
+    if (!isLeft(w) && !(isRight(w) && left)){
+      // Any other layout: a page of the table (its rows join those of the page before when the headings match),
+      // or the right-hand page of a two-page spread, joined row by row to the left-hand page before it.
+      const g = readGrid(w, grid);
+      if (!g){ grid = null; continue; }
+      if (g.paired && table.length && table.length - 1 >= g.rows.length){
+        const n = g.rows.length, start = table.length - n; table[0] = table[0].concat(g.heads);
+        const width = table[0].length - g.heads.length;
+        for (let k = 0; k < n; k++) table[start + k] = table[start + k].concat(Array(Math.max(0, width - table[start + k].length)).fill(""), g.rows[k]);
+        grid = null; continue;
+      }
+      const same = table.length && g.heads.join("|") === table[0].join("|");
+      if (!same){ flush(); table = [g.heads]; }
+      table.push(...g.rows); grid = g; continue;
+    }
+    flush(); grid = null;
     if (isLeft(w)){ if (left) out.push(...pageRows(left, null)); left = readLeft(w) || []; continue; }
     if (isRight(w) && left){
       const vals = readRight(w);
@@ -115,8 +238,202 @@ async function readPDF(buf){
       left = null;
     }
   }
+  flush();
   if (left) out.push(...pageRows(left, null));
-  return {flights: out.filter(f => f.d && (f.f || f.m)), career};
+  return {flights: out.filter(f => f.d && (f.f || f.m)), career, text: anyText};
+}
+
+// ---- CSV and Excel (.xlsx) logbooks from other apps ----
+// The columns are found by their headings (Date, From, To, Out/In, Type, Registration, Total, Night, PIC, SIC…),
+// so exports from most logbook apps read without setting anything up.
+function csvRows(text){
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/).slice(0, 30).join("\n");
+  const cnt = ch => (first.match(new RegExp(ch === "\t" ? "\\t" : "\\" + ch, "g")) || []).length;
+  const sep = [",", ";", "\t", "|"].sort((a, b) => cnt(b) - cnt(a))[0];
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true; else if (c === sep){ row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r"){ if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+// A minimal .xlsx reader: the file is a zip of XML parts; the first sheet's cells are read, numbers kept as numbers.
+async function unzip(buf, want){
+  const v = new DataView(buf), u8 = new Uint8Array(buf), out = {};
+  let e = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (v.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error("This doesn't look like an Excel (.xlsx) file.");
+  let p = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true), dec = new TextDecoder();
+  for (let k = 0; k < n; k++){
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), off = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (!want(name)) continue;
+    const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true), data = u8.subarray(start, start + size);
+    if (method === 0) out[name] = dec.decode(data);
+    else if (method === 8){
+      if (typeof DecompressionStream === "undefined") throw new Error("This phone can't open Excel files. Save the logbook as CSV and add that.");
+      out[name] = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    }
+  }
+  return out;
+}
+async function xlsxRows(buf){
+  const f = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(n));
+  const X = t => new DOMParser().parseFromString(t || "<x/>", "application/xml");
+  const ss = [...X(f["xl/sharedStrings.xml"]).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
+  let sheet = null;
+  const wb = X(f["xl/workbook.xml"]).getElementsByTagName("sheet")[0], rels = X(f["xl/_rels/workbook.xml.rels"]).getElementsByTagName("Relationship");
+  if (wb){ const id = wb.getAttribute("r:id") || [...wb.attributes].find(a => /:id$/.test(a.name))?.value;
+    const r = [...rels].find(r => r.getAttribute("Id") === id); if (r) sheet = "xl/" + r.getAttribute("Target").replace(/^\/?xl\//, "").replace(/^\//, ""); }
+  if (!sheet || !f[sheet]) sheet = Object.keys(f).filter(n => /worksheets\//.test(n)).sort()[0];
+  if (!sheet) throw new Error("No sheet was found in this Excel file.");
+  const col = r => { let c = 0; for (const ch of r.replace(/\d+$/, "")) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  return [...X(f[sheet]).getElementsByTagName("row")].map(row => { const a = [];
+    for (const c of row.getElementsByTagName("c")){
+      const t = c.getAttribute("t"), vEl = c.getElementsByTagName("v")[0], val = vEl ? vEl.textContent : "";
+      a[col(c.getAttribute("r") || "A1")] = t === "s" ? ss[+val] : t === "inlineStr" ? [...c.getElementsByTagName("t")].map(x => x.textContent).join("") : t === "str" || t === "b" || t === "e" ? val : val === "" ? "" : +val;
+    }
+    return Array.from(a, x => x == null ? "" : x); });
+}
+const COLS = [
+  ["d", /^(date|flight date|date of flight|pilotlog date|pilot log date|dep date|departure date|day|date utc|date lt)$/],
+  ["f", /^(from|af dep|dep|departure|origin|orig|dep place|departure place|dep airport|departure airport|dep icao|dep iata|from airport|dep ap|dep apt|place of departure|departure aerodrome|from icao)$/],
+  ["to", /^(to|af arr|arr|arrival|dest|destination|arr place|arrival place|arr airport|arrival airport|arr icao|arr iata|to airport|arr ap|arr apt|place of arrival|arrival aerodrome|to icao)$/],
+  ["s", /^(out|time out|off block|offblock|block off|block out|dep time|departure time|atd|chocks off|off blocks|dep utc|departure utc|time off block|off|time dep|departure time utc|dep time utc)$/],
+  ["e", /^(in|time in|on block|onblock|block on|block in|arr time|arrival time|ata|chocks on|on blocks|arr utc|arrival utc|time on block|on|time arr|arrival time utc|arr time utc)$/],
+  ["t", /^(type|aircraft type|ac type|ac model|model|type code|aircraft model|make model|ac|aircraft make model|typecode)$/],
+  ["r", /^(reg|registration|aircraft reg|ac reg|tail|tail number|aircraft id|aircraftid|ident|aircraft|aircraft registration|registration no)$/],
+  ["m", /^(total|total time|time total|block|block time|blocktime|total flight time|flight time|duration|total block|total duration|hours|total hours|totaltime|time block|block hours)$/],
+  ["n", /^(night|night time|time night|night hours)$/],
+  ["pic", /^(pic|time pic|pic time|p1|captain|pic hours)$/],
+  ["sic", /^(sic|co pilot|copilot|time sic|sic time|p2|co pilot time|sic hours)$/],
+  ["p1", /^(picus|pi us|p1 us|p1us|time picus|pic us|pi u s|p1 u s|time p1 us|p1 u t)$/],
+  ["ut", /^(dual|dual received|time dual|dual time|dualreceived)$/],
+  ["ifa", /^(actual instrument|actual|imc|time imc|actual inst|instrument actual|ifr|time ifr|actualinstrument)$/],
+  ["ifs", /^(simulated instrument|simulated|hood|sim instrument|simulatedinstrument)$/],
+  ["ins", /^(instructor|instructional|dual given|time instructor|instr|instruction given|dualgiven)$/],
+  ["rt", /^(route|sector|route of flight|routing|sector from to)$/]];
+const norm = h => String(h == null ? "" : h).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Headings worded another way (a Jeppesen-style "Type of piloting time — Pilot in command", "Route of flight — From"):
+// matched by their key words once the exact names above are taken.
+const FUZZY = [
+  ["p1", /\b(picus|pi us|p1 u ?s|pic u ?s|pi u s|under supervision|p1 us)\b/],
+  ["ifs", /\b(simulated|hood)\b/, /simulator|ffs|fstd|synthetic/],
+  ["ifa", /\b(actual|imc)\b/, /date/],
+  ["ins", /\b(instruct\w*|dual given|cfi)\b/, /approach|app\b|nr\b/],
+  ["ut", /\bdual\b/, /given|instruct/],
+  ["sic", /\b(sic|co ?pilot|second in command|p2|copilot)\b/],
+  ["pic", /\b(pic|pilot in command|p1|captain|command)\b/, /\bu ?s\b|\bus\b|super|second/],
+  ["n", /\bnight\b/, /landing|ldg|ldgs/],
+  ["m", /\b(total|block|duration)\b/, /landing|ldg|night|instrument|to date|forward|page|approach|distance/],
+  ["d", /\bdate\b/, /entry|issue|expir|birth/],
+  ["f", /\b(from|origin)\b|\bdep\w* (place|airport|aerodrome|apt|ap|point|stn|station|icao|iata)\b/],
+  ["to", /\b(to|dest\w*)\b|\barr\w* (place|airport|aerodrome|apt|ap|point|stn|station|icao|iata)\b/, /date|total|time|duration/],
+  ["rt", /\b(route|sector|routing)\b/, /time|total|duration|distance|nr|number|\bfrom\b|\bto\b/],
+  ["s", /\b(out|off|off ?blocks?|block off|chocks off|atd|takeoff time)\b|\bdep\w* time\b|\btime dep\w*\b/],
+  ["e", /(^| )(in|on|on ?blocks?|block on|chocks on|ata|landing time)$|\barr\w* time\b|\btime arr\w*\b/],
+  ["t", /\b(type|model|make)\b/, /piloting|category|class|engine|flight$/],
+  ["r", /\b(ident\w*|registration|reg|tail|aircraft id|marks)\b/]];
+function headMap(cells){
+  const map = {}, used = new Set();
+  cells.forEach((h, i) => { const n = norm(h); for (const [k, re] of COLS) if (map[k] == null && re.test(n)){ map[k] = i; used.add(i); break; } });
+  for (const [k, re, no] of FUZZY){ if (map[k] != null) continue;
+    const i = cells.findIndex((h, j) => { const n = norm(h); return !used.has(j) && n && re.test(n) && !(no && no.test(n)); });
+    if (i >= 0){ map[k] = i; used.add(i); } }
+  return map;
+}
+const MONS = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+function tableDate(v, dmy){
+  if (typeof v === "number" && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+  v = String(v || "").trim(); let m;
+  if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(v))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if ((m = /^(\d{1,2})[-/. ]([A-Za-z]{3})[A-Za-z]*[-/. ,]+(\d{2,4})/.exec(v)) && MONS[m[2].toLowerCase()]) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${pad(MONS[m[2].toLowerCase()])}-${pad(+m[1])}`;
+  if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/.exec(v))){ const y = m[3].length === 2 ? "20" + m[3] : m[3], a = +m[1], b = +m[2];
+    const [dd, mm] = dmy ? [a, b] : [b, a]; if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return ""; return `${y}-${pad(mm)}-${pad(dd)}`; }
+  return "";
+}
+function tableTime(v){
+  if (typeof v === "number"){ const f = v % 1; const m = Math.round(f * 1440) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; }
+  v = String(v || "").trim(); let m;
+  if ((m = /(\d{1,2}):(\d{2})/.exec(v))) return `${pad(+m[1])}:${m[2]}`;
+  if ((m = /^(\d{3,4})Z?$/.exec(v))){ const t = m[1].padStart(4, "0"); return `${t.slice(0, 2)}:${t.slice(2)}`; }
+  return "";
+}
+function tableDur(v, frac){
+  if (v === "" || v == null) return 0;
+  if (typeof v === "number") return Math.round(frac ? v * 1440 : v * 60);
+  v = String(v).trim(); let m;
+  if ((m = /^(\d{1,5}):(\d{2})(:\d{2})?$/.exec(v))) return +m[1] * 60 + +m[2];
+  if ((m = /^(\d+(?:[.,]\d+)?)$/.exec(v))) return Math.round(parseFloat(m[1].replace(",", ".")) * 60);
+  return 0;
+}
+function readTable(rows){
+  // The heading row: the first one (two rows together for a two-line heading) naming a date and a route or a total.
+  let hi = -1, map = null;
+  const two = i => { const up = rows[i - 1] || [], low = rows[i] || []; let fill = "";
+    return headMap(low.map((c, j) => { if (String(up[j] || "").trim()) fill = up[j]; return norm(c) ? (norm(fill) + " " + norm(c)).trim() : up[j] || c; })); };
+  const ok = m => m.d != null && ((m.f != null && m.to != null) || m.rt != null || m.m != null), size = m => Object.keys(m).length;
+  for (let i = 0; i < Math.min(rows.length, 400) && hi < 0; i++){
+    for (const m of [headMap(rows[i]), two(i)]) if (ok(m)){ hi = i; map = m; break; }
+    // A heading over two lines (Departure → Place, Time): the second line names more columns.
+    if (hi === i && i + 1 < rows.length){ const m2 = two(i + 1); if (ok(m2) && size(m2) > size(map)){ hi = i + 1; map = m2; } }
+  }
+  if (hi < 0) return [];
+  const body = [];
+  for (let i = hi + 1; i < rows.length; i++){ const r = rows[i]; if (!r.some(c => String(c).trim())){ if (body.length) break; continue; } body.push(r); }
+  // Day and month order: day first unless a date only makes sense month first (like 12/31/2026).
+  let dmy = true;
+  for (const r of body){ const m = /^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/.exec(String(r[map.d] || "").trim()); if (m){ if (+m[1] > 12){ dmy = true; break; } if (+m[2] > 12){ dmy = false; break; } } }
+  // Hours given as fractions of a day (Excel time cells) rather than decimal hours.
+  // and hours given as whole minutes (some apps export 165 for 2:45).
+  const frac = {}, inMin = {};
+  for (const k of ["m", "n", "pic", "sic", "p1", "ut", "ifa", "ifs", "ins"]) if (map[k] != null){
+    const nums = body.map(r => r[map[k]]).filter(v => typeof v === "number" && v > 0); frac[k] = nums.length > 0 && nums.every(v => v < 1);
+    const txt = body.map(r => String(r[map[k]] == null ? "" : r[map[k]]).trim()).filter(v => v && v !== "0");
+    inMin[k] = txt.length > 0 && txt.every(v => /^\d+$/.test(v)) && txt.some(v => +v > 24); }
+  const out = [];
+  for (const r of body){
+    const get = k => map[k] == null ? "" : r[map[k]];
+    const d = tableDate(get("d"), dmy); if (!d) continue;
+    const f = {d, t: String(get("t") || "").trim().toUpperCase(), r: String(get("r") || "").trim().toUpperCase(), f: iata(String(get("f") || "").trim()), to: iata(String(get("to") || "").trim()),
+      s: tableTime(get("s")), e: tableTime(get("e")), src: "table"};
+    if ((!f.f || !f.to) && map.rt != null){ const c = String(get("rt") || "").toUpperCase().match(/\b[A-Z]{3,4}\b/g) || []; if (c.length >= 2){ f.f = iata(c[0]); f.to = iata(c[c.length - 1]); } }
+    for (const k of ["m", "n", "pic", "sic", "p1", "ut", "ifa", "ifs", "ins"]) f[k] = inMin[k] ? Math.round(+get(k) || 0) : tableDur(get(k), frac[k]);
+    if (!f.m) f.m = f.pic + f.sic + f.p1 + f.ut;
+    if (!f.m && f.s && f.e){ f.m = mins(f.e) - mins(f.s); if (f.m < 0) f.m += 1440; }
+    if (!f.m && !(f.f && f.to)) continue;
+    if (map.n == null && f.s && f.m){ const [y, mo, da] = d.split("-").map(Number), [h, mi] = f.s.split(":").map(Number); f.n = nightMins(f.f, f.to, Date.UTC(y, mo - 1, da, h, mi), f.m); }
+    out.push(f);
+  }
+  return out;
+}
+// A photo or scan of a printed logbook: the words are read on this phone (text recognition), then read as a table.
+// Reading a picture can get a figure wrong, so these sectors are shown to check before they're saved.
+async function readPhoto(file){
+  if (!window.__ocr) throw new Error("The photo reader isn't available. Open the app once with internet, then try again.");
+  const say = t => { const m = $("lb-msg"); if (m) m.textContent = t; };
+  const pages = await window.__ocr.photoWords(file, say);
+  const out = []; let table = [], grid = null;
+  for (const w of pages){ const g = readGrid(w, grid); if (!g) continue;
+    if (g.paired && table.length){ const n = g.rows.length, start = Math.max(1, table.length - n); table[0] = table[0].concat(g.heads);
+      for (let k = 0; k < n && start + k < table.length; k++) table[start + k] = table[start + k].concat(g.rows[k]); grid = null; continue; }
+    if (table.length) out.push(...readTable(table)); table = [g.heads, ...g.rows]; grid = g; }
+  if (table.length) out.push(...readTable(table));
+  return {flights: out, career: null, review: true};
+}
+async function readFile(file){
+  const name = (file.name || "").toLowerCase(), buf = await file.arrayBuffer(), u8 = new Uint8Array(buf.slice(0, 8));
+  const isPDF = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46, isZip = u8[0] === 0x50 && u8[1] === 0x4b;
+  const isImg = /^image\//.test(file.type || "") || /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/.test(name);
+  if (isPDF){ const got = await readPDF(buf); if (got.flights.length || got.text) return got; return readPhoto(file); } // no text in it: a scan
+  if (isImg) return readPhoto(file);
+  if (/\.xls$/.test(name) || (u8[0] === 0xd0 && u8[1] === 0xcf)) throw new Error("This is an older Excel file (.xls). Open it in Excel or Numbers, save it as .xlsx or CSV, and add that.");
+  if (isZip) return {flights: readTable(await xlsxRows(buf)), career: null};
+  return {flights: readTable(csvRows(new TextDecoder().decode(buf))), career: null};
 }
 
 // ---- Keeping it on the phone ----
@@ -239,6 +556,15 @@ const withWho = f => { const n = f.pn && f.pn !== "Self" ? f.pn : f.cn && f.cn !
 const ymdNow = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 const mLabel = k => { const [y, m] = k.split("-"); return `${MON[+m - 1]} ${y}`; };
 const day = d => { const [y, m, da] = d.split("-"); return `${+da} ${MON[+m - 1]}`; };
+// Totals to date: the earlier hours (a logbook's own "totals to date", or hours typed in for a paper logbook) and every
+// sector saved after that date. With neither, the total of everything saved here.
+function toDate(d, fl, S){
+  const P = prior(), C = d.career && d.career.total ? {at: d.career.at || "", m: d.career.total, pic: d.career.pic || 0} : null;
+  const base = C && (!P || C.at >= P.at) ? C : P;
+  if (!base) return [["Total, all saved", hm(S(fl, "m"))], ["PIC, all saved", hm(S(fl, "pic"))]];
+  const after = fl.filter(f => f.d > base.at), td = k => (base[k] || 0) + S(after, k);
+  return [["Total to date", hm(td("m"))], ["PIC to date", hm(td("pic"))]].concat(base === P ? [["Night to date", td("n") ? hm(td("n")) : ""], ["Co-pilot to date", td("sic") ? hm(td("sic")) : ""]] : []).filter(t => t[1]);
+}
 function render(){
   const body = $("lb-body"); if (!body) return;
   const d = load() || {}, fl = sectors(), nR = fl.filter(f => f.src === "roster").length;
@@ -255,7 +581,7 @@ function render(){
   const now = new Date(), yAgo = `${now.getFullYear() - 1}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const last = fl.filter(f => f.d > yAgo), S = (l, k) => l.reduce((a, f) => a + (f[k] || 0), 0);
   $("lb-tiles").innerHTML = [["Block hours, last 12 months", hm(S(last, "m")), "big"], ["Sectors", String(last.length)], ["Night", hm(S(last, "n"))],
-    ["PIC", hm(S(last, "pic"))], ["Instructional", S(last, "ins") ? hm(S(last, "ins")) : ""]].filter(t => t[1]).concat(d.career && d.career.total ? [["Total to date", hm(d.career.total)]].concat(d.career.pic ? [["PIC to date", hm(d.career.pic)]] : []) : [])
+    ["PIC", hm(S(last, "pic"))], ["Instructional", S(last, "ins") ? hm(S(last, "ins")) : ""]].filter(t => t[1]).concat(toDate(d, fl, S))
     .map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><span>${k}</span><b>${esc(v)}</b></div>`).join("");
   // Bars: the last twelve calendar months.
   const twelve = Array.from({length: 12}, (_, i) => { const t = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; });
@@ -475,14 +801,58 @@ async function onFile(file){
   const msg = $("lb-msg");
   msg.textContent = "Reading your logbook on this phone…";
   try {
-    const got = await readPDF(await file.arrayBuffer());
-    if (!got.flights.length){ msg.textContent = "No logbook entries were found. Is this the logbook PDF (for example Wingman's EBS logbook)?"; return; }
+    const got = await readFile(file);
+    if (!got.flights.length){ msg.textContent = "No logbook entries were found in this file. CrewVault reads the DGCA e-Log Book PDF, the EBS logbook PDF from Wingman, and CSV or Excel (.xlsx) logbooks with a Date column and From / To or Total time columns."; return; }
+    if (got.review){ review(got); return; }
     const r = merge(got);
     msg.textContent = `Read ${r.n} sectors from ${day(r.from)} ${r.from.slice(0, 4)} to ${day(r.to)} ${r.to.slice(0, 4)}. Saved on this phone.`;
     render(); try { window.__fdtl && window.__fdtl.render(); } catch(e){}
   } catch(err){ msg.textContent = "Could not read this file. " + (err && err.message || ""); }
 }
 
+// Sectors read from a photo, to check: each can be unticked before saving.
+let REV = null;
+function review(got){
+  REV = got; const box = $("lb-rev"), n = got.flights.length;
+  $("lb-msg").textContent = "";
+  box.innerHTML = `<h2>Check what was read</h2><p class="foot">Read from a picture, so a figure may be wrong. Check each sector against your logbook and untick any that aren't right, then save. You can add them again from a clearer photo or a PDF.</p>
+    <table class="lb-t lb-rt"><thead><tr><th></th><th>Date</th><th>Route</th><th class="n">Block</th><th class="n">PIC</th><th class="n">Night</th></tr></thead><tbody>${got.flights.map((f, i) =>
+      `<tr><td><input type="checkbox" data-rv="${i}" checked aria-label="Keep ${esc(day(f.d))} ${esc(f.f)}–${esc(f.to)}"></td><td>${esc(day(f.d))} ${f.d.slice(2, 4)}</td><td>${esc(f.f || "?")}–${esc(f.to || "?")}${f.r ? `<br><small>${esc(f.r)}</small>` : ""}</td><td class="n">${hm(f.m)}</td><td class="n">${f.pic ? hm(f.pic) : ""}</td><td class="n">${f.n ? hm(f.n) : ""}</td></tr>`).join("")}</tbody></table>
+    <div class="lb-rv-btns"><button type="button" class="btn-tinted" id="lb-rv-x">Cancel</button><button type="button" class="btn-primary" id="lb-rv-ok">Save ${n} ${n === 1 ? "sector" : "sectors"}</button></div>`;
+  box.hidden = false; box.scrollIntoView({block: "start", behavior: "smooth"});
+}
+function reviewClick(e){
+  if (!REV) return;
+  const c = e.target.closest("[data-rv]");
+  if (c){ const k = $("lb-rev").querySelectorAll("[data-rv]:checked").length; $("lb-rv-ok").textContent = `Save ${k} ${k === 1 ? "sector" : "sectors"}`; $("lb-rv-ok").disabled = !k; return; }
+  if (e.target.closest("#lb-rv-x")){ REV = null; $("lb-rev").hidden = true; $("lb-msg").textContent = "Nothing was saved."; return; }
+  if (e.target.closest("#lb-rv-ok")){
+    const keep = [...$("lb-rev").querySelectorAll("[data-rv]:checked")].map(c => REV.flights[+c.dataset.rv]);
+    REV = null; $("lb-rev").hidden = true; if (!keep.length) return;
+    const r = merge({flights: keep, career: null});
+    $("lb-msg").textContent = `Saved ${r.n} sectors from ${day(r.from)} ${r.from.slice(0, 4)} to ${day(r.to)} ${r.to.slice(0, 4)}.`;
+    render(); try { window.__fdtl && window.__fdtl.render(); } catch(e){}
+  }
+}
+// ---- Hours before this logbook (for example a handwritten paper logbook): totals up to a date ----
+const PRIOR_KEY = "cv-lb-prior", PF = ["m", "pic", "sic", "p1", "n", "ifa", "ins"];
+const prior = () => { try { const p = JSON.parse(localStorage.getItem(PRIOR_KEY) || "null"); return p && p.at ? p : null; } catch(e){ return null; } };
+const durIn = v => { v = String(v || "").trim(); if (!v) return 0; let m; if ((m = /^(\d{1,6}):(\d{1,2})$/.exec(v))) return +m[1] * 60 + +m[2]; if ((m = /^\d+([.,]\d+)?$/.exec(v))) return Math.round(parseFloat(v.replace(",", ".")) * 60); return NaN; };
+function priorShow(){
+  const p = prior();
+  $("lb-p-at").value = p ? p.at : ""; for (const k of PF) $("lb-p-" + k).value = p && p[k] ? hm(p[k]) : "";
+  $("lb-p-del").hidden = !p; $("lb-prior-now").textContent = p ? `${hm(p.m)} up to ${day(p.at)} ${p.at.slice(0, 4)}` : "From a paper logbook, for example";
+}
+function priorSave(){
+  const at = $("lb-p-at").value, o = {at}, bad = [];
+  for (const k of PF){ const v = durIn($("lb-p-" + k).value); if (isNaN(v)) bad.push(k); else o[k] = v; }
+  const note = $("lb-p-msg");
+  if (!at){ note.textContent = "Enter the date of the last flight in that logbook."; return; }
+  if (bad.length){ note.textContent = "Type hours as hours:minutes (1234:30) or hours (1234.5)."; return; }
+  if (!o.m){ note.textContent = "Enter the total hours."; return; }
+  try { localStorage.setItem(PRIOR_KEY, JSON.stringify(o)); } catch(e){}
+  note.textContent = "Saved. They're added to the flights after that date."; priorShow(); render();
+}
 function start(){
   const inp = $("lb-file");
   if (inp) inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; if (f) onFile(f); inp.value = ""; });
@@ -492,6 +862,10 @@ function start(){
   $("lb-ed-undo").addEventListener("click", () => { const E = edits(); if (CUR) delete E[sKey(CUR)]; try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
     $("lb-ed").close(); render(); if (CUR) keepOpen(CUR.d.slice(0, 7)); });
   $("lb-type").addEventListener("change", () => { try { localStorage.setItem(TYPE_KEY, $("lb-type").value.trim().toUpperCase()); } catch(e){} render(); });
+  $("lb-rev").addEventListener("click", reviewClick);
+  $("lb-p-save").addEventListener("click", priorSave);
+  $("lb-p-del").addEventListener("click", () => { try { localStorage.removeItem(PRIOR_KEY); } catch(e){} $("lb-p-msg").textContent = "Removed."; priorShow(); render(); });
+  priorShow();
   const dl = $("lb-get");
   if (dl) dl.addEventListener("click", download);
   const del = $("lb-del");
@@ -501,5 +875,5 @@ function start(){
   render();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-window.CVLog = {flights, readPDF, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF};
+window.CVLog = {flights, readPDF, readFile, readTable, readGrid, csvRows, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF};
 })();

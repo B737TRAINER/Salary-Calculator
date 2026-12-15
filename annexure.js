@@ -5,7 +5,8 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const inr = n => (n < 0 ? "−" : "") + "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN");
-const status = t => { const el = $("ax-status"); if (el){ el.textContent = t; el.hidden = !t; } };
+let sayTo = null; // the logbook shows the reader's progress in its own place
+const status = t => { if (sayTo){ sayTo(t); return; } const el = $("ax-status"); if (el){ el.textContent = t; el.hidden = !t; } };
 
 // ---------- Text from the file ----------
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Couldn't load " + src)); document.head.appendChild(s); }); }
@@ -24,6 +25,11 @@ async function putModel(){
   await idb("readwrite", st => st.put(data, KEY));
 }
 async function ocr(canvas){
+  await ready();
+  const {data} = await worker.recognize(canvas);
+  return data.text.split(/\r?\n/);
+}
+async function ready(){
   if (!window.Tesseract) await loadScript("lib/ocr/tesseract.min.js");
   if (!worker){
     status("Getting the reader ready (first time only)…");
@@ -32,8 +38,6 @@ async function ocr(canvas){
       logger: m => { if (m.status === "recognizing text") status(`Reading… ${Math.round(m.progress * 100)}%`); }});
     await worker.setParameters({preserve_interword_spaces: "1"});
   }
-  const {data} = await worker.recognize(canvas);
-  return data.text.split(/\r?\n/);
 }
 // How much a photo is tilted (radians): the angle at which its rows of text line up best.
 function skew(img, w0, h0){
@@ -316,4 +320,37 @@ async function read(files){
 $("ax-btn").addEventListener("click", () => $("ax-file").click());
 $("ax-file").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) read(f); });
 window.__annexure = {parse, toNum, seen};
+// For the logbook: the words of a photo, or of each page of a scanned PDF, with where they sit, in PDF-like units
+// (about 7 to a line of text, y going up the page). Words close together on a line are kept as one phrase.
+async function photoWords(file, say){
+  sayTo = say || null;
+  try {
+    const canv = [];
+    if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)){
+      if (!window.pdfjsLib) await loadScript("lib/pdf.min.js");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+      const doc = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+      for (let p = 1; p <= Math.min(doc.numPages, 30); p++){
+        const page = await doc.getPage(p), vp = page.getViewport({scale: 2.2}), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+        await page.render({canvasContext: c.getContext("2d"), viewport: vp}).promise; canv.push(c); }
+    } else canv.push(await fileImage(file));
+    const pages = [];
+    for (let i = 0; i < canv.length; i++){
+      if (canv.length > 1) status(`Reading page ${i + 1} of ${canv.length}…`);
+      await ready();
+      await worker.setParameters({tessedit_pageseg_mode: "6"});
+      const {data} = await worker.recognize(prep(canv[i]));
+      await worker.setParameters({tessedit_pageseg_mode: "3"});
+      const ws = [];
+      for (const l of data.lines || []){ let cur = null;
+        for (const w of l.words || []){ const t = String(w.text || "").trim(), b = w.bbox; if (!t || (w.confidence < 40 && !/\d|^[A-Z]{2,}\W*$/.test(t))) continue; const h = b.y1 - b.y0; // low-confidence letters are specks
+          if (cur && b.x0 - cur.x1 < Math.max(4, h * 0.7)){ cur.s += " " + t; cur.x1 = b.x1; cur.y0 = Math.min(cur.y0, b.y0); cur.y1 = Math.max(cur.y1, b.y1); }
+          else { cur = {s: t, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1}; ws.push(cur); } } }
+      const hs = ws.map(w => w.y1 - w.y0).sort((a, b) => a - b), k = 7 / Math.max(1, hs[hs.length >> 1] || 10);
+      pages.push(ws.map(w => ({s: w.s, x0: w.x0 * k, x1: w.x1 * k, x: (w.x0 + w.x1) / 2 * k, y: -(w.y0 + w.y1) / 2 * k})));
+    }
+    return pages;
+  } finally { sayTo = null; }
+}
+window.__ocr = {photoWords};
 })();
