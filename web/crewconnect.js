@@ -615,7 +615,7 @@ function onboard(){
   };
   const ownContract = () => ask("Upload your salary contract", "Take clear, straight photos of your salary annexure (several pages at once is fine), or choose its PDF. It is read on this phone: the picture is not uploaded or saved. CrewVault then fills in your pay items for you to check.",
       [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
-        if (v === "pick"){ if (builtIn() && C.setOwn) C.setOwn(true); pick(); } else mark("All set. Add your contract any time on the Calculator page."); });
+        if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
   const contract = rankName => {
     if (builtIn()){
       const al = airline() === "ai" ? "Air India" : "Air India Express";
@@ -632,6 +632,18 @@ function onboard(){
   // The rank, from one grouped list: "Choose your rank", Pilots, then Cabin crew where the airline has them.
   const pickRank = done => {
     const RK = window.__ranks, a = airline();
+    if (RK.free && RK.free(a)){ // IndiGo and Others: Pilot or Cabin crew, then the rank as they write it
+      const d = document.createElement("dialog"); d.className = "al-dlg cvt-ask cvt-rank";
+      d.innerHTML = `<h2>What's your rank?</h2><p>You can change it later in Settings.</p><div class="seg wide cvt-kind" role="radiogroup" aria-label="I am"><button type="button" role="radio" data-k="pilot" aria-checked="false">Pilot</button><button type="button" role="radio" data-k="cabin" aria-checked="false">Cabin crew</button></div><input id="cvt-rk-txt" class="cvt-rk-sel" type="text" maxlength="60" autocomplete="off" placeholder="Write your rank, e.g. Captain" aria-label="Rank"><div class="al-btns"><button type="button" id="cvt-rk-go" disabled>Continue</button></div>`;
+      let kind = "", txt = d.querySelector("#cvt-rk-txt"), btn = d.querySelector("#cvt-rk-go");
+      const ok = () => { btn.disabled = !(kind && txt.value.trim()); };
+      d.querySelector(".cvt-kind").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.k;
+        d.querySelectorAll(".cvt-kind button").forEach(x => x.setAttribute("aria-checked", x === b)); txt.placeholder = kind === "cabin" ? "Write your rank, e.g. Cabin Crew" : "Write your rank, e.g. Captain"; ok(); txt.focus(); });
+      txt.addEventListener("input", ok);
+      btn.addEventListener("click", () => { if (btn.disabled) return; d.close(); d.remove(); RK.freeApply(kind, txt.value); done(kind === "cabin" ? "cc-free" : "free", txt.value.trim()); });
+      d.addEventListener("cancel", e => e.preventDefault());
+      document.body.appendChild(d); d.showModal(); return;
+    }
     const d = document.createElement("dialog"); d.className = "al-dlg cvt-ask cvt-rank";
     d.innerHTML = `<h2>What's your rank?</h2><p></p><select id="cvt-rk" class="cvt-rk-sel" aria-label="Rank">${RK.options(a, "")}</select><div class="al-btns"><button type="button" id="cvt-rk-go" disabled>Continue</button></div>`;
     d.querySelector("p").textContent = builtIn() ? "Pilots: CrewVault uses it for your pay rates. You can change it later in Settings." : "You can change it later in Settings.";
@@ -644,8 +656,8 @@ function onboard(){
   const go = () => {
     if (window.__cvRestoring) return; // restoring from the old address instead
     if (!window.__ranks){ contract(); return; }
-    pickRank(v => {
-      const RK = window.__ranks, R = (window.Engine && window.Engine.RANKS) || {}, name = RK.name(airline(), v);
+    pickRank((v, typed) => {
+      const RK = window.__ranks, R = (window.Engine && window.Engine.RANKS) || {}, name = typed || RK.name(airline(), v);
       if (RK.isCabin(v)){ ownContract(); return; } // cabin crew pay isn't built in: from their own contract
       if (!builtIn() || !R[v] || !R[v].trainer){ contract(name); return; }
       ask("Line Captain or Trainer?", "Trainer covers TRI, TRE, LTC and DE. It adds training hours (simulator duties and training flights are ticked as Training by themselves) and your monthly trainer allowance.",

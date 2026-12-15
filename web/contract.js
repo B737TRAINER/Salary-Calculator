@@ -23,7 +23,9 @@ let airline = raw(AKEY); if (!AIRLINES[airline]) airline = null;
 // Air India / Air India Express pilots can also choose to work from their own contract (read from its photo) instead of the built-in figures.
 const OWN = "aix-own-con";
 const ownCon = () => raw(OWN) === "1";
-const isContract = () => !!airline && (!BUILT_IN.includes(airline) || ownCon());
+// Cabin crew: their pay isn't built in, so it always comes from their own contract (Air India and Air India Express too).
+const cabin = () => raw("cvt-crew") === "cabin";
+const isContract = () => !!airline && (!BUILT_IN.includes(airline) || ownCon() || cabin());
 
 // ---------- Contract items ----------
 // kind: month = fixed a month; year = a year, paid ÷ 12; hour = per block hour (optionally only between two hour marks);
@@ -66,9 +68,10 @@ function applyMode(){
   const sel = $("airline"); if (sel) sel.value = airline || "aix";
   const name = AIRLINES[airline || "aix"];
   const lead = $("calc-lead");
-  if (lead) lead.textContent = isContract() ? `Monthly pay for ${airline === "other" ? "your airline" : name} pilots, worked out from the pay items on your own contract.`
+  const who = cabin() ? "cabin crew" : "pilots";
+  if (lead) lead.textContent = isContract() ? `Monthly pay for ${airline === "other" ? "your airline" : name} ${who}, worked out from the pay items on your own contract.`
     : `Monthly pay for ${name} pilots, worked out from your rank, hours and allowances.`;
-  const pf = $("payfrom-box"); if (pf) pf.hidden = !BUILT_IN.includes(airline || "aix");
+  const pf = $("payfrom-box"); if (pf) pf.hidden = !BUILT_IN.includes(airline || "aix") || cabin();
   for (const b of document.querySelectorAll("#payfrom button")) b.setAttribute("aria-checked", String((b.dataset.pf === "own") === ownCon()));
   const an = $("con-airline"); if (an) an.textContent = airline === "other" ? "your airline" : name;
   if (isContract()){ renderEditor(); renderResult(); }
@@ -93,7 +96,7 @@ function renderResult(){
   const r = compute();
   const has = con.items.some(it => amt(it.amt) !== 0);
   for (const id of ["k-net", "ch-net"]) { const el = $(id); if (el) el.textContent = inr(has ? r.net : 0); }
-  const meta = has ? `${hhmm(r.q.bh)} block hours · gross ${inr(r.gross)}` : "Add your pay items to see your salary";
+  const meta = has ? `${hhmm(r.q.bh)} block hours · gross ${inr(r.gross)}` : "Add your contract to see your pay";
   const hm = $("ch-meta"); if (hm) hm.textContent = meta;
   const cm = $("c-meta"); if (cm) cm.textContent = meta;
   const hs = $("ch-sub"); if (hs) hs.textContent = has ? `${con.items.length} pay ${con.items.length === 1 ? "item" : "items"}` : "Not set up yet";
@@ -139,6 +142,7 @@ function setAirline(a){
 // Air India / Air India Express pilots who switch to their own contract start from the built-in figures for their rank,
 // so they only change what differs. (Training pay and the international allowance have no item here: add them if needed.)
 function builtInItems(){
+  if (cabin()) return null; // the built-in figures are pilots' pay
   const E = window.Engine, k = raw("aix-rank") || "sc", RK = E && E.RANKS && E.RANKS[k]; if (!RK) return null;
   const R = RK.rates, r = Math.round;
   return [{label: "Fixed pay (includes the first 40 block hours)", kind: "month", amt: r(RK.base)},
@@ -179,6 +183,7 @@ function setItems(list, replace){
   const add = list.map(x => ({id: uid(), label: x.label, kind: KINDS[x.kind] ? x.kind : "month", amt: x.amt, from: x.from || "", to: x.to || "", check: !!x.check}));
   con.items = replace ? add : con.items.concat(add); save(); renderEditor(); renderResult();
 }
+document.addEventListener("cv-crew", () => { applyMode(); window.__roster?.render?.(); document.dispatchEvent(new Event("cv-paymode")); });
 window.__contract = {on: isContract, fromRoster, airline: () => airline, compute, setItems, hasItems: () => con.items.length > 0, builtIn: a => BUILT_IN.includes(a || airline || "aix"), setOwn};
 bind(); applyMode(); firstLaunch();
 })();

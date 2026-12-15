@@ -17,15 +17,20 @@ const ROLES = [{v: "line", label: "Line Captain"}, {v: "trainer", label: "Traine
 // Ranks by airline, for sign-up and Settings: "Choose your rank", then Pilots, then Cabin crew (when listed).
 // Air India and Air India Express pilots use the built-in pay ranks; other airlines' ranks are kept for reference.
 const CAB = "cvt-cabin-rank", CREW = "cvt-crew", CON = "cvt-con-rank";
-const AIX_CABIN = [["cc-cci", "Cabin Crew Instructor"], ["cc-cic", "Cabin In-charge"], ["cc-scc", "Senior Cabin Crew"], ["cc-cc", "Cabin Crew"], ["cc-tcc", "Trainee Cabin Crew"]];
+const AI_CABIN = [["cc-cci", "Cabin Crew Instructor"], ["cc-cic", "Cabin In-charge"], ["cc-scc", "Senior Cabin Crew"], ["cc-cc", "Cabin Crew"], ["cc-tcc", "Trainee Cabin Crew"]];
 const AKASA_PILOTS = ["Standard", "Lifestyle"].flatMap(t => [["de", "Designated Examiner"], ["tri", "Type Rating Instructor"], ["ltc", "Line Training Captain"], ["scapt", "Senior Captain"],
   ["capt", "Captain"], ["tcapt", "Trainee Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"]].map(([v, n]) => [`${v}-${t === "Standard" ? "std" : "life"}`, `${n} (${t})`]));
 const AKASA_CABIN = [["cc-cic", "Cabin In-charge"], ["cc-cc", "Cabin Crew"]];
 const OTHER_PILOTS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 const builtInAl = a => a === "ai" || a === "aix";
+// IndiGo and Others: Pilot or Cabin crew, then the rank as the person writes it.
+const TXT = "cvt-rank-text", freeAl = a => a === "indigo" || a === "other";
+const rankText = () => raw(TXT) || "";
+function freeApply(kind, text){ put(CREW, kind === "cabin" ? "cabin" : "pilot"); put(TXT, String(text || "").trim().slice(0, 60));
+  document.body.classList.toggle("cabin", kind === "cabin"); document.dispatchEvent(new Event("cv-crew")); show(); }
 function rankLists(a){
   const pilots = builtInAl(a) ? Object.keys(R).filter(k => !R[k].soon).map(k => [k, R[k].name]) : a === "akasa" ? AKASA_PILOTS : OTHER_PILOTS;
-  return {pilots, cabin: a === "aix" ? AIX_CABIN : a === "akasa" ? AKASA_CABIN : []};
+  return {pilots, cabin: builtInAl(a) ? AI_CABIN : a === "akasa" ? AKASA_CABIN : []};
 }
 const isCabin = v => /^cc-/.test(v || "");
 function rankCurrent(a){
@@ -43,11 +48,11 @@ function rankApply(a, v){
   if (!v) return;
   if (isCabin(v)){ put(CREW, "cabin"); put(CAB, v); }
   else { put(CREW, "pilot"); if (builtInAl(a)) setRank(v); else put(CON, v); }
-  document.body.classList.toggle("cabin", isCabin(v)); show();
+  document.body.classList.toggle("cabin", isCabin(v)); document.dispatchEvent(new Event("cv-crew")); show();
 }
 const rankNow = () => R[raw("aix-rank")] && !R[raw("aix-rank")].soon ? raw("aix-rank") : "sc";
 const roleNow = () => raw("aix-sc-sub") === "trainer" ? "trainer" : "line";
-const label = () => raw(CREW) === "cabin" && rankName(airline(), raw(CAB)) ? rankName(airline(), raw(CAB)) : R[rankNow()].name + (R[rankNow()].trainer ? " · " + (roleNow() === "trainer" ? "Trainer" : "Line Captain") : "");
+const label = () => TEST && freeAl($("airline").value) && rankText() ? rankText() + (raw(CREW) === "cabin" ? " · Cabin crew" : " · Pilot") : raw(CREW) === "cabin" && rankName(airline(), raw(CAB)) ? rankName(airline(), raw(CAB)) : R[rankNow()].name + (R[rankNow()].trainer ? " · " + (roleNow() === "trainer" ? "Trainer" : "Line Captain") : "");
 const airline = () => AIRLINES[raw(AKEY)] ? raw(AKEY) : "aix";
 const contract = () => document.body.classList.contains("con");
 
@@ -67,7 +72,10 @@ function show(){
   const now = $("pf-now");
   if (now) now.textContent = TEST ? ($("airline").selectedOptions[0] || {}).text + (contract() ? " · my own contract" : " · " + label()) : AIRLINES[airline()] + " · " + label();
   const r = $("pf-rank");
-  if (r && TEST){ const a = $("airline").value, cur = rankCurrent(a); r.innerHTML = rankOptions(a, cur); }
+  if (r && TEST){ const a = $("airline").value, free = freeAl(a), cur = rankCurrent(a); r.innerHTML = rankOptions(a, cur);
+    r.closest(".field").classList.toggle("pf-hide", free);
+    $("pf-kind").closest(".field").classList.toggle("pf-hide", !free); $("pf-txt").closest(".field").classList.toggle("pf-hide", !free);
+    if (free){ $("pf-kind").value = raw(CREW) === "cabin" ? "cabin" : "pilot"; if (document.activeElement !== $("pf-txt")) $("pf-txt").value = rankText(); } }
   else if (r) r.value = rankNow();
   const ro = $("pf-role"); if (ro){ ro.value = roleNow(); ro.closest(".field").classList.toggle("pf-hide", !R[rankNow()].trainer || (TEST && (raw(CREW) === "cabin" || !builtInAl($("airline").value) || document.body.classList.contains("con")))); }
 }
@@ -88,9 +96,13 @@ function setup(){
     const al = $("airline").closest(".list");
     al.insertAdjacentHTML("afterend", `<div class="list fields">
         <div class="field"><label for="pf-rank">My rank</label><div class="ctl"><select id="pf-rank" class="pf-sel"></select></div></div>
+        <div class="field"><label for="pf-kind">I am</label><div class="ctl"><select id="pf-kind" class="pf-sel"><option value="pilot">Pilot</option><option value="cabin">Cabin crew</option></select></div></div>
+        <div class="field"><label for="pf-txt">My rank</label><div class="ctl"><input id="pf-txt" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Captain"></div></div>
         <div class="field"><label for="pf-role">Role</label><div class="ctl"><select id="pf-role" class="pf-sel">${ROLES.map(o => `<option value="${o.v}">${o.v === "line" ? "Line Captain" : "Trainer"}</option>`).join("")}</select></div></div>
       </div>`);
     $("pf-rank").addEventListener("change", e => rankApply($("airline").value, e.target.value));
+    $("pf-kind").addEventListener("change", e => freeApply(e.target.value, $("pf-txt").value || rankText()));
+    $("pf-txt").addEventListener("change", e => freeApply($("pf-kind").value, e.target.value));
     $("pf-role").addEventListener("change", e => setRank(rankNow(), e.target.value));
     $("airline").addEventListener("change", () => setTimeout(show, 0));
     document.addEventListener("cv-paymode", () => setTimeout(show, 0));
@@ -145,5 +157,5 @@ function links(){
 setup(); links(); setTimeout(firstOpen, 300);
 document.body.classList.toggle("cabin", raw(CREW) === "cabin");
 window.__profile = {setRank, setAirline, label, airline};
-window.__ranks = {lists: rankLists, options: rankOptions, apply: rankApply, current: rankCurrent, name: rankName, isCabin};
+window.__ranks = {lists: rankLists, options: rankOptions, apply: rankApply, current: rankCurrent, name: rankName, isCabin, free: freeAl, freeApply};
 })();
