@@ -201,6 +201,7 @@ function renderBreakdown(){
 
 // ---------- Home ----------
 function renderHome(){
+  window.__glance?.draw();
   const {r, chk} = calcFor(rank, vals[rank], sub), last = store.get("aix-last", null);
   $("h-rank").textContent = RANKS[rank].name;
   $("h-ranksub").textContent = TR(rank) ? (sub === "trainer" ? "Trainer" : "Line Captain") : `${inr(RANKS[rank].rates[0])} an hour up to 40`;
