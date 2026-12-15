@@ -1,6 +1,6 @@
 // CrewVault — Logbook: reads a logbook on this phone (the DGCA eGCA e-Log Book PDF, the Wingman "EBS" PDF, or a CSV or Excel file) and keeps
-// each sector's date, aircraft, route, times and hours here, month by month. The PDF is not uploaded or kept,
-// and the names in it (pilot in command, co-pilot) are never saved.
+// each sector's date, aircraft, route, times, hours and the pilots' names here, month by month. The file is not
+// uploaded or kept; ID numbers printed after the names are left out.
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -44,19 +44,25 @@ function readLeft(w){
   const cols = {month: h("Month"), date: h("Date"), type: h("Type"), reg: h("Registration"), from: h("From"), to: h("To"), atd: h("ATD"), ata: h("ATA")};
   const body = w.filter(i => i.y < head.y - 4 && (!foot || i.y > foot.y + 4));
   const anchors = body.filter(i => /^\d{1,2}$/.test(i.s) && cols.date != null && near(i.x, cols.date, 14)).sort((a, b) => b.y - a.y);
+  // The pilots' names, under "Pilot In Command" and "Co pilot" (a long name wraps onto two lines).
+  const hP = w.find(i => /^Pilot in Command$/i.test(i.s)), hC = w.find(i => /^Co[\s-]?pilot$/i.test(i.s));
+  const names = (a, k, pic) => { if (!hP || !hC || cols.reg == null || cols.from == null) return "";
+    const lo = k < anchors.length - 1 ? (a.y + anchors[k + 1].y) / 2 : a.y - 11, hi = k ? (a.y + anchors[k - 1].y) / 2 : a.y + 11;
+    return cleanName(body.filter(i => i.y > lo && i.y <= hi && i.x > cols.reg + 25 && i.x < cols.from - 20 && /[A-Za-z]/.test(i.s)
+      && (Math.abs(i.x - hP.x) < Math.abs(i.x - hC.x)) === pic).sort((p, q) => q.y - p.y || p.x0 - q.x0).map(i => i.s).join(" ")); };
   const rows = []; let lastM = -1;
-  for (const a of anchors){
+  anchors.forEach((a, k) => {
     const r = body.filter(i => near(i.y, a.y));
     const at = (c, re) => { const x = cols[c]; if (x == null) return ""; const c2 = r.filter(i => near(i.x, x, 22) && (!re || re.test(i.s))); return c2.length ? c2[0].s : ""; };
     const mo = MON.indexOf(at("month", /^[A-Z][a-z]{2}$/));
-    if (mo < 0) continue;
+    if (mo < 0) return;
     if (lastM >= 0 && mo < lastM) year++; // the page runs over into January
     lastM = mo;
     const AP = /^[A-Z0-9]{3}(\/[A-Z0-9]{4})?$/, T = /^\d{1,2}:\d{2}$/;
     rows.push({y: a.y, d: `${year}-${pad(mo + 1)}-${pad(+a.s)}`,
       t: at("type").replace(/[`'’]/g, ""), r: at("reg").replace(/[^A-Z0-9-]/gi, ""),
-      f: at("from", AP).slice(0, 3), to: at("to", AP).slice(0, 3), s: at("atd", T), e: at("ata", T)});
-  }
+      f: at("from", AP).slice(0, 3), to: at("to", AP).slice(0, 3), s: at("atd", T), e: at("ata", T), pn: names(a, k, true), cn: names(a, k, false)});
+  });
   return rows;
 }
 
@@ -118,6 +124,7 @@ function readEGCA(w, prev){
   const head = re => w.filter(i => re.test(i.s) && i.y > top).sort((a, b) => a.x0 - b.x0);
   const xT = (head(/^Type$/)[0] || {}).x0, xR = (head(/^RegVT$|^Reg/)[0] || {}).x0, xE = (head(/^Engines$/)[0] || {}).x0, xS = (head(/^Status$/)[0] || {}).x0;
   const xF = (head(/^From$/)[0] || {}).x0, xTo = (head(/^To$/)[0] || {}).x0;
+  const xP = (head(/^Pilot in Command$/i)[0] || {}).x0, xC = (head(/^Co-?pilot or student$/i)[0] || {}).x0;
   const body = w.filter(i => i.y < top - 3);
   const dates = body.filter(i => DMY.test(i.s));
   const anchors = body.filter(i => /^\d{1,5}$/.test(i.s) && dates.some(d => near(d.y, i.y, 2) && d.x0 > i.x0 && d.x0 - i.x0 < 60))
@@ -154,6 +161,9 @@ function readEGCA(w, prev){
       r[k2] += v; if (["pic", "sic", "p1", "ut"].includes(k2)){ r.m += v; if (night) r.n += v; }
     }
     if (!r.m && r.s && r.e){ r.m = mins(r.e) - mins(r.s); if (r.m < 0) r.m += 1440; }
+    // The pilots' names (the co-pilot's has their eGCA ID after it, left out).
+    const nm = (x0, x1) => x0 == null || x1 == null ? "" : cleanName(band.filter(i => i.x0 >= x0 - 3 && i.x0 < x1 - 3 && Math.abs(i.y - a.y) <= 7).sort((p, q) => q.y - p.y || p.x0 - q.x0).map(i => i.s).join(" "));
+    r.pn = nm(xP, xC); r.cn = nm(xC, xF);
     if (r.d) out.push(r);
   });
   return out;
@@ -240,7 +250,7 @@ async function readPDF(buf){
   }
   flush();
   if (left) out.push(...pageRows(left, null));
-  return {flights: out.filter(f => f.d && (f.f || f.m)), career, text: anyText};
+  return {flights: markSelf(out.filter(f => f.d && (f.f || f.m))), career, text: anyText};
 }
 
 // ---- CSV and Excel (.xlsx) logbooks from other apps ----
@@ -300,6 +310,8 @@ async function xlsxRows(buf){
     return Array.from(a, x => x == null ? "" : x); });
 }
 const COLS = [
+  ["pn", /^(pic name|name of pic|name pic|pilot in command name|name of pilot in command|captain name|name of captain|commander|commander name|pic crew|pic p1 crew|pilot1 name|pilot 1 name|p1 name|name p1)$/],
+  ["cn", /^(sic name|name of sic|name sic|co pilot name|name of co pilot|co pilot or student|first officer|first officer name|fo name|sic crew|sic p2 crew|pilot2 name|pilot 2 name|p2 name|name p2)$/],
   ["d", /^(date|flight date|date of flight|pilotlog date|pilot log date|dep date|departure date|day|date utc|date lt)$/],
   ["f", /^(from|af dep|dep|departure|origin|orig|dep place|departure place|dep airport|departure airport|dep icao|dep iata|from airport|dep ap|dep apt|place of departure|departure aerodrome|from icao)$/],
   ["to", /^(to|af arr|arr|arrival|dest|destination|arr place|arrival place|arr airport|arrival airport|arr icao|arr iata|to airport|arr ap|arr apt|place of arrival|arrival aerodrome|to icao)$/],
@@ -321,6 +333,8 @@ const norm = h => String(h == null ? "" : h).replace(/([a-z])([A-Z])/g, "$1 $2")
 // Headings worded another way (a Jeppesen-style "Type of piloting time — Pilot in command", "Route of flight — From"):
 // matched by their key words once the exact names above are taken.
 const FUZZY = [
+  ["cn", /\b(sic|co ?pilot|second in command|p2|pilot ?2|student)\b.*\b(name|crew)\b|\bname\b.*\b(sic|co ?pilot|second in command|p2|pilot ?2)\b/],
+  ["pn", /\b(pic|pilot in command|captain|commander|p1|pilot ?1)\b.*\b(name|crew)\b|\bname\b.*\b(pic|pilot in command|captain|commander|p1|pilot ?1)\b/],
   ["p1", /\b(picus|pi us|p1 u ?s|pic u ?s|pi u s|under supervision|p1 us)\b/],
   ["ifs", /\b(simulated|hood)\b/, /simulator|ffs|fstd|synthetic/],
   ["ifa", /\b(actual|imc)\b/, /date/],
@@ -385,6 +399,14 @@ function readTable(rows){
   if (hi < 0) return [];
   const body = [];
   for (let i = hi + 1; i < rows.length; i++){ const r = rows[i]; if (!r.some(c => String(c).trim())){ if (body.length) break; continue; } body.push(r); }
+  // A "Pilot in command" or "Co-pilot" column holding names, not hours.
+  for (const [k, nk] of [["pic", "pn"], ["sic", "cn"]]) if (map[k] != null && map[nk] == null){
+    const v = body.map(r => String(r[map[k]] == null ? "" : r[map[k]]).trim()).filter(Boolean);
+    if (v.length && v.filter(x => /[A-Za-z]{2}/.test(x)).length > v.length / 2){ map[nk] = map[k]; delete map[k]; } }
+  // A name column holding hours instead ("First Officer" 2:35): read as hours.
+  for (const [k, nk] of [["pic", "pn"], ["sic", "cn"]]) if (map[nk] != null && map[k] == null){
+    const v = body.map(r => r[map[nk]]).filter(x => String(x == null ? "" : x).trim());
+    if (v.length && v.every(x => typeof x === "number" || /^\d{1,5}([:.,]\d{1,2})?$/.test(String(x).trim()))){ map[k] = map[nk]; delete map[nk]; } }
   // Day and month order: day first unless a date only makes sense month first (like 12/31/2026).
   let dmy = true;
   for (const r of body){ const m = /^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/.exec(String(r[map.d] || "").trim()); if (m){ if (+m[1] > 12){ dmy = true; break; } if (+m[2] > 12){ dmy = false; break; } } }
@@ -400,7 +422,7 @@ function readTable(rows){
     const get = k => map[k] == null ? "" : r[map[k]];
     const d = tableDate(get("d"), dmy); if (!d) continue;
     const f = {d, t: String(get("t") || "").trim().toUpperCase(), r: String(get("r") || "").trim().toUpperCase(), f: iata(String(get("f") || "").trim()), to: iata(String(get("to") || "").trim()),
-      s: tableTime(get("s")), e: tableTime(get("e")), src: "table"};
+      s: tableTime(get("s")), e: tableTime(get("e")), src: "table", pn: cleanName(get("pn")), cn: cleanName(get("cn"))};
     if ((!f.f || !f.to) && map.rt != null){ const c = String(get("rt") || "").toUpperCase().match(/\b[A-Z]{3,4}\b/g) || []; if (c.length >= 2){ f.f = iata(c[0]); f.to = iata(c[c.length - 1]); } }
     for (const k of ["m", "n", "pic", "sic", "p1", "ut", "ifa", "ifs", "ins"]) f[k] = inMin[k] ? Math.round(+get(k) || 0) : tableDur(get(k), frac[k]);
     if (!f.m) f.m = f.pic + f.sic + f.p1 + f.ut;
@@ -425,7 +447,8 @@ async function readPhoto(file){
   if (table.length) out.push(...readTable(table));
   return {flights: out, career: null, review: true};
 }
-async function readFile(file){
+async function readFile(file){ const got = await readAny(file); markSelf(got.flights); return got; }
+async function readAny(file){
   const name = (file.name || "").toLowerCase(), buf = await file.arrayBuffer(), u8 = new Uint8Array(buf.slice(0, 8));
   const isPDF = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46, isZip = u8[0] === 0x50 && u8[1] === 0x4b;
   const isImg = /^image\//.test(file.type || "") || /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/.test(name);
@@ -502,6 +525,22 @@ const CAPT = /^(CP|CA|CAPT|CMD|PIC|SC|CDR|SCDR|CMDR|TRI|TRE|LTC|SLTC|DE)\b/i, FO
 const nameOf = n => { n = String(n || ""); const i = n.indexOf(","); n = i < 0 ? n : n.slice(i + 1) + " " + n.slice(0, i);
   return n.replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s'-])\S/g, c => c.toUpperCase()); };
 const OBS = /^(OB|OBS|OBSERVER)\b/i;
+// A name as a logbook prints it, without the ID number in brackets after it.
+const cleanName = s => String(s == null ? "" : s).replace(/\([^)]*\)?/g, " ").replace(/[\d()\[\]#]/g, " ").replace(/\s+/g, " ").trim().replace(/^[-.,\s]+|[-.,\s]+$/g, "");
+// The pilot's own name is on every sector of their logbook: the commonest name in the file (with or without a middle
+// name) is shown as "Self", like on sectors from the roster.
+function markSelf(list){
+  const words = n => n.toLowerCase().split(/[\s,.]+/).filter(Boolean), c = new Map();
+  for (const f of list) for (const n of new Set([f.pn, f.cn].filter(Boolean).map(n => words(n).join(" ")))) c.set(n, (c.get(n) || 0) + 1);
+  const [top, next] = [...c].sort((a, b) => b[1] - a[1]);
+  const me = top && top[0] !== "self" && top[1] >= Math.max(2, list.length * .6) && (!next || top[1] > next[1] * 1.5) ? words(top[0]) : null;
+  const isMe = n => { const w = words(n); if (w.join(" ") === "self") return true; if (!me || w.length < 2) return false;
+    const [a, b] = w.length <= me.length ? [w, me] : [me, w]; return a.every(x => b.includes(x)); };
+  for (const f of list) for (const k of ["pn", "cn"]){
+    if (!f[k] || f[k] === "Self"){ if (!f[k]) delete f[k]; continue; }
+    f[k] = isMe(f[k]) ? "Self" : nameOf(f[k]); }
+  return list;
+}
 function rosterSectors(){
   let h = []; try { h = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   const now = Date.now(), out = [];
@@ -545,9 +584,13 @@ const at = f => Date.UTC(+f.d.slice(0, 4), +f.d.slice(5, 7) - 1, +f.d.slice(8, 1
 function sectors(){
   const d = load(), lb = d ? d.flights : [];
   const R = ranges(d);
-  const ro = rosterSectors().filter(r => !covered(r.d, R) && !lb.some(l => l.f === r.f && l.to === r.to && Math.abs(at(l) - at(r)) < 3 * 36e5));
+  const rs = rosterSectors(), same = (l, r) => l.f === r.f && l.to === r.to && Math.abs(at(l) - at(r)) < 3 * 36e5;
+  const ro = rs.filter(r => !covered(r.d, R) && !lb.some(l => same(l, r)));
   const E = edits();
-  return lb.concat(ro).map(f => fix(f, E)).sort((a, b) => at(a) - at(b));
+  // A logbook sector with no names: the pilots from the same flight on the roster.
+  const named = lb.map(l => { if (l.pn || l.cn) return l; const r = rs.find(r => same(l, r));
+    return r && (r.pn || r.cn) ? Object.assign({}, l, {pn: r.pn, cn: r.cn, os: r.os, crew: r.crew}) : l; });
+  return named.concat(ro).map(f => fix(f, E)).sort((a, b) => at(a) - at(b));
 }
 
 // ---- Screen ----
