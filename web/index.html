@@ -372,9 +372,27 @@
 
 <section class="view" id="v-logbook" data-view="logbook" aria-labelledby="t-logbook">
  <header class="lt-head"><h1 id="t-logbook">Logbook</h1></header>
- <p class="lead">Add your logbook PDF (for example the EBS logbook from Wingman), any length of time, to see your hours month by month. It's read on this phone and not uploaded; names in it aren't saved.</p>
- <div class="imp-actions"><label class="btn-tinted"><input type="file" id="lb-file" accept="application/pdf,.pdf">Add logbook PDF</label></div>
+ <p class="lead">Add your logbook, any length of time, to see your hours month by month: the DGCA e-Log Book PDF from eGCA, the EBS logbook PDF from Wingman, any other logbook PDF, a CSV or Excel file from a logbook app, or a photo of a printed logbook page. It's read on this phone and not uploaded; names in it aren't saved.</p>
+ <div class="imp-actions"><label class="btn-tinted"><input type="file" id="lb-file" accept="application/pdf,.pdf,.csv,text/csv,.txt,text/plain,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,image/*">Add logbook</label></div>
  <p class="foot top lb-msg" id="lb-msg" role="status" aria-live="polite"></p>
+ <div class="card lb-rev" id="lb-rev" hidden></div>
+ <details class="disclosure pf-box lb-prior">
+ <summary><span class="pf-sum"><span>Hours before this logbook</span><small id="lb-prior-now">From a paper logbook, for example</small></span></summary>
+ <div class="pf-in">
+ <div class="list fields">
+  <div class="field"><label for="lb-p-at">Up to</label><div class="ctl"><input id="lb-p-at" type="date"></div></div>
+  <div class="field"><label for="lb-p-m">Total</label><div class="ctl"><input id="lb-p-m" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-pic">PIC</label><div class="ctl"><input id="lb-p-pic" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-sic">Co-pilot</label><div class="ctl"><input id="lb-p-sic" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-p1">PI(US) / P1 U/S</label><div class="ctl"><input id="lb-p-p1" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-n">Night</label><div class="ctl"><input id="lb-p-n" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-ifa">Instrument</label><div class="ctl"><input id="lb-p-ifa" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+  <div class="field"><label for="lb-p-ins">Instructional</label><div class="ctl"><input id="lb-p-ins" inputmode="decimal" autocomplete="off" placeholder="0:00"></div></div>
+ </div>
+ <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="lb-p-save">Save</button><button type="button" class="btn-tinted danger" id="lb-p-del" hidden>Remove</button></div>
+ <p class="foot"><span id="lb-p-msg" role="status"></span> Copy the totals from the last page of your earlier logbook (for example a handwritten Jeppesen logbook) and the date of its last flight. They're added to the flights after that date for your totals to date.</p>
+ </div>
+ </details>
  <div id="lb-body" hidden>
   <div class="card hist-card">
    <div class="tiles" id="lb-tiles"></div>
@@ -395,7 +413,7 @@
   </div>
   <p class="foot">Made on this phone in the logbook layout, from your saved roster and any logbook added here. Deadhead (DH / SOD) sectors and simulator duties are not included. Night time is worked out from the route and times.</p>
  </div>
- <div class="empty" id="lb-empty"><svg aria-hidden="true"><use href="#i-logbook"/></svg><p>No logbook added yet.</p><p class="foot">Add your logbook PDF, or import your roster: the flights in it show here and you can download them as a logbook. Adding a logbook again updates those dates; other dates stay.</p></div>
+ <div class="empty" id="lb-empty"><svg aria-hidden="true"><use href="#i-logbook"/></svg><p>No logbook added yet.</p><p class="foot">Add your logbook (PDF, CSV or Excel), or import your roster: the flights in it show here and you can download them as a logbook. Adding a logbook again updates those dates; other dates stay.</p></div>
  <div class="list rv-del"><button type="button" class="row link danger" id="lb-del" hidden><span class="row-main">Delete logbook from this phone</span></button></div>
 </section>
 
@@ -481,7 +499,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 65</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 66</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>

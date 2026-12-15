@@ -930,3 +930,17 @@ input.sw{-webkit-appearance:none;appearance:none;width:51px;height:31px;border-r
 input.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .25s var(--spring)}
 input.sw:checked{background:#34c759}
 input.sw:checked::after{transform:translateX(20px)}
+/* Logbook: sectors read from a photo, to check before saving; hours before this logbook */
+.lb-rev{margin:0 0 14px;padding:18px 16px}
+.lb-rev h2{font-size:1.06rem;margin:0 0 4px}
+.lb-rev .foot{margin:0 0 10px}
+.lb-rt td:first-child,.lb-rt th:first-child{width:28px;padding-right:0}
+.lb-rt input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.lb-rv-btns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
+.lb-rv-btns button{width:100%}
+.lb-prior{margin:0 0 14px}
+.lb-prior .fields .field{grid-template-columns:minmax(7.5em,1fr) minmax(0,1fr)}
+.lb-prior input{text-align:right}
+.lb-rev .lb-rt{width:100%;font-size:.84rem}
+.lb-rev .lb-rt th,.lb-rev .lb-rt td{padding-left:4px;padding-right:4px}
+.lb-rev .lb-rt th{font-size:.68rem}
