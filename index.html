@@ -25,8 +25,7 @@
  <div class="sb-title">CrewVault</div>
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
- <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg>Calculator</a>
- <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg>Breakdown</a>
+ <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg>Salary</a>
  <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg>History</a>
  <a href="#settings" data-nav="settings"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
 </nav>
@@ -81,7 +80,8 @@
 
 <!-- CALCULATOR -->
 <section class="view" id="v-calc" data-view="calc" aria-labelledby="t-calc">
- <header class="lt-head"><h1 id="t-calc">Calculator</h1></header>
+ <header class="lt-head"><h1 id="t-calc">Salary</h1></header>
+ <div class="seg wide sal-tabs" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-go="calc" aria-checked="true">Calculator</button><button type="button" role="radio" data-go="breakdown" aria-checked="false">Breakdown</button></div>
  <p class="lead" id="calc-lead">Monthly pay for Air India Express pilots, worked out from your rank, hours and allowances.</p>
  <div class="con-only con-calc">
   <h2 class="group-h"><span class="step">1</span>My contract</h2>
@@ -211,8 +211,9 @@
 
 <!-- BREAKDOWN -->
 <section class="view" id="v-breakdown" data-view="breakdown" aria-labelledby="t-bd">
- <header class="lt-head"><h1 id="t-bd">Breakdown</h1>
+ <header class="lt-head"><h1 id="t-bd">Salary</h1>
   <button type="button" class="pill aig-only" id="save-btn"><svg aria-hidden="true"><use href="#i-saved"/></svg>Save</button></header>
+ <div class="seg wide sal-tabs" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-go="calc" aria-checked="false">Calculator</button><button type="button" role="radio" data-go="breakdown" aria-checked="true">Breakdown</button></div>
  <div id="c-bd" class="con-only"></div>
  <div class="aig-only">
  <p class="lead" id="bd-ctx"></p>
@@ -507,8 +508,7 @@
 <nav class="tabbar" aria-label="Sections">
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
- <a href="#calc" data-nav="calc"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Calculator</span></a>
- <a href="#breakdown" data-nav="breakdown"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Breakdown</span></a>
+ <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Salary</span></a>
  <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg><span>History</span></a>
 </nav>
 </div>
