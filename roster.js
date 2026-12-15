@@ -263,10 +263,11 @@ function parseCAcal(rows){
       const endDay = end ? end.day : new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1);
       joined.push(Object.assign({}, it, {endDay, e: end ? end.e : 0, to: (end && end.to) || it.to || it.from}));
     } else if (it.tilde && it.s == null && it.e != null){   // ends here, started before this calendar: from midnight
+      if (k === 0 || dayN(it.day) === dayN(items[0].day)) continue; // its start is on a calendar not read here; that month's import has it
       joined.push(Object.assign({}, it, {s: 0, endDay: it.day}));
-    } else if (!it.tilde && it.s == null){                   // a whole day (PL, W-OFF): from midnight, and joined with the next days
+    } else if (!it.tilde && it.s == null){                   // a whole day (PL, W-OFF): from midnight; days off are joined with the next days, leave is a day each
       let lastDay = it.day;
-      for (let j = k + 1; j < items.length; j++){ const n = items[j];
+      if (!/^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE)$/i.test(it.name)) for (let j = k + 1; j < items.length; j++){ const n = items[j];
         if (n.done || n.name !== it.name || n.tilde || n.s != null) continue;
         if (dayN(n.day) - dayN(lastDay) !== 1) break; n.done = true; lastDay = n.day; }
       joined.push(Object.assign({}, it, {s: 0, e: 0, endDay: new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1)}));
@@ -288,11 +289,12 @@ function parseCAcal(rows){
       e.start = wall(Y, Mo, Dd, Math.floor(j.s / 60), j.s % 60, j.from);
       e.arr = wall(Y, Mo, Dd, Math.floor(j.e / 60), j.e % 60, j.to, plus); e.date = utcDay(e.start);
       takeRep(e); e.id = ev.length; ev.push(e); continue; }
-    if (/^Hotel$/i.test(j.name)){ const e2 = Object.assign(base, {kind: "hotel", mins: 0, cat: "lay"}); e2.id = ev.length; ev.push(e2); continue; }
+    const at = wall(Y, Mo, Dd, Math.floor(j.s / 60), j.s % 60, j.from || j.to || "DEL"); // when it starts (a day with no station: Indian time), as the Schedule Summary gives it
+    if (/^Hotel$/i.test(j.name)){ const e2 = Object.assign(base, {kind: "hotel", mins: 0, cat: "lay", start: at, date: utcDay(at)}); e2.id = ev.length; ev.push(e2); continue; }
     const offWord = /^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE)$/i.test(j.name) ? "Leave" : /SBY|STBY|STANDBY|RESERVE|^RES/i.test(j.name) ? "Standby" : OFFW.test(j.name) || /OFF$/i.test(j.name) ? "Off" : null;
-    if (offWord){ const o = Object.assign(base, offItem(offWord, offWord === "Off" && /^W-?OFF$/i.test(j.name) ? "" : j.name), {date: j.day, mins, time});
+    if (offWord){ const o = Object.assign(base, offItem(offWord, j.name), {date: j.day, mins, time, start: at});
       for (const x of offDays(o, j.s, mins, j.day)) ev.push(x); continue; }
-    if (j.s != null && mins > 0){ const g = Object.assign(base, {kind: "ground", mins, cat: "none"}); takeRep(g); g.id = ev.length; ev.push(g); continue; } // SIM_DUTY, classroom and other timed duties
+    if (j.s != null && mins > 0){ const g = Object.assign(base, {kind: "ground", name: "Ground (" + j.name + ")", mins, cat: "none", start: at, date: utcDay(at)}); takeRep(g); g.id = ev.length; ev.push(g); continue; } // SIM_DUTY, classroom and other timed duties
     unread.push(j.raw);
   }
   const b = Object.entries(bases).sort((a, c) => c[1] - a[1])[0]?.[0];
@@ -675,6 +677,8 @@ function mergeHistory(fresh){
   for (const e of fresh){ const o = prev.find(o => (o.fu || o.basisUser) && sameDuty(o, e)); // keep the pilot's ticks when the roster is imported again
     if (o){ if (o.fu) e.fu = o.fu; if (o.basisUser){ e.basisUser = true; e.basis = o.basis; } }
     if (e.kind === "flight" && !e.crew){ const c = prev.find(o => o.crew && sameDuty(o, e)); if (c) e.crew = c.crew; }
+    if ((e.kind === "flight" || e.kind === "ground") && !e.role && !(e.codes || []).length && !e.instr){ // the month calendar has no seat or training codes
+      const c = prev.find(o => (o.role || (o.codes || []).length || o.instr) && sameDuty(o, e)); if (c){ e.role = c.role || ""; e.codes = c.codes || []; e.instr = !!c.instr; e.trn = !!c.trn; } }
     if (e.kind === "flight" && !(e.ac && e.reg)){ const c = prev.find(o => (o.ac || o.reg) && sameDuty(o, e)); if (c){ e.ac = e.ac || c.ac; e.reg = e.reg || c.reg; } } } // crew from an earlier Schedule Summary
   const all = [...old, ...fresh].sort((a, b) => (a.start || a.date) - (b.start || b.date));
   saveHist(all);
@@ -703,7 +707,7 @@ function inRange(list = events){
 }
 const trgOn = () => !window.isTrainer || window.isTrainer(); // Training counts only for a Trainer
 function totals(list){
-  const s = {block:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
+  const s = {block:0, fly:0, sod:0, trg:0, lay:0, intl:0, sim:0, flights:0, fixedN:0};
   for (const e of list){
     if (e.kind === "stay"){
       if (e.f.lay) s.lay += e.intl ? Math.max(1, Math.ceil((e.mins - 75) / 1440)) : nightsIn(e);
@@ -713,6 +717,7 @@ function totals(list){
     if (e.f.lay) s.lay++;
     if (e.f.intl) s.intl += 1;
     for (const k of ["block", "sod", "trg"]) if (e.f[k] && (k !== "trg" || trgOn())) s[k] += paid(e);
+    if (e.kind === "flight" && e.f.block) s.fly += paid(e); // flying only, without simulator duties
     if (e.kind === "flight"){ s.flights++; if (e.fixed != null && e.basis === "fixed") s.fixedN++; }
     if (e.kind === "ground" && e.f.block) s.sim += e.mins; // simulator duties counted as block
   }
@@ -732,7 +737,7 @@ function basisCell(e){
   const opt = (b, label, m) => `<label class="chk basis"><input type="radio" name="basis-${e.id}" data-id="${e.id}" data-basis="${b}"${e.basis === b ? " checked" : ""}${m == null ? " disabled" : ""}>${label} ${m != null ? hm(m) : listedFor(e) != null ? "from " + fmtD(new Date(FB.from + "T00:00")) : "not listed"}</label>`;
   return `<div class="chks bases">${opt("actual", "Actual block", e.mins)}${opt("fixed", "Fixed block", e.fixed)}</div>`;
 }
-const totsHTML = s => [["Block hours", hm(s.block)], ["Sim hours", hm(s.sim)], ["SOD hours", hm(s.sod)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
+const totsHTML = s => [["Block hours", hm(s.block)], ["Flight hours", hm(s.fly)], ["Sim hours", hm(s.sim)]].concat(trgOn() ? [["Training hours", hm(s.trg)]] : [], [["SOD hours", hm(s.sod)], ["Layover nights", s.lay], ["International days", s.intl]]).concat(s.flights ? [["Flights on fixed block", `${s.fixedN} of ${s.flights}`]] : [])
     .map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
 function render(){
   const list = inRange();
@@ -758,10 +763,11 @@ function finish(lines, what){
     const src = what + (events.source ? " " + events.source : "") + (lines.length ? " pdf/text" : " ics");
     if (!events.length) R("Nothing recognised in the roster", {source: src, unread: lines.filter(l => /\d{1,2}:\d{2}/.test(l)).slice(0, 6)});
     else if (events.unread && events.unread.length) R("Some flight lines couldn't be read", {source: src, unread: events.unread, items: events.length});
-    if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "This is the month calendar view, which doesn't show flight times or which simulator duties you instructed. In Crew Access, download the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
-    if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF or calendar (.ics) file from Crew Access?"; render(); return; }
+    if (!events.length && /\bMonday\b[\s\S]*\bSunday\b/.test(lines.join("\n"))){ $("rmsg").textContent = "No duties could be read from this month calendar. In Crew Access, try the Schedule Summary PDF or the calendar (.ics) file instead."; render(); return; }
+    if (!events.length){ $("rmsg").textContent = what === "paste" ? "No flights, simulator duties or hotels were found in what you pasted. Open the Schedule Summary in Crew Access, select all of it, copy, and try again." : "No flights, simulator duties or hotels were found. Is this the Schedule Summary PDF, the month calendar PDF or the calendar (.ics) file from Crew Access?"; render(); return; }
     newRange();
     $("rmsg").textContent = `Found ${newCount()} items from ${fmtD(events.first || events[0].date)} to ${fmtD(events.last || events[events.length-1].date)}. Check what each one counts as, then tap the button.` + keptNote() +
+      (events.source === "cacal" ? " The month calendar doesn't show the crew, your seat or which duties you instructed. Any you had from an earlier Schedule Summary are kept; tick Training on any duty you instructed." : "") +
       (events.source === "airroster" ? " AirRoster doesn't show which duties you instructed: simulator duties are ticked as Training, so untick any you didn't instruct, and tick Training on any flight with training planned on it." : "");
   render(); diag();
 }
@@ -1126,7 +1132,7 @@ $("rv-clear").addEventListener("click", () => {
   view();
 });
 
-window.__roster = {loadCAE, parseCAE, parse, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
+window.__roster = {loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 
