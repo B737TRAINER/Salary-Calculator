@@ -736,7 +736,7 @@ dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
 :root{--k-fly:#0062d1;--k-fly-bg:rgba(0,98,209,.09);--k-early:#e0442c;--k-early-bg:rgba(255,69,58,.10);--k-red:#9b1c1c;--k-red-bg:rgba(155,28,28,.10);--k-dh:#6e6e73;--k-dh-bg:rgba(142,142,147,.14);--k-lay:#5856d6;--k-lay-bg:rgba(88,86,214,.11);--k-off:#248a3d;--k-off-bg:rgba(52,199,89,.13);--k-trg:#c25e00;--k-trg-bg:rgba(255,149,0,.13);--k-sby:#0e8a91;--k-sby-bg:rgba(48,176,199,.13)}
 :root[data-theme=dark]{--k-fly:#409cff;--k-fly-bg:rgba(64,156,255,.16);--k-early:#ff8a80;--k-early-bg:rgba(255,105,97,.16);--k-red:#ff6961;--k-red-bg:rgba(180,40,40,.30);--k-dh:#aeaeb2;--k-dh-bg:rgba(142,142,147,.20);--k-lay:#7d7aff;--k-lay-bg:rgba(125,122,255,.18);--k-off:#30d158;--k-off-bg:rgba(48,209,88,.15);--k-trg:#ff9f0a;--k-trg-bg:rgba(255,159,10,.16);--k-sby:#5ad8e6;--k-sby-bg:rgba(64,200,224,.15)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--k-fly:#409cff;--k-fly-bg:rgba(64,156,255,.16);--k-early:#ff8a80;--k-early-bg:rgba(255,105,97,.16);--k-red:#ff6961;--k-red-bg:rgba(180,40,40,.30);--k-dh:#aeaeb2;--k-dh-bg:rgba(142,142,147,.20);--k-lay:#7d7aff;--k-lay-bg:rgba(125,122,255,.18);--k-off:#30d158;--k-off-bg:rgba(48,209,88,.15);--k-trg:#ff9f0a;--k-trg-bg:rgba(255,159,10,.16);--k-sby:#5ad8e6;--k-sby-bg:rgba(64,200,224,.15)}}
-.h-glance{display:grid;gap:14px;margin-bottom:18px}
+.h-glance{display:grid;gap:14px;margin:14px 0 18px}
 .h-glance .card{margin:0}
 .nd-row{display:flex;align-items:center;gap:12px;margin-top:8px}
 .nd-tile{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex:none;color:#fff;background:var(--k-fly)}
@@ -797,9 +797,9 @@ dialog.lb-ed #lb-ed-undo{margin-top:8px;justify-content:center}
 .dd-card .dd-row:first-child,.dd-head+.dd-row{border-top:0}
 button.dd-row{cursor:pointer}
 .dd-row .chev{align-self:center}
-.dd-ic{display:grid;place-items:center;color:var(--k-sby)}
+.dd-ic{display:grid;place-items:center;color:var(--text2)}
 .dd-ic .gl-ic{width:22px;height:22px}
-.dd-bar{background:var(--k-sby)}
+.dd-bar{background:var(--text3)}
 .dd-main{display:flex;flex-direction:column;padding:10px 0;min-width:0}
 .dd-t{font-size:1rem}
 .dd-t small{font-weight:500;color:var(--text3);font-size:.75rem;margin-left:4px}
