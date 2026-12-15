@@ -11,7 +11,7 @@ const endOf = e => e.arr || (e.start && e.mins ? new Date(+e.start + e.mins * 6e
 const isDH = e => /^DH/.test(e.role || "");
 const codes = e => String(e.route || "").split(/[–-]/).filter(Boolean);
 const gname = e => String(e.name || "").replace(/^Ground \((.*)\)$/, "$1");
-const gshort = e => { const n = gname(e) + " " + (e.codes || []).join(" "); return /SIM|FFS/i.test(n) ? "SIM" : "TRG"; };
+const gshort = e => { const n = gname(e) + " " + (e.codes || []).join(" "); return /SIM|FFS|FBS|LOFT|LPC|OPC|LOE/i.test(n) ? "SIM" : "TRG"; };
 const offWord = e => /^Standby/.test(e.name) ? "sby" : /^Leave/.test(e.name) ? "leave" : "off";
 // Icons in CrewVault's own line style
 const I = {
@@ -49,7 +49,9 @@ function dayInfo(list){
 }
 const blockOf = e => e.kind === "flight" && e.f && e.f.block ? (e.basis === "fixed" && e.fixed != null ? e.fixed : e.mins || 0) : 0;
 // The weekly column adds simulator time (not simulator briefings) to the flying block hours.
-const weekOf = e => blockOf(e) || (e.kind === "ground" && gshort(e) === "SIM" && !/BRFG|BRIEF/i.test(e.name) ? e.mins || 0 : 0);
+const simMins = e => e.mins || (e.start && endOf(e) ? Math.round((endOf(e) - e.start) / 6e4) : 0);
+const isSim = e => e.kind === "ground" && !/BRFG|BRIEF/i.test(e.name) && (gshort(e) === "SIM" || !!(e.f && e.f.block));
+const weekOf = e => blockOf(e) || (isSim(e) ? simMins(e) : 0);
 
 // One day: the date, an icon for what it is, the station, and a bar under it for a duty day.
 // The bar joins the next day when the trip carries on (a layover, or a duty that ends after midnight).
@@ -59,7 +61,7 @@ function cellHTML(d, o, stn, joinL, joinR, today){
   if (k === "fly") ic = ico(o.t === "dh" ? "dh" : "fly", "t-" + o.t);
   else if (k === "trg" || k === "off" || k === "sby" || k === "leave") ic = ico(k);
   const tone = k === "fly" ? "t-" + o.t : "k-" + k, duty = k === "fly" || k === "trg" || k === "sby";
-  const lab = k === "trg" ? o.label : k === "sby" ? "SBY" : k === "leave" ? "LEAVE" : "";
+  const lab = k === "trg" ? o.label : k === "sby" ? "SBY" : k === "leave" ? "LEAVE" : k === "off" ? "OFF" : "";
   return `<button type="button" class="gl-d ${tone}${+d === +today ? " today" : ""}" data-day="${+d}" aria-label="${esc(d.toLocaleDateString("en-IN", {weekday: "long", day: "numeric", month: "long"}))}">` +
     `<b class="gl-n">${d.getDate()}</b><span class="gl-icw">${ic}</span>` +
     (k === "fly" ? `<span class="gl-route">${o.chain.map(esc).join("<wbr>–")}</span>` : `<span class="gl-stn">${esc(stn || "")}</span><span class="gl-lab">${lab}</span>`) +
