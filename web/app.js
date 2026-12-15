@@ -82,7 +82,7 @@ function dialog({title, text = "", input = null, buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","settings"];
+const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","docs","settings"];
 const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
@@ -93,7 +93,7 @@ function route(){
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav.split(" ").includes(v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (v === "calc" || v === "breakdown") for (const a of qa('[data-nav="calc breakdown"]')) a.href = "#" + v; // the Salary tab opens the side used last
-  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",settings:"set"}[v]}`).textContent + " · CrewVault Test";
+  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",docs:"docs",settings:"set"}[v]}`).textContent + " · CrewVault Test";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);
@@ -566,7 +566,7 @@ $("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });
 $("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ updHidden = true; showUpdate(); } });
 $("ver-check").addEventListener("click", () => checkUpdate(true));
 
-window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor}; // for testing
+window.__app = {vals: () => vals, rank: () => rank, sub: () => sub, calcFor, dialog}; // for testing
 
 // Moving to a new home-screen icon. iPhone keeps the name and icon a home-screen app had when it was
 // added, and each icon has its own storage, so the data is copied from the old icon and pasted into the new one.
