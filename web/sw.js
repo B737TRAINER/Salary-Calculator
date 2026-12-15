@@ -1,9 +1,9 @@
-const V='crewvault-test-58';
-const NAME='Test build 58';
+const V='crewvault-test-59';
+const NAME='Test build 59';
 const FILES=['./',"./app.css","./cv-icon-180.png","./family.webmanifest","./friends.js","./app.js","./glance.js","./share.js","./cv-icon-maskable-512.png","./cv-icon-512.png","./routes.css","./report.js","./index.html","./profile.js","./festive.css","./build.json","./routes-data.js","./account.js","./contract.js","./crewconnect.js","./festive.js","./engine.js","./logbook.js","./fdtl.js","./lib/pdf.min.js","./lib/firebase/NOTICE.txt","./lib/firebase/firebase-app-compat.js","./lib/firebase/firebase-auth-compat.js","./lib/qrcode.js","./lib/pdf.worker.min.js","./roster.js","./fixedblock.js","./routes.js","./move.js","./family.html","./manifest.webmanifest","./annexure.js","./cv-icon-192.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));});
 self.addEventListener('message',e=>{const d=e.data||{};
-  if(d.type==='version'&&e.ports[0])e.ports[0].postMessage(58);
+  if(d.type==='version'&&e.ports[0])e.ports[0].postMessage(59);
   if(d.type==='name'&&e.ports[0])e.ports[0].postMessage(NAME);
   if(d.type==='update')self.skipWaiting();
 });
