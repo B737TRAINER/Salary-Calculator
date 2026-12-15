@@ -822,7 +822,7 @@ async function sync(){
   if (!link){ // the link is saved in Settings
     $("imp-close").click(); location.hash = "settings";
     setTimeout(() => { $("set-link").open = true; $("set-link").scrollIntoView({block: "start", behavior: "smooth"}); $("rlink").focus({preventScroll: true}); }, 350);
-    if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import roster."); return; }
+    if (window.toast) toast("Save your calendar link here first, then tap Update from calendar on Import Roster."); return; }
   $("rmsg").textContent = "Fetching your roster…";
   let text;
   try {
@@ -954,6 +954,8 @@ const two = n => String(n).padStart(2, "0"), clock = d => `${two(d.getHours())}:
 function saved(){
   let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined, rep: o.rep ? new Date(o.rep) : undefined, rel: o.rel ? new Date(o.rel) : undefined}));
+  // Duties saved by an earlier reader of the month calendar PDF had no start: take it from their time ("23:00–03:00 +1")
+  for (const o of a) if (!o.start && o.kind === "ground" && /^\d{1,2}:\d{2}/.test(o.time || "")){ const [h, m] = o.time.split(/[:–-]/).map(Number); o.start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), h, m); }
   return a.length ? rules(a) : a; // ticks and fixed block as on the import screen
 }
 let rvAll = [];
