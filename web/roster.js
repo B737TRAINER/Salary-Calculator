@@ -955,7 +955,7 @@ function saved(){
   let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined, rep: o.rep ? new Date(o.rep) : undefined, rel: o.rel ? new Date(o.rel) : undefined}));
   // Duties saved by an earlier reader of the month calendar PDF had no start: take it from their time ("23:00–03:00 +1")
-  for (const o of a) if (!o.start && o.kind === "ground" && /^\d{1,2}:\d{2}/.test(o.time || "")){ const [h, m] = o.time.split(/[:–-]/).map(Number); o.start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), h, m); }
+  for (const o of a) if (!o.start && (o.kind === "ground" || (o.kind === "off" && o.mins > 0)) && /^\d{1,2}:\d{2}/.test(o.time || "")){ const [h, m] = o.time.split(/[:–-]/).map(Number); o.start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), h, m); }
   return a.length ? rules(a) : a; // ticks and fixed block as on the import screen
 }
 let rvAll = [];
@@ -1013,10 +1013,17 @@ const utc = d => `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
 function flightDetail(e){
   const fd = $("fd"), row = (k, v) => v ? `<div class="fd-row"><span>${esc(k)}</span><b>${v}</b></div>` : "";
   const dh = /^DH/.test(e.role || ""), arr = e.arr || (e.start ? new Date(+e.start + e.mins * 60000) : null);
-  $("fd-t").textContent = `${e.name} ${e.route}`;
+  const fl = e.kind === "flight", gnm = String(e.name || "").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " ");
+  $("fd-t").textContent = fl ? `${e.name} ${e.route}` : e.kind === "ground" ? `${gnm}${e.stn ? " " + e.stn : ""}` : e.kind === "stay" ? `Layover ${e.stn || ""}` : e.name;
   let h = row("Date", esc(dayOf(e).toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"})));
-  if (e.start && arr){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
-  h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row("Block time", hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
+  if (e.rep) h += row("Report", `${clock(e.rep)}${e.stn || (e.route || "").split("–")[0] ? " · " + esc(e.stn || (e.route || "").split("–")[0]) : ""}`);
+  const dt = d => esc(d.toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false}));
+  if (e.kind === "off" && e.start && e.mins){ h += row("From", dt(e.start)) + row("Until", dt(new Date(+e.start + e.mins * 6e4))); }
+  else if (e.start && arr && e.mins){ h += row("Local time", `${clock(e.start)} – ${clock(arr)}`) + row("UTC", `${utc(e.start)} – ${utc(arr)}`); }
+  if (e.rel) h += row("Release", clock(e.rel));
+  if (e.kind === "ground" && e.stn) h += row("Station", esc(e.stn));
+  if (e.kind === "stay" && e.dep) h += row("Until", dt(e.dep));
+  h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row(fl ? "Block time" : e.kind === "ground" ? "Duration" : "", e.kind === "off" || e.kind === "stay" ? "" : hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   // Crew Access lists "LAST, FIRST": show "First Last"
   const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
