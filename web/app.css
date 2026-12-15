@@ -820,3 +820,4 @@ button.dd-row{cursor:pointer}
 .r-lay .dd-ic{color:var(--k-lay)}.r-lay .dd-bar{background:var(--k-lay)}
 .r-off .dd-ic,.r-leave .dd-ic{color:var(--k-off)}.r-off .dd-bar,.r-leave .dd-bar{background:var(--k-off)}
 .dd-note,.dd-none{margin:0 4px}
+.cvt-rk-sel{display:block;width:100%;margin:0 0 14px;padding:12px 14px;border:0;border-radius:12px;background:var(--fill);color:var(--text);font:inherit;font-size:1rem}

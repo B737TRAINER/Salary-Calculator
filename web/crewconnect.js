@@ -601,7 +601,6 @@ function ask(title, text, opts, done){
   document.body.appendChild(d); d.showModal();
 }
 // Then a photo (or PDF) of the salary contract, read on the phone by the annexure reader, as on the Calculator page.
-const CON_RANKS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 function onboard(){
   try { if (localStorage.getItem("cvt-onboarded")) return; } catch(e){}
   if (/[?&](restore|add|moved)=1/.test(location.search)) return; // moving from the old address: the restored data brings these answers
@@ -614,6 +613,9 @@ function onboard(){
     location.hash = "#calc";
     mark("Reading happens on this phone. Check each pay item on the Calculator page when it's done.");
   };
+  const ownContract = () => ask("Upload your salary contract", "Take clear, straight photos of your salary annexure (several pages at once is fine), or choose its PDF. It is read on this phone: the picture is not uploaded or saved. CrewVault then fills in your pay items for you to check.",
+      [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
+        if (v === "pick"){ if (builtIn() && C.setOwn) C.setOwn(true); pick(); } else mark("All set. Add your contract any time on the Calculator page."); });
   const contract = rankName => {
     if (builtIn()){
       const al = airline() === "ai" ? "Air India" : "Air India Express";
@@ -627,25 +629,29 @@ function onboard(){
       [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
         if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
   };
+  // The rank, from one grouped list: "Choose your rank", Pilots, then Cabin crew where the airline has them.
+  const pickRank = done => {
+    const RK = window.__ranks, a = airline();
+    const d = document.createElement("dialog"); d.className = "al-dlg cvt-ask cvt-rank";
+    d.innerHTML = `<h2>What's your rank?</h2><p></p><select id="cvt-rk" class="cvt-rk-sel" aria-label="Rank">${RK.options(a, "")}</select><div class="al-btns"><button type="button" id="cvt-rk-go" disabled>Continue</button></div>`;
+    d.querySelector("p").textContent = builtIn() ? "Pilots: CrewVault uses it for your pay rates. You can change it later in Settings." : "You can change it later in Settings.";
+    const sel = d.querySelector("select"), btn = d.querySelector("#cvt-rk-go");
+    sel.addEventListener("change", () => { btn.disabled = !sel.value; });
+    btn.addEventListener("click", () => { if (!sel.value) return; const v = sel.value; d.close(); d.remove(); RK.apply(a, v); done(v); });
+    d.addEventListener("cancel", e => e.preventDefault()); // an answer is needed
+    document.body.appendChild(d); d.showModal();
+  };
   const go = () => {
     if (window.__cvRestoring) return; // restoring from the old address instead
-    if (!builtIn()){ // Akasa, IndiGo, Others: pay comes from My contract; the rank is kept for reference
-      ask("What's your rank?", "You can change it later in Settings.", CON_RANKS.map(([v, label]) => ({label, v})), k => {
-        try { localStorage.setItem("cvt-con-rank", k); } catch(e){}
-        contract((CON_RANKS.find(r => r[0] === k) || [])[1]); });
-      return;
-    }
-    const R = (window.Engine && window.Engine.RANKS) || {};
-    const ranks = Object.keys(R).filter(k => !R[k].soon);
-    if (!ranks.length){ contract(); return; }
-    ask("What's your rank?", "CrewVault uses it for your pay rates. You can change it later in Settings.", ranks.map(k => ({label: R[k].name, v: k})), k => {
-      const rb = document.querySelector(`#ranks .rank[data-k="${k}"]`); if (rb) rb.click();
-      try { localStorage.setItem("aix-rank", k); } catch(e){}
-      if (!R[k].trainer){ contract(R[k].name); return; }
+    if (!window.__ranks){ contract(); return; }
+    pickRank(v => {
+      const RK = window.__ranks, R = (window.Engine && window.Engine.RANKS) || {}, name = RK.name(airline(), v);
+      if (RK.isCabin(v)){ ownContract(); return; } // cabin crew pay isn't built in: from their own contract
+      if (!builtIn() || !R[v] || !R[v].trainer){ contract(name); return; }
       ask("Line Captain or Trainer?", "Trainer covers TRI, TRE, LTC and DE. It adds training hours (simulator duties and training flights are ticked as Training by themselves) and your monthly trainer allowance.",
-        [{label: "Line Captain", v: "line"}, {label: "Trainer (TRI, TRE, LTC, DE)", v: "trainer"}], v => {
-          const sb = document.querySelector(`#sub button[data-sub="${v}"]`); if (sb) sb.click();
-          try { localStorage.setItem("aix-sc-sub", v); } catch(e){} contract(R[k].name); });
+        [{label: "Line Captain", v: "line"}, {label: "Trainer (TRI, TRE, LTC, DE)", v: "trainer"}], s2 => {
+          const sb = document.querySelector(`#sub button[data-sub="${s2}"]`); if (sb) sb.click();
+          try { localStorage.setItem("aix-sc-sub", s2); } catch(e){} contract(name); });
     });
   };
   const al = $("al-dlg");
