@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "74"; // the build number, filled in when the app is built
+const BUILD = "75"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -492,16 +492,19 @@ function syncScript(){
   return "(function(){try{(" + body.toString().replace("__B__", BUILD).replace("__READER__", pageReader.toString()) + ")();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:" + JSON.stringify(BUILD) + "}));}})();";
 }
 // The shortcut fetches this (crewvault.pages.dev/crewvault-test/cvsync.js, made from syncScript when the web copy is built)
-// and runs it as: var CVK = "<the pilot's sync code>"; <this file>. It reads Crew Access like syncScript, then encrypts the result
+// and runs it as: var CVK = "<sync code taken from the clipboard, or empty>"; <this file>. It reads Crew Access like syncScript, then encrypts the result
 // on the phone with the sync code (AES-GCM) before the shortcut sends it to the relay, which can't read it.
 function syncFile(){
   const wrap = function(){
     var real = completion, te = new TextEncoder();
     var b64 = function(u8){ var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
     var hex = function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); };
+    var ok = function(c){ return /^cvs1-[A-Za-z0-9_-]{20,}$/.test(c); }, SK = "crewvault-sync-code";
     var code = typeof CVK === "string" ? CVK.trim() : "";
+    // The shortcut passes the code from the clipboard; it is remembered in Safari for this Crew Access site, so later runs need no clipboard.
+    try { if (ok(code)) localStorage.setItem(SK, code); else code = localStorage.getItem(SK) || ""; } catch(e){}
     var lock = function(text){
-      if (!/^cvs1-[A-Za-z0-9_-]{20,}$/.test(code)){ real("CVSYNC-NOCODE"); return; }
+      if (!ok(code)){ real("CVSYNC-NOCODE"); return; }
       var iv = crypto.getRandomValues(new Uint8Array(12));
       crypto.subtle.digest("SHA-256", te.encode("cvsync-key:" + code))
         .then(function(k){ return crypto.subtle.importKey("raw", k, "AES-GCM", false, ["encrypt"]); })
@@ -516,7 +519,7 @@ function syncFile(){
 }
 window.__cvSyncFile = syncFile;
 // The pilot's sync code: made on this phone, kept on this phone, put into the shortcut when it is added.
-const SHORTCUT_URL = "https://www.icloud.com/shortcuts/24de46e568944b72876133fd2d36eaa1", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
+const SHORTCUT_URL = "https://www.icloud.com/shortcuts/b939a4804c91461c9ff611d71c5640f6", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
 const SYNC_KEY = "cvt-sync-code";
 const te = new TextEncoder(), sha = t => crypto.subtle.digest("SHA-256", te.encode(t));
 function syncCode(){
@@ -598,7 +601,7 @@ function addWeb(){
   $("cvt-copy").addEventListener("click", () => copy($("cvt-log").textContent, () => { if (window.toast) toast("Details copied. Paste them in your message to the developer."); }));
   const take = (text, auto) => {
     text = String(text || "").trim();
-    if (/^CVSYNC-NOCODE/.test(text)){ msg("Your CrewVault Sync shortcut has no sync code. Tap Sync code and other ways → Set up the shortcut again."); return; }
+    if (/^CVSYNC-NOCODE/.test(text)){ msg("CrewVault Sync didn't get your sync code. Tap Open Crew Access in Safari here (it hands the shortcut your code), then run CrewVault Sync again."); return; }
     if (/__cvReadCAE|cordova_iab/.test(text) && !/^CVCAE1:/.test(text)){ msg("The clipboard holds the sync script itself, not your roster. In Shortcuts, the script must be inside a \"Run JavaScript on Web Page\" action (not a Text action), followed by \"Copy to Clipboard\". Then run CrewVault Sync from Safari's Share button while your Crew Access roster is open."); return; }
     if (!/^CVCAE1:/.test(text)){ msg(text ? "The clipboard doesn't hold a Crew Access sync. Run CrewVault Sync from Safari's Share button on your Crew Access roster first, then tap Paste again." : "The clipboard is empty. Run CrewVault Sync from Safari's Share button on your Crew Access roster first."); return; }
     let o; try { o = JSON.parse(text.slice(7)); } catch(e){ msg("The sync was cut short. Run CrewVault Sync again, then tap Paste."); return; }

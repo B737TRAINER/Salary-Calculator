@@ -1,11 +1,14 @@
-// CrewVault Sync (build 74): reads your Crew Access roster in Safari and locks it with your sync code.
+// CrewVault Sync (build 75): reads your Crew Access roster in Safari and locks it with your sync code.
 (function(){
     var real = completion, te = new TextEncoder();
     var b64 = function(u8){ var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
     var hex = function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); };
+    var ok = function(c){ return /^cvs1-[A-Za-z0-9_-]{20,}$/.test(c); }, SK = "crewvault-sync-code";
     var code = typeof CVK === "string" ? CVK.trim() : "";
+    // The shortcut passes the code from the clipboard; it is remembered in Safari for this Crew Access site, so later runs need no clipboard.
+    try { if (ok(code)) localStorage.setItem(SK, code); else code = localStorage.getItem(SK) || ""; } catch(e){}
     var lock = function(text){
-      if (!/^cvs1-[A-Za-z0-9_-]{20,}$/.test(code)){ real("CVSYNC-NOCODE"); return; }
+      if (!ok(code)){ real("CVSYNC-NOCODE"); return; }
       var iv = crypto.getRandomValues(new Uint8Array(12));
       crypto.subtle.digest("SHA-256", te.encode("cvsync-key:" + code))
         .then(function(k){ return crypto.subtle.importKey("raw", k, "AES-GCM", false, ["encrypt"]); })
@@ -14,7 +17,7 @@
         .catch(function(e){ real("CVSYNC-ERR " + ((e && e.message) || e)); });
     };
     (function(completion){ (function(){try{(function(){
-    var K = 'cvSyncState', B = '74';
+    var K = 'cvSyncState', B = '75';
     function give(o){ o.b = B; completion('CVCAE1:' + JSON.stringify(o)); }
     if (!/(^|\.)flightservices\.cae\.com$/i.test(location.hostname) || document.querySelector('input[type=password]')){
       give({err: 'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'}); return; }
@@ -174,5 +177,5 @@
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
 })(); window.__cvReadCAE();
-  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"74"}));}})(); })(lock);
+  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"75"}));}})(); })(lock);
   })();
