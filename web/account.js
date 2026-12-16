@@ -196,7 +196,7 @@ async function firstSync(isNew){
 async function addFamily(){
   if ((st.family || []).length >= MAX_FAMILY) return toast(`You can share with up to ${MAX_FAMILY} family members.`);
   if (!get("cv-name")){
-    const n = await dlg({title: "Your name for family", text: "Shown at the top of your roster on their phone, for example Capt Rahul.", input: "", buttons: [{label: "Cancel", value: null}, {label: "Next", value: "input", cls: "pri"}]});
+    const n = await dlg({title: "Your name for family", text: "Shown at the top of your roster on their phone, for example Capt John Doe.", input: "", placeholder: "Capt John Doe", buttons: [{label: "Cancel", value: null}, {label: "Next", value: "input", cls: "pri"}]});
     if (!n) return; set("cv-name", n.slice(0, 40));
   }
   const label = await dlg({title: "Add a family member", text: "Who is it for? Only you see this, so you know who has access (for example Mom).", input: "", buttons: [{label: "Cancel", value: null}, {label: "Add", value: "input", cls: "pri"}]});
@@ -300,7 +300,7 @@ function render(){
   $("acct-now-btn").onclick = () => push().then(() => toast(st.err ? st.err : "Backed up."));
   if ($("acct-add")) $("acct-add").onclick = addFamily;
   qa("[data-rm]", box).forEach(b => b.onclick = () => removeFamily(b.dataset.rm));
-  if ($("acct-name")) $("acct-name").onclick = async () => { const n = await dlg({title: "Your name for family", input: get("cv-name") || "", buttons: [{label: "Cancel", value: null}, {label: "Save", value: "input", cls: "pri"}]}); if (n){ set("cv-name", n.slice(0, 40)); render(); } };
+  if ($("acct-name")) $("acct-name").onclick = async () => { const n = await dlg({title: "Your name for family", input: get("cv-name") || "", placeholder: "Capt John Doe", buttons: [{label: "Cancel", value: null}, {label: "Save", value: "input", cls: "pri"}]}); if (n){ set("cv-name", n.slice(0, 40)); render(); } };
   $("acct-out").onclick = async () => {
     const ok = await dlg({title: "Sign out of this phone?", text: "Your data stays on this phone, but changes are no longer backed up. Family members still see your roster as it was.", buttons: [{label: "Cancel", value: null}, {label: "Sign out", value: true, cls: "pri"}]});
     if (!ok) return; if (st.dirty) await push(); try { await api("POST", "/acct/signout", {}); } catch(e){} signedOut("Signed out.");
@@ -328,7 +328,7 @@ async function phoneForm(box){
     box.innerHTML = `
       <h3 class="acct-h">Your details</h3>
       <div class="list fields">
-        <div class="field"><label for="pf-name">Name</label><div class="ctl"><input id="pf-name" type="text" autocomplete="name" placeholder="As on your roster" value="${esc(f.name != null ? f.name : defaultName())}"></div></div>
+        <div class="field"><label for="pf-name">Name</label><div class="ctl"><input id="pf-name" type="text" autocomplete="name" placeholder="Capt John Doe" value="${esc(f.name != null ? f.name : defaultName())}"></div></div>
         <div class="field"><label for="pf-num">Mobile</label><div class="ctl"><input id="pf-num" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" value="${esc(f.phone || "")}"></div></div>
       </div>
       ${cfg.consent ? `<label class="pf-consent"><input type="checkbox" id="pf-ok"${f.ok ? " checked" : ""}><span>${esc(cfg.consent.text)}</span></label>` : ""}

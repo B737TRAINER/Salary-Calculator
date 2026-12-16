@@ -91,7 +91,7 @@ function profileForm(box){
   const p = data.profile || {}, al = p.airline || AIRLINES[get("aix-airline")] || "", role = p.role || RANK_ROLE[get("aix-rank")] || "";
   box.innerHTML = `<p class="foot top">How other pilots see you on CrewVault. Only your name, role and airline are shown, never your email.</p>
     <div class="list fields">
-      <div class="field"><label for="fp-name">Name</label><div class="ctl"><input id="fp-name" autocomplete="name" placeholder="As pilots know you" value="${esc(p.name || "")}"></div></div>
+      <div class="field"><label for="fp-name">Name</label><div class="ctl"><input id="fp-name" autocomplete="name" placeholder="Capt John Doe" value="${esc(p.name || "")}"></div></div>
       <div class="field"><label for="fp-al">Airline</label><div class="ctl"><input id="fp-al" list="fp-als" placeholder="Airline" value="${esc(al)}"><datalist id="fp-als">${Object.values(AIRLINES).filter(Boolean).map(a => `<option value="${esc(a)}">`).join("")}</datalist></div></div>
       <div class="field"><label for="fp-role">Role</label><div class="ctl"><select id="fp-role" class="pf-sel">${ROLES.map(r => `<option${r === role ? " selected" : ""}>${r}</option>`).join("")}</select></div></div>
     </div>

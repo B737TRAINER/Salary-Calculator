@@ -68,10 +68,10 @@ function toast(msg, action){
 }
 window.toast = toast;
 window.__cvDialog = o => dialog(o); // used by account.js
-function dialog({title, text = "", input = null, buttons}){
+function dialog({title, text = "", input = null, placeholder = "", buttons}){
   return new Promise(res => {
     const d = $("dlg"); $("dlg-t").textContent = title; $("dlg-p").textContent = text;
-    const inp = $("dlg-in"); inp.hidden = input == null; inp.value = input ?? "";
+    const inp = $("dlg-in"); inp.hidden = input == null; inp.value = input ?? ""; inp.placeholder = placeholder;
     $("dlg-btns").innerHTML = buttons.map((b, i) => `<button type="button" data-i="${i}" class="${b.cls || ""}">${esc(b.label)}</button>`).join("");
     const done = v => { d.close(); res(v); };
     qa("button", $("dlg-btns")).forEach(b => b.onclick = () => { const x = buttons[+b.dataset.i]; done(x.value === "input" ? inp.value.trim() : x.value); });
@@ -507,7 +507,7 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const TEST_BUILD = "70"; // the test build number, filled in when the app is built (Android build and web copy)
+const TEST_BUILD = "71"; // the test build number, filled in when the app is built (Android build and web copy)
 // The test build number is the version: the web copy's sw.js reports the same number, so every new build is offered as an update.
 const APP_VERSION = /^\d+$/.test(TEST_BUILD) ? +TEST_BUILD : 0;
 const VERSION_NAME = "Test build " + (/^\d+$/.test(TEST_BUILD) ? TEST_BUILD : "dev"); // the same name as the banner and the web copy's sw.js
