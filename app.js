@@ -507,8 +507,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 60; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v56"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 61; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v57"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
@@ -561,21 +561,26 @@ if ("serviceWorker" in navigator){
 // Opening the app online already loads the newest files, so an update is usually in place before the check above runs.
 // Tell the pilot once, the first time a new version opens. (A first install is not an update: nothing is shown.)
 const WHATS_NEW = ""; // one short line about this release, or "" for none
+// This release's news, for iPhone pilots on Crew Access airlines (the sync works through Apple's Shortcuts app).
+const NEWS = (() => { const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let air = ""; try { air = localStorage.getItem("aix-airline") || ""; } catch(e){} // contract.js loads after this file
+  return ios && air !== "indigo" ? {title: "Auto Roster Sync Is Now Live", text: "Your Crew Access roster, with training and the pilots on each flight, can now come into CrewVault by itself. Set it up once in about a minute.", go: "Set Up Now"} : null; })();
 let justUpdated = false;
 (() => { const k = "cv-last-ver"; let last = null; try { last = localStorage.getItem(k); localStorage.setItem(k, VERSION_NAME); } catch(e){}
   let used = false; try { used = !!(localStorage.getItem("cv-profile") || localStorage.getItem("aix-rank")); } catch(e){}
   if (last === VERSION_NAME || (!last && !used)) return; // same version, or a new install
   justUpdated = true;
-  $("upd-t").textContent = "CrewVault Updated"; $("upd-v").textContent = VERSION_NAME;
-  $("upd-m").textContent = "You now have the latest version." + (WHATS_NEW ? " " + WHATS_NEW : "");
-  $("upd-go").textContent = "OK"; $("upd-x").hidden = true; $("upd").hidden = false;
+  $("upd-t").textContent = NEWS ? NEWS.title : "CrewVault Updated"; $("upd-v").textContent = VERSION_NAME;
+  $("upd-m").textContent = NEWS ? NEWS.text : "You now have the latest version." + (WHATS_NEW ? " " + WHATS_NEW : "");
+  $("upd-go").textContent = NEWS ? NEWS.go : "OK"; $("upd-x").hidden = !NEWS; $("upd").hidden = false;
   setTimeout(() => $("upd").querySelector(".upd-card").focus(), 50); })();
 function closeUpdated(){ justUpdated = false; $("upd").hidden = true; $("upd-t").textContent = "Update Available"; $("upd-m").textContent = "A new version of CrewVault is ready. Update to continue.";
   $("upd-go").textContent = "Update"; $("upd-x").hidden = false; showUpdate(); }
-$("upd-go").addEventListener("click", e => { if (justUpdated){ e.stopImmediatePropagation(); closeUpdated(); } });
+$("upd-go").addEventListener("click", e => { if (justUpdated){ e.stopImmediatePropagation(); const news = NEWS && $("upd-go").textContent === NEWS.go; closeUpdated();
+  if (news) setTimeout(() => { const o = document.querySelector("[data-open-import]"); if (o) o.click(); setTimeout(() => { const c = $("cvt-card"); if (c) c.scrollIntoView({block: "start"}); }, 400); }, 100); } });
 $("upd-go").addEventListener("click", applyUpdate);
 $("ver-go").addEventListener("click", applyUpdate);
-$("upd-x").addEventListener("click", () => { updHidden = true; showUpdate(); });
+$("upd-x").addEventListener("click", e => { if (justUpdated){ e.stopImmediatePropagation(); closeUpdated(); return; } updHidden = true; showUpdate(); });
 $("upd").addEventListener("keydown", e => { if (e.key === "Escape"){ if (justUpdated) closeUpdated(); else { updHidden = true; showUpdate(); } } });
 $("ver-check").addEventListener("click", () => checkUpdate(true));
 
