@@ -951,3 +951,6 @@ input.sw:checked::after{transform:translateX(20px)}
 .acct-soon .soon-tag.sm{display:inline-block}
 .soon-card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin:10px 0 4px}
 .soon-card p{margin:10px 0 0;color:var(--text2);font-size:.92rem}
+/* Settings: rows show › like the FAQ row; it turns down when the row opens */
+#v-settings .disclosure>summary::after{transform:rotate(-45deg);margin-right:4px}
+#v-settings .disclosure[open]>summary::after{transform:rotate(45deg) translateY(-2px)}
