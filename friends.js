@@ -65,6 +65,12 @@ const byDay = list => { const m = new Map(); for (const e of list){ const k = du
 function render(){
   const box = $("fr-main"); if (!box) return;
   $("fr-add").hidden = $("fr-req").hidden = !signedIn() || !(data && data.profile);
+  if (!signedIn() && acct() && acct().soon && acct().soon()){
+    box.innerHTML = `<div class="card fr-empty"><svg aria-hidden="true"><use href="#i-friends"/></svg><h2>See your friends' rosters</h2>
+      <p>Add friends and see each other's flights, days off and layovers for this month, and when your rosters change.</p>
+      <span class="soon-tag">Coming soon</span></div>`;
+    return;
+  }
   if (!signedIn()){
     box.innerHTML = `<div class="card fr-empty"><svg aria-hidden="true"><use href="#i-friends"/></svg><h2>See your friends' rosters</h2>
       <p>Sign in to CrewVault to add friends. You'll see each other's flights, days off and layovers for this month, and when your rosters change.</p>
@@ -271,5 +277,6 @@ function start(){
   render();
 }
 window.__cvFriends = {refresh, state: () => ({mode, data, rosters})};
+document.addEventListener("cv-acct-soon", () => render());
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
