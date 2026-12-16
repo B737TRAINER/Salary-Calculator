@@ -267,12 +267,16 @@ async function sync(req, env, path, origin) {
   if (!env.SYNCBOX) return new Response("No storage", { status: 500, headers: c });
   const slot = id => env.SYNCBOX.get(env.SYNCBOX.idFromName(id));
   if (req.method === "POST" && path === "/sync") {
-    const ip = await hash(req.headers.get("CF-Connecting-IP") || "?");
+    // Sent through crewvault.pages.dev/sync (functions/sync.js): limit by the pilot's own address, which the site passes on,
+    // and cap everything that comes that way, as the passed-on address can't be checked.
+    const fwd = req.headers.get("X-CV-Client-IP");
+    if (fwd && await seen("sync/fwd", 3600, 5000)) return new Response("Too many syncs: try again in an hour.", { status: 429 });
+    const ip = await hash(fwd || req.headers.get("CF-Connecting-IP") || "?");
     if (await seen("sync/" + ip, 3600, 60)) return new Response("Too many syncs: try again in an hour.", { status: 429 });
     const body = (await req.text()).trim();
     if (body.length > 3000000) return new Response("Too large", { status: 413 });
     const m = SYNC_RE.exec(body);
-    if (!m) return new Response(/^CVSYNC-NOCODE/.test(body) ? "No sync code: add CrewVault Sync again from CrewVault (Set up iPhone sync)." : "Not a CrewVault sync", { status: 400 });
+    if (!m) return new Response(/^CVSYNC-NOCODE/.test(body) ? "No sync code: open CrewVault, tap Open Crew Access in Safari, then run CrewVault Sync again." : "Not a CrewVault sync", { status: 400 });
     await slot(m[1]).fetch("https://sync/put", { method: "POST", body });
     return new Response("Sent to CrewVault", { status: 200, headers: { "Content-Type": "text/plain" } });
   }
