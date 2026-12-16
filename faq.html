@@ -22,6 +22,7 @@ ol{padding-left:22px;margin:6px 0 14px}li{margin:4px 0}
 figure{margin:0;flex:0 0 220px;scroll-snap-align:start}
 figure img{width:220px;border-radius:18px;border:1px solid var(--line);display:block;background:#fff}
 figure.wide{flex-basis:420px}figure.wide img{width:420px;border-radius:8px}
+.vshots figure{margin:0 0 16px;max-width:420px}.vshots img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}.vshots figure.tall{max-width:300px}
 figcaption{font-size:13px;color:var(--mute);margin-top:6px}
 figcaption b{color:var(--acc)}
 .note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
@@ -34,6 +35,7 @@ figcaption b{color:var(--acc)}
 <p class="lede">Every feature, step by step, with pictures. All screenshots use made-up sample data. Tap a question to open it.</p>
 
 <nav class="toc">
+<a href="#home">How do I add CrewVault to my Home Screen? <span>›</span></a>
 <a href="#ics">How do I import my roster from an .ics file? <span>›</span></a>
 <a href="#cal">How do I sync my roster from a calendar link? <span>›</span></a>
 <a href="#cae">How do I sync from Crew Access on Android? <span>›</span></a>
@@ -46,10 +48,46 @@ figcaption b{color:var(--acc)}
 <a href="#privacy">What stays on my phone? <span>›</span></a>
 </nav>
 
-<h2>Roster</h2>
-<details id="ics" open><summary>How do I import my roster from an .ics file?</summary><div class="body">
+<h2>Getting started</h2>
+<details id="home" open><summary>How do I add CrewVault to my Home Screen?</summary><div class="body">
+<p>Add CrewVault to your Home Screen and it opens full screen like an app, without the browser bars.</p>
+<p><b>iPhone (Safari)</b></p>
 <ol>
-<li>Download your roster as a calendar file (.ics) or the Schedule Summary PDF from your roster system.</li>
+<li>Open <b>crewvault.pages.dev</b> in Safari.</li>
+<li>Tap the <b>menu button</b> (☰) at the left of the address bar.</li>
+<li>Tap <b>Share</b>.</li>
+<li>Tap <b>View More</b> if needed, then scroll down and tap <b>Add to Home Screen</b>.</li>
+<li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>. The CrewVault icon appears on your Home Screen.</li>
+</ol>
+<div class="vshots">
+<figure><img src="faq/hs1.jpg" alt=""><figcaption><b>1</b> Tap the menu button</figcaption></figure>
+<figure><img src="faq/hs2.jpg" alt=""><figcaption><b>2</b> Tap Share</figcaption></figure>
+<figure class="tall"><img src="faq/hs3.jpg" alt=""><figcaption><b>3</b> Tap Add to Home Screen</figcaption></figure>
+</div>
+<p><b>Android (Chrome)</b></p>
+<ol>
+<li>Open <b>crewvault.pages.dev</b> in Chrome.</li>
+<li>Tap the <b>⋮</b> menu at the top right.</li>
+<li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li>
+</ol>
+<div class="note">Always open CrewVault from the Home Screen icon: your data is kept with the icon's app, on this phone.</div>
+</div></details>
+
+<h2>Roster</h2>
+<details id="ics"><summary>How do I import my roster from an .ics file?</summary><div class="body">
+<p><b>In your airline's roster app</b></p>
+<ol>
+<li>Tap <b>Schedule</b> at the bottom.</li>
+<li>Tap the <b>Share</b> (export) button at the top right.</li>
+<li>Pick the dates in <b>From</b> and <b>To</b>, then tap <b>Email Schedule (.ics)</b>. Open the email on your phone and save the .ics attachment to Files. (Or tap <b>Download PDF</b> to save the Schedule Summary PDF.)</li>
+</ol>
+<div class="vshots">
+<figure><img src="faq/rs1.jpg" alt=""><figcaption><b>1</b> Tap Schedule</figcaption></figure>
+<figure><img src="faq/rs2.jpg" alt=""><figcaption><b>2</b> Tap Share</figcaption></figure>
+<figure class="tall"><img src="faq/rs3.jpg" alt=""><figcaption><b>3</b> Tap Email Schedule (.ics) or Download PDF</figcaption></figure>
+</div>
+<p><b>Then in CrewVault</b></p>
+<ol start="4">
 <li>In CrewVault, open <b>Home</b> and tap <b>Import Roster</b> in Shortcuts (or <b>Import Roster</b> on the Next duty card).</li>
 <li>Tap <b>Choose file</b> and pick the file. Use <b>From</b> and <b>To</b> to limit the dates if you want.</li>
 <li>CrewVault lists every flight it found. For each one, check <b>Actual</b> or <b>Fixed</b> block time, and tick <b>Block</b> or <b>SOD</b> (deadhead). Layovers and international days are found by themselves.</li>
@@ -57,12 +95,12 @@ figcaption b{color:var(--acc)}
 <li>In <b>Roster</b>, tap any flight for its date, local and UTC times and block time.</li>
 </ol>
 <div class="shots">
-<figure><img src="faq/r1-home.jpg" alt=""><figcaption><b>1</b> Home → Import Roster</figcaption></figure>
-<figure><img src="faq/r2-sheet.jpg" alt=""><figcaption><b>2</b> Tap Choose file</figcaption></figure>
-<figure><img src="faq/r3-read.jpg" alt=""><figcaption><b>3</b> Flights found</figcaption></figure>
-<figure><img src="faq/r4-list.jpg" alt=""><figcaption><b>4</b> Check each flight</figcaption></figure>
-<figure><img src="faq/r5-roster.jpg" alt=""><figcaption><b>5</b> Roster month: hours and routes</figcaption></figure>
-<figure><img src="faq/r7-detail.jpg" alt=""><figcaption><b>6</b> Tap a flight for details</figcaption></figure>
+<figure><img src="faq/r1-home.jpg" alt=""><figcaption><b>4</b> Home → Import Roster</figcaption></figure>
+<figure><img src="faq/r2-sheet.jpg" alt=""><figcaption><b>5</b> Tap Choose file</figcaption></figure>
+<figure><img src="faq/r3-read.jpg" alt=""><figcaption><b>6</b> Flights found</figcaption></figure>
+<figure><img src="faq/r4-list.jpg" alt=""><figcaption><b>7</b> Check each flight</figcaption></figure>
+<figure><img src="faq/r5-roster.jpg" alt=""><figcaption><b>8</b> Roster month: hours and routes</figcaption></figure>
+<figure><img src="faq/r7-detail.jpg" alt=""><figcaption><b>9</b> Tap a flight for details</figcaption></figure>
 </div>
 <div class="note">Earlier days are kept on the phone, so a whole month adds up even after old days drop off the file.</div>
 </div></details>
@@ -190,7 +228,7 @@ figcaption b{color:var(--acc)}
 <p><b>Family view</b> — a read-only link to your roster for up to 10 family members.</p>
 <ol>
 <li>Tap <b>Share roster with family</b> on Home (or <b>Family</b> on the Roster page). You'll go to Settings → Family view; sign in with your email if asked.</li>
-<li>Tap <b>Add family member</b>. The first time, enter the name your family will see at the top (for example “Capt Sample”).</li>
+<li>Tap <b>Add family member</b>. The first time, enter the name your family will see at the top (for example “Capt John Doe”).</li>
 <li>Enter who it is for (for example “Mom”) — only you see this — and tap <b>Add</b>.</li>
 <li>Tap <b>Share link</b> to send it (WhatsApp, Messages…). They can also open the family page and type the code. The code is shown only once.</li>
 <li>They open the link on their phone and can add it to their Home Screen. Settings shows if each person has opened it; tap <b>Remove</b> to stop sharing with someone.</li>

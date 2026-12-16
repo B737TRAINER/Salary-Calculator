@@ -68,10 +68,10 @@ function toast(msg, action){
 }
 window.toast = toast;
 window.__cvDialog = o => dialog(o); // used by account.js
-function dialog({title, text = "", input = null, buttons}){
+function dialog({title, text = "", input = null, placeholder = "", buttons}){
   return new Promise(res => {
     const d = $("dlg"); $("dlg-t").textContent = title; $("dlg-p").textContent = text;
-    const inp = $("dlg-in"); inp.hidden = input == null; inp.value = input ?? "";
+    const inp = $("dlg-in"); inp.hidden = input == null; inp.value = input ?? ""; inp.placeholder = placeholder;
     $("dlg-btns").innerHTML = buttons.map((b, i) => `<button type="button" data-i="${i}" class="${b.cls || ""}">${esc(b.label)}</button>`).join("");
     const done = v => { d.close(); res(v); };
     qa("button", $("dlg-btns")).forEach(b => b.onclick = () => { const x = buttons[+b.dataset.i]; done(x.value === "input" ? inp.value.trim() : x.value); });
