@@ -944,3 +944,13 @@ input.sw:checked::after{transform:translateX(20px)}
 .lb-rev .lb-rt{width:100%;font-size:.84rem}
 .lb-rev .lb-rt th,.lb-rev .lb-rt td{padding-left:4px;padding-right:4px}
 .lb-rev .lb-rt th{font-size:.68rem}
+/* Family card on Home (account.js) */
+.h-fam{margin-bottom:18px}
+.h-fam .row{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.h-fam svg{flex:none;width:26px;height:26px;color:var(--accent);margin-right:12px}
+/* "Coming soon" while the account server is off (account.js) */
+.soon-tag{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.85rem;letter-spacing:.02em}
+.soon-tag.sm{display:none;margin-left:2px;padding:1px 7px;font-size:.68rem;background:var(--accent);color:var(--accent-ink)}
+.acct-soon .soon-tag.sm{display:inline-block}
+.soon-card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin:10px 0 4px}
+.soon-card p{margin:10px 0 0;color:var(--text2);font-size:.92rem}

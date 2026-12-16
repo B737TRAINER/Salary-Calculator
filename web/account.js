@@ -23,6 +23,17 @@ const keys = () => { const a = []; try { const s = ls(); for (let i = 0; i < s.l
 let st = {}; try { st = JSON.parse(get(ST) || "{}") || {}; } catch(e){}
 const save = () => { quiet++; set(ST, JSON.stringify(st)); quiet--; };
 const signedIn = () => !!(st.token && st.email);
+// Until the account server is switched on, everything that needs it (sign-in, backup, Friends, family view, phone
+// numbers) says "Coming soon". The server is asked each time the app opens; the answer is kept for the next start.
+const SOON = "cv-acct-soon";
+let soon = get(SOON) === "1";
+const isSoon = () => soon && !signedIn();
+async function probe(){
+  let r; try { r = await fetch(API + "/acct/me", {cache: "no-store"}); } catch(e){ return; } // offline: keep the last answer
+  const now = r.status === 503;
+  if (now === soon) return;
+  soon = now; set(SOON, now ? "1" : "0"); render(); document.dispatchEvent(new Event("cv-acct-soon"));
+}
 const device = () => { const u = navigator.userAgent; return /iPad/.test(u) ? "iPad" : /iPhone/.test(u) ? "iPhone" : /Android/.test(u) ? "Android phone" : "Computer"; };
 
 // SAP IDs stay on this phone: taken out of the roster and logbook before they are backed up, and put back
@@ -226,6 +237,16 @@ const qa = (s, r) => [...(r || document).querySelectorAll(s)];
 function render(){
   const box = $("acct"); if (!box) return;
   const sum = $("acct-now"); if (sum) sum.textContent = signedIn() ? st.email : "Not signed in";
+  const hf = $("h-fam-sub"), nf = (st.family || []).length; // the Family card on Home
+  document.documentElement.classList.toggle("acct-soon", isSoon());
+  if (isSoon()){
+    if (sum) sum.textContent = "Coming soon";
+    if (hf) hf.textContent = "Coming soon";
+    box.innerHTML = `<div class="soon-card"><span class="soon-tag">Coming soon</span>
+      <p>Sign in with your email to back up your data, keep it the same on every phone, share your roster with family and see your friends' rosters.</p></div>`;
+    return;
+  }
+  if (hf) hf.textContent = !signedIn() ? "A read-only link for up to 10 family members" : nf ? `Shared with ${nf} family member${nf === 1 ? "" : "s"}` : "Add a family member: they get a read-only link";
   if (!signedIn()){
     box.innerHTML = step === "email" ? `
       <div class="list fields"><div class="field"><label for="acct-em">Email</label><div class="ctl"><input id="acct-em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com" value="${esc(pending)}"></div></div></div>
@@ -263,7 +284,7 @@ function render(){
       : `<button type="button" class="row link accent" id="ph-add"><span class="row-main">Add phone number</span></button>`}
     </div>
     <p class="foot">${st.phone ? "Pilots rostered on the same flight as you, who have shared their number too, see it on the flight's details. Nobody else does: not family, friends or other pilots." : "Share your number with the pilots you fly with, and see theirs on each flight. Only pilots rostered on the same flight see it."}</p>
-    <h3 class="acct-h">Family view <small>${fam.length} of ${MAX_FAMILY}</small></h3>
+    <h3 class="acct-h" id="acct-fam">Family view <small>${fam.length} of ${MAX_FAMILY}</small></h3>
     <div class="list">
       ${fam.map(f => `<div class="row"><span class="row-main"><span>${esc(f.label)}</span><small>Added ${esc(fmt(f.created))} · ${f.seen ? "viewed " + esc(fmt(f.seen)) : "not opened yet"}</small></span><button type="button" class="pill danger" data-rm="${esc(f.id)}">Remove</button></div>`).join("")}
       ${fam.length < MAX_FAMILY ? `<button type="button" class="row link accent" id="acct-add"><span class="row-main">Add family member</span></button>` : ""}
@@ -409,12 +430,21 @@ async function crewPhones(e){
 }
 
 function start(){
-  render();
+  render(); probe();
   try { const m = sessionStorage.getItem("cv-acct-msg"); if (m){ sessionStorage.removeItem("cv-acct-msg"); setTimeout(() => toast(m), 600); } } catch(e){}
   check();
   document.addEventListener("visibilitychange", () => { if (document.hidden){ if (st.dirty) push(); } else check(); });
   addEventListener("hashchange", () => { if (location.hash === "#settings") { lastCheck = 0; check(); } });
 }
-window.__cvAccount = {state: () => st, snapshot, push, check, publish: () => publishRoster().catch(() => {}), crewPhones};
+// The Family button (Roster page) and card (Home): straight to Family view in Settings, or to sign in first.
+function openFamily(){
+  if (isSoon()){ toast("Family view is coming soon."); return; }
+  location.hash = "#settings";
+  setTimeout(() => { const d = $("set-acct"); if (!d) return; d.open = true;
+    ($("acct-fam") || d).scrollIntoView({block: "start", behavior: "smooth"});
+    if (!signedIn()) msg("Sign in to share your roster with family. Each family member gets their own link to a read-only view.", true); }, 150);
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#rv-family, #h-family")) openFamily(); });
+window.__cvAccount = {openFamily, soon: isSoon, state: () => st, snapshot, push, check, publish: () => publishRoster().catch(() => {}), crewPhones};
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
