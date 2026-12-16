@@ -11,6 +11,9 @@
 // POST /crew    the app asks for the phone numbers of the pilots on one flight. It must send the crew code;
 //               each phone (by a hash of its address) may ask 60 times an hour and get the code wrong 10 times an hour.
 //               Only the pilots asked about are answered, never the whole directory.
+// POST /sync    the iPhone "CrewVault Sync" shortcut leaves a roster here, already encrypted on the phone with a key only
+//               that phone's CrewVault holds (the relay can't read it). GET /sync/<id> from CrewVault takes it and deletes it;
+//               anything not taken is deleted after 15 minutes.
 // POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
 //               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
 //               The directory is never in this public repository.
@@ -48,6 +51,7 @@ export default {
       if (!env.CREWBOOK) return new Response("No storage", { status: 500 });
       return book(env).fetch("https://book/load", { method: "POST", body: await req.text() });
     }
+    if (path === "/sync" || path.startsWith("/sync/")) return sync(req, env, path, origin);
     if (origin && !ok) return new Response("Forbidden", { status: 403 });
     if (req.method === "POST" && path === "/report") {
       if (!ok) return new Response("Forbidden", { status: 403 });
@@ -251,4 +255,58 @@ async function seen(key, secs, max) {
   if (n >= max) return true;
   await caches.default.put(k, new Response(String(n + 1), { headers: { "Cache-Control": "max-age=" + secs } }));
   return false;
+}
+
+// ---------- iPhone sync mailbox ----------
+// The shortcut posts "CVS1.<id>.<iv>.<ciphertext>": AES-GCM, encrypted on the phone. Only that text is kept, for 15 minutes at most.
+const SYNC_RE = /^CVS1\.([0-9a-f]{32})\.[A-Za-z0-9+/=]{16}\.[A-Za-z0-9+/=]{24,}$/;
+async function sync(req, env, path, origin) {
+  const app = APP_ORIGINS.includes(origin);
+  const c = { "Access-Control-Allow-Origin": app ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
+  if (req.method === "OPTIONS") return new Response(null, { headers: { ...c, "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
+  if (!env.SYNCBOX) return new Response("No storage", { status: 500, headers: c });
+  const slot = id => env.SYNCBOX.get(env.SYNCBOX.idFromName(id));
+  if (req.method === "POST" && path === "/sync") {
+    const ip = await hash(req.headers.get("CF-Connecting-IP") || "?");
+    if (await seen("sync/" + ip, 3600, 60)) return new Response("Too many syncs: try again in an hour.", { status: 429 });
+    const body = (await req.text()).trim();
+    if (body.length > 3000000) return new Response("Too large", { status: 413 });
+    const m = SYNC_RE.exec(body);
+    if (!m) return new Response(/^CVSYNC-NOCODE/.test(body) ? "No sync code: add CrewVault Sync again from CrewVault (Set up iPhone sync)." : "Not a CrewVault sync", { status: 400 });
+    await slot(m[1]).fetch("https://sync/put", { method: "POST", body });
+    return new Response("Sent to CrewVault", { status: 200, headers: { "Content-Type": "text/plain" } });
+  }
+  if (req.method === "GET" && path.startsWith("/sync/")) {
+    if (!app) return new Response("Forbidden", { status: 403, headers: c });
+    const id = path.slice(6);
+    if (!/^[0-9a-f]{32}$/.test(id)) return new Response("Bad id", { status: 400, headers: c });
+    const r = await slot(id).fetch("https://sync/take");
+    return new Response(r.status === 200 ? await r.text() : null, { status: r.status, headers: { ...c, "Content-Type": "text/plain" } });
+  }
+  return new Response("Method not allowed", { status: 405, headers: c });
+}
+export class SyncBox {
+  constructor(state) { this.state = state; this.storage = state.storage; }
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/put") {
+      const body = await req.text(), parts = [];
+      for (let i = 0; i < body.length; i += 100000) parts.push(body.slice(i, i + 100000));
+      await this.storage.deleteAll();
+      const o = { n: parts.length, at: Date.now() }; parts.forEach((p, i) => o["c" + i] = p);
+      await this.storage.put(o);
+      await this.storage.setAlarm(Date.now() + 15 * 60000);
+      return new Response(null, { status: 204 });
+    }
+    if (u.pathname === "/take") {
+      const n = await this.storage.get("n");
+      if (!n) return new Response(null, { status: 204 });
+      const got = await this.storage.get(Array.from({ length: n }, (_, i) => "c" + i));
+      const body = Array.from({ length: n }, (_, i) => got.get("c" + i) || "").join("");
+      await this.storage.deleteAll(); await this.storage.deleteAlarm();
+      return new Response(body, { status: 200 });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+  async alarm() { await this.storage.deleteAll(); }
 }
