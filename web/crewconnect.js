@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "75"; // the build number, filled in when the app is built
+const BUILD = "76"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -519,7 +519,7 @@ function syncFile(){
 }
 window.__cvSyncFile = syncFile;
 // The pilot's sync code: made on this phone, kept on this phone, put into the shortcut when it is added.
-const SHORTCUT_URL = "https://www.icloud.com/shortcuts/b939a4804c91461c9ff611d71c5640f6", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
+const SHORTCUT_URL = "https://www.icloud.com/shortcuts/2dcf863b529d4da8b82d701ddfa8d632", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
 const SYNC_KEY = "cvt-sync-code";
 const te = new TextEncoder(), sha = t => crypto.subtle.digest("SHA-256", te.encode(t));
 function syncCode(){
