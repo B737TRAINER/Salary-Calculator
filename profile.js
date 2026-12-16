@@ -18,8 +18,10 @@ const ROLES = [{v: "line", label: "Line Captain"}, {v: "trainer", label: "Traine
 // Air India and Air India Express pilots use the built-in pay ranks; other airlines' ranks are kept for reference.
 const CAB = "cvt-cabin-rank", CREW = "cvt-crew", CON = "cvt-con-rank";
 const AI_CABIN = [["cc-cci", "Cabin Crew Instructor"], ["cc-cic", "Cabin In-charge"], ["cc-scc", "Senior Cabin Crew"], ["cc-cc", "Cabin Crew"], ["cc-tcc", "Trainee Cabin Crew"]];
-const AKASA_PILOTS = ["Standard", "Lifestyle"].flatMap(t => [["de", "Designated Examiner"], ["tri", "Type Rating Instructor"], ["ltc", "Line Training Captain"], ["scapt", "Senior Captain"],
-  ["capt", "Captain"], ["tcapt", "Trainee Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"]].map(([v, n]) => [`${v}-${t === "Standard" ? "std" : "life"}`, `${n} (${t})`]));
+const AKASA_PILOTS = [["de", "Designated Examiner"], ["tri", "Type Rating Instructor"], ["ltc", "Line Training Captain"], ["scapt", "Senior Captain"],
+  ["capt", "Captain"], ["tcapt", "Trainee Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"]];
+// Akasa ranks were once listed twice (Standard and Lifestyle): a rank saved that way is kept, as the one rank.
+{ const v = raw(CON); if (/-(std|life)$/.test(v || "")) put(CON, v.replace(/-(std|life)$/, "")); }
 const AKASA_CABIN = [["cc-cic", "Cabin In-charge"], ["cc-cc", "Cabin Crew"]];
 const OTHER_PILOTS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
 const builtInAl = a => a === "ai" || a === "aix";
