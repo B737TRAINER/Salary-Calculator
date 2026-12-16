@@ -520,7 +520,7 @@ function syncFile(){
 }
 window.__cvSyncFile = syncFile;
 // The pilot's sync code: made on this phone, kept on this phone, put into the shortcut when it is added.
-const SHORTCUT_URL = "https://www.icloud.com/shortcuts/2dcf863b529d4da8b82d701ddfa8d632", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
+const SHORTCUT_URL = "https://www.icloud.com/shortcuts/e390e1e2db8947ccb6ee4c92f230fea9", SYNC_API = "https://roster-relay.sanjay7dudi.workers.dev/sync/";
 const SYNC_KEY = "cvt-sync-code";
 const te = new TextEncoder(), sha = t => crypto.subtle.digest("SHA-256", te.encode(t));
 function syncCode(){
