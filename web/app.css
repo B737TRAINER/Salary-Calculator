@@ -957,3 +957,4 @@ input.sw:checked::after{transform:translateX(20px)}
 /* Settings: rows show › like the FAQ row; it turns down when the row opens */
 #v-settings .disclosure>summary::after{transform:rotate(-45deg);margin-right:4px}
 #v-settings .disclosure[open]>summary::after{transform:rotate(45deg) translateY(-2px)}
+.cvt-card .cvt-h{font-weight:600;color:var(--text);margin:14px 0 2px}
