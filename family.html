@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CrewVault">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Family roster · CrewVault</title>
+<link rel="apple-touch-icon" href="cv-icon-180.png">
+<link rel="icon" href="cv-icon-192.png">
+<link rel="manifest" href="family.webmanifest">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fill:#f2f2f7;--text:#000;--text2:#5f5f64;--text3:#8a8a8e;--sep:rgba(60,60,67,.18);--accent:#0062d1;--accent-ink:#fff;--accent-soft:rgba(0,98,209,.1);--err:#c4261d;--ok:#1e8a3c;--shadow:0 1px 2px rgba(0,0,0,.04),0 2px 12px rgba(0,0,0,.05);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--text:#fff;--text2:#a1a1a8;--text3:#7c7c83;--sep:rgba(84,84,88,.6);--accent:#409cff;--accent-ink:#000;--accent-soft:rgba(64,156,255,.16);--err:#ff6961;--ok:#30d158;--shadow:none}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:620px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:1.9rem;font-weight:700;margin:6px 0 2px}
+.sub{color:var(--text2);font-size:.9rem;margin:0 0 18px}
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.now{display:flex;gap:14px;align-items:center}
+.now .ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:1.4rem}
+.now b{display:block;font-size:1.05rem;color:var(--text)}
+.now span{color:var(--text2);font-size:.9rem}
+.day{margin:18px 4px 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text2);display:flex;justify-content:space-between}
+.day.today{color:var(--accent);font-weight:600}
+.list{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.it{display:flex;gap:12px;align-items:center;padding:11px 14px;position:relative}
+.it+.it::before{content:"";position:absolute;top:0;left:14px;right:0;border-top:.5px solid var(--sep)}
+.it .k{flex:none;width:9px;height:9px;border-radius:50%;background:var(--text3)}
+.it.flight .k{background:var(--accent)} .it.off .k{background:var(--ok)} .it.ground .k{background:#b26a00} .it.hotel .k,.it.stay .k{background:#8e5bd6}
+.it .m{flex:1;min-width:0}
+.it .m b{font-weight:600}
+.it .m small{display:block;color:var(--text2);font-size:.84rem}
+.it .t{text-align:right;font-variant-numeric:tabular-nums;font-size:.92rem;white-space:nowrap}
+.it .t small{display:block;color:var(--text2);font-size:.78rem}
+input{width:100%;min-height:50px;border-radius:12px;border:.5px solid var(--sep);background:var(--card);color:var(--text);padding:0 14px;font-size:1.25rem;letter-spacing:.18em;text-transform:uppercase;text-align:center}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:10px}
+.lnk{background:none;border:0;color:var(--accent);padding:6px 0;font-size:.92rem}
+.msg{color:var(--err);font-size:.9rem;margin:10px 2px 0;min-height:1em}
+.foot{color:var(--text2);font-size:.8rem;margin:16px 4px 0;line-height:1.45}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px}
+.tabs button{border:0;border-radius:999px;padding:6px 14px;background:var(--fill);color:var(--text)}
+.tabs button[aria-current]{background:var(--accent);color:var(--accent-ink)}
+.empty{color:var(--text2);text-align:center;padding:24px 12px}
+.chg{border-left:4px solid var(--accent)}
+.chg b{display:block;margin-bottom:6px}
+.chg div{font-size:.9rem;color:var(--text2);margin-top:3px}
+.inst{display:flex;gap:14px;align-items:flex-start}
+.inst img{flex:none;width:52px;height:52px;border-radius:12px;box-shadow:0 0 0 .5px var(--sep)}
+.inst b{display:block;margin-bottom:4px}
+.inst p{margin:0;color:var(--text2);font-size:.9rem;line-height:1.45}
+.inst ol{margin:8px 0 0;padding-left:20px;font-size:.92rem;line-height:1.55}
+.inst .sh{display:inline-block;vertical-align:-3px;width:16px;height:16px}
+.inst .btn{margin-top:12px}
+.inst .x{background:none;border:0;color:var(--text3);font-size:1.3rem;line-height:1;padding:0 2px;margin-left:auto}
+</style>
+</head>
+<body>
+<main>
+ <div id="tabs" class="tabs" hidden></div>
+ <h1 id="who">Family roster</h1>
+ <p class="sub" id="upd">Shared from CrewVault</p>
+ <section id="enter" hidden>
+  <div class="card">
+   <p style="margin:0 0 12px">Enter the code you were sent to see their roster.</p>
+   <form id="f"><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="9" aria-label="Code">
+   <button class="btn" type="submit">View roster</button></form>
+   <p class="msg" id="msg"></p>
+  </div>
+ </section>
+ <section id="view" hidden>
+  <div class="card inst" id="inst" hidden></div>
+  <div class="card now" id="now"></div>
+  <div class="card chg" id="chg" hidden></div>
+  <div id="days"></div>
+  <div class="bar"><button class="lnk" id="earlier" type="button">Show earlier days</button><button class="lnk" id="refresh" type="button">Refresh</button></div>
+  <p class="foot" id="tz"></p>
+  <p class="foot">This is a read-only view shared from CrewVault. It shows duties, flights, times, layovers and the pilots' names. Never staff numbers, pay or logbooks. <button class="lnk" id="add" type="button">Add another person</button> · <button class="lnk" id="stop" type="button">Remove this roster from this phone</button></p>
+ </section>
+</main>
+<script>
+(() => {
+"use strict";
+const API = "https://roster-relay.sanjay7dudi.workers.dev/family/view";
+const KEY = "cv-family-codes";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const pretty = c => c.slice(0, 4) + "-" + c.slice(4);
+let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} };
+let cur = null, back = 2, data = null;
+
+// A link with the code (…/family.html#ABCD-EFGH): remember the code on this phone, then take it out of the address bar.
+const fromLink = norm(decodeURIComponent(location.hash.slice(1)));
+if (fromLink.length === 8){ if (!saved.some(s => s.code === fromLink)) saved.push({code: fromLink, name: ""}); cur = fromLink; keep(); }
+if (!cur && saved.length) cur = saved[0].code;
+
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const tzName = (() => { try { return new Intl.DateTimeFormat("en-IN", {timeZoneName: "short"}).formatToParts(new Date()).find(p => p.type === "timeZoneName").value; } catch(e){ return ""; } })();
+const T = d => d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+const D = d => d.toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short"});
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const ago = t => { if (!t) return ""; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? m + " minutes ago" : m < 1440 ? Math.round(m / 60) + " hours ago" : D(new Date(t)); };
+const arrow = r => esc(String(r || "").replace(/[–-]/g, " → "));
+
+function tabs(){
+  const t = $("tabs"); t.hidden = saved.length < 2;
+  t.innerHTML = saved.map(s => `<button type="button" data-c="${s.code}"${s.code === cur ? ' aria-current="true"' : ""}>${esc(s.name || pretty(s.code))}</button>`).join("");
+  t.querySelectorAll("button").forEach(b => b.onclick = () => { cur = b.dataset.c; back = 2; load(); });
+}
+function showEnter(m){ $("enter").hidden = false; $("view").hidden = true; $("inst").hidden = true; $("who").textContent = "Family roster"; $("upd").textContent = "Shared from CrewVault"; $("msg").textContent = m || ""; tabs(); }
+
+// The code stays in the address (after #, so it never reaches a server): an icon added to the
+// Home Screen then opens straight to this roster, even on iPhone where it gets its own storage.
+const mark = () => { try { history.replaceState(null, "", location.pathname + (cur ? "#" + pretty(cur) : "")); } catch(e){} };
+
+// "Put it on your Home Screen": shown in the browser only, until it's installed or closed.
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let prompt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; install(); });
+addEventListener("appinstalled", () => { try { localStorage.setItem("cv-fam-inst", "1"); } catch(e){} install(); });
+const SHARE = '<svg class="sh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
+function install(){
+  const box = $("inst"); let hide = false; try { hide = localStorage.getItem("cv-fam-inst") === "1"; } catch(e){}
+  if (standalone || hide || !cur || $("view").hidden){ box.hidden = true; return; }
+  const who = data && data.name ? esc(data.name) + "'s" : "this";
+  const steps = ios ? `<ol><li>Tap ${SHARE} <b style="display:inline;margin:0">Share</b> at the bottom of Safari</li><li>Tap <b style="display:inline;margin:0">Add to Home Screen</b>, then <b style="display:inline;margin:0">Add</b></li></ol>`
+    : prompt ? `<button class="btn" type="button" id="inst-go">Add to Home Screen</button>`
+    : `<ol><li>Tap the <b style="display:inline;margin:0">⋮</b> menu at the top of Chrome</li><li>Tap <b style="display:inline;margin:0">Add to Home screen</b>, then <b style="display:inline;margin:0">Install</b></li></ol>`;
+  box.innerHTML = `<img src="cv-icon-180.png" alt=""><div style="flex:1"><div style="display:flex"><b>Keep it on your phone</b><button class="x" type="button" id="inst-x" aria-label="Close">×</button></div><p>Add ${who} roster to your Home Screen and open it like an app. No sign-up, nothing to download from a store.</p>${steps}</div>`;
+  box.hidden = false;
+  $("inst-x").onclick = () => { try { localStorage.setItem("cv-fam-inst", "1"); } catch(e){} box.hidden = true; };
+  if ($("inst-go")) $("inst-go").onclick = async () => { prompt.prompt(); const r = await prompt.userChoice.catch(() => null); prompt = null; if (r && r.outcome === "accepted"){ try { localStorage.setItem("cv-fam-inst", "1"); } catch(e){} } install(); };
+}
+
+async function load(){
+  tabs(); mark();
+  if (!cur) return showEnter();
+  $("upd").textContent = "Loading…";
+  let r, j = {};
+  try { r = await fetch(API, {headers: {"X-Family-Code": cur}, cache: "no-store"}); j = await r.json(); }
+  catch(e){ if (data) { $("upd").textContent = "Offline: showing the roster as last loaded."; return; } return showEnter("No internet connection. Try again when you're online."); }
+  if (!r.ok){
+    if (r.status === 404){ saved = saved.filter(s => s.code !== cur); keep(); cur = saved[0] ? saved[0].code : null; if (cur) return load(); }
+    return showEnter(j.error || "Couldn't load the roster. Try again.");
+  }
+  data = j; const s = saved.find(x => x.code === cur); if (s && j.name && s.name !== j.name){ s.name = j.name; keep(); tabs(); }
+  draw();
+}
+
+function line(e){
+  const s = e.start ? new Date(e.start) : null, a = e.arr ? new Date(e.arr) : null;
+  if (e.kind === "flight") return `<div class="it flight"><span class="k"></span><span class="m"><b>${esc(e.name)}</b> ${arrow(e.route)}${e.role === "DH" ? " <small>Travelling as passenger</small>" : e.reg || e.ac ? `<small>${esc([e.ac, e.reg].filter(Boolean).join(" · "))}</small>` : ""}${(e.pilots || []).length ? `<small>${e.pilots.map(p => esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : "")).join(", ")}</small>` : ""}</span><span class="t">${s ? T(s) : ""}${a ? "–" + T(a) : ""}${s && a ? `<small>${Math.floor((a - s) / 3600e3)}h ${String(Math.round((a - s) / 60000) % 60).padStart(2, "0")}m</small>` : ""}</span></div>`;
+  if (e.kind === "off") return `<div class="it off"><span class="k"></span><span class="m"><b>${esc(e.name || "Off")}</b></span></div>`;
+  if (e.kind === "hotel" || e.kind === "stay") return `<div class="it hotel"><span class="k"></span><span class="m"><b>Layover${e.stn ? " in " + esc(e.stn) : ""}</b></span></div>`;
+  return `<div class="it ground"><span class="k"></span><span class="m"><b>${esc(String(e.name || "Duty").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "))}</b>${e.stn ? `<small>${esc(e.stn)}</small>` : ""}</span><span class="t">${s ? T(s) : ""}</span></div>`;
+}
+function status(list){
+  const now = Date.now(), fl = list.filter(e => e.kind === "flight" && e.start && e.arr);
+  const air = fl.find(e => +new Date(e.start) <= now && now <= +new Date(e.arr));
+  if (air) return ["✈️", "Flying now: " + esc(air.name) + " " + arrow(air.route), "Lands at " + T(new Date(air.arr))];
+  const last = fl.filter(e => +new Date(e.arr) < now).pop(), next = fl.find(e => +new Date(e.start) > now);
+  const today = list.filter(e => dayKey(new Date(e.date || e.start)) === dayKey(new Date()));
+  const off = today.find(e => e.kind === "off");
+  if (off) return ["🏠", esc(off.name || "Off") + " today", next ? "Next flight " + D(new Date(next.start)) + ", " + T(new Date(next.start)) : ""];
+  if (last && next && +new Date(next.start) - now < 36 * 3600e3 && String(last.route).split(/[–-]/).pop() !== "") {
+    const stn = String(last.route).split(/[–-]/).pop();
+    return ["🛬", "Landed in " + esc(stn), "Next: " + esc(next.name) + " " + arrow(next.route) + " at " + (dayKey(new Date(next.start)) === dayKey(new Date()) ? "" : D(new Date(next.start)) + ", ") + T(new Date(next.start))];
+  }
+  if (next) return ["🗓️", "Next flight: " + esc(next.name) + " " + arrow(next.route), D(new Date(next.start)) + " at " + T(new Date(next.start))];
+  return ["🗓️", "No upcoming flights in the shared roster", ""];
+}
+function draw(){
+  $("enter").hidden = true; $("view").hidden = false;
+  const name = data.name || "Family"; $("who").textContent = data.name ? name + "'s roster" : "Family roster";
+  $("upd").textContent = data.updatedAt ? "Updated " + ago(data.updatedAt) : "Not shared yet: ask them to open CrewVault once.";
+  const list = (data.roster || []).map(e => Object.assign(e, {_t: +new Date(e.start || e.date)})).filter(e => !isNaN(e._t)).sort((a, b) => a._t - b._t);
+  const [ic, t1, t2] = status(list);
+  $("now").innerHTML = `<span class="ic" aria-hidden="true">${ic}</span><span><b>${t1}</b><span>${t2}</span></span>`;
+  // Roster updated in the last 3 days: what changed, day by day.
+  const ch = data.changes, show = ch && ch.items && ch.items.length && Date.now() - ch.at < 3 * 864e5;
+  $("chg").hidden = !show;
+  if (show) $("chg").innerHTML = `<b>Roster updated ${esc(ago(ch.at))}</b>` + ch.items.slice(0, 6).map(c => `<div>${esc(D(new Date(c.day + "T00:00:00")))}: ${c.was ? "was " + esc(c.was) + ", " : ""}now ${esc(c.now || "nothing")}</div>`).join("");
+  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - back);
+  const to = new Date(from); to.setDate(to.getDate() + back + 45);
+  const days = new Map();
+  for (const e of list){ const d = new Date(e.kind === "off" || !e.start ? e.date : e.start); if (d < from || d > to) continue; const k = dayKey(d); if (!days.has(k)) days.set(k, {d, items: []}); days.get(k).items.push(e); }
+  const todayK = dayKey(new Date());
+  $("days").innerHTML = days.size ? [...days].map(([k, v]) => `<div class="day${k === todayK ? " today" : ""}"><span>${k === todayK ? "Today · " : ""}${D(v.d)}</span></div><div class="list">${v.items.map(line).join("")}</div>`).join("")
+    : `<div class="card empty">No duties in the shared roster for these dates.</div>`;
+  install();
+  $("tz").textContent = "Times are shown in your phone's time" + (tzName ? " (" + tzName + ")" : "") + ".";
+}
+
+$("f").onsubmit = e => { e.preventDefault(); const c = norm($("code").value); if (c.length !== 8) { $("msg").textContent = "The code has 8 letters and numbers, like ABCD-EF23."; return; }
+  if (!saved.some(s => s.code === c)) saved.push({code: c, name: ""}); keep(); cur = c; $("code").value = ""; load(); };
+$("refresh").onclick = load;
+$("earlier").onclick = () => { back += 14; draw(); };
+$("add").onclick = () => { cur = null; showEnter(); $("code").focus(); };
+$("stop").onclick = () => { if (!confirm("Remove this roster from this phone? You'll need the code again to see it.")) return; saved = saved.filter(s => s.code !== cur); keep(); cur = saved[0] ? saved[0].code : null; data = null; load(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && cur) load(); });
+setInterval(() => { if (!document.hidden && cur) load(); }, 5 * 60e3);
+load();
+})();
+</script>
+</body>
+</html>
