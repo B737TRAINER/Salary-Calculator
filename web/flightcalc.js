@@ -75,7 +75,7 @@ function month(m){
   const L = m ? saved.filter(e => ops(e) && e.start && new Date(e.start).getFullYear() === m.getFullYear() && new Date(e.start).getMonth() === m.getMonth()) : [];
   if (!L.length){ box.hidden = true; box.innerHTML = ""; return; }
   const S = sum(L), Y = saved.filter(e => ops(e) && e.start && new Date(e.start).getFullYear() === m.getFullYear() && new Date(e.start) <= new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59)), SY = sum(Y);
-  box.innerHTML = `<div class="dc-top"><b>Distance, fuel and CO₂</b><a href="#tools">Calculators</a></div>
+  box.innerHTML = `<div class="dc-top"><b>Distance, fuel and CO₂</b></div>
     <div class="dc-big"><b class="num">${num(Math.round(S.nm))}</b><span>NM</span><b class="num">${num(Math.round(S.km))}</b><span>km</span></div>
     ${earth(S) ? `<p class="dc-sub">${earth(S)}</p>` : ""}
     <div class="dc-kv"><span>Fuel, estimated</span><b>about ${tonnes(S.fuel)}</b></div>
@@ -212,6 +212,9 @@ function start(){
   addEventListener("hashchange", () => { if (location.hash === "#logbook") logbook(); if (location.hash === "#tools") renderTools(); });
   addEventListener("storage", e => { if (e.key === "cv-logbook") logbook(); });
 }
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-window.__fcalc = {nm, sector, sum, cardHTML, month, logbook, sumTimes, typeOf};
+// iPhone test only for now: not in the Android app yet
+if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  window.__fcalc = {nm, sector, sum, cardHTML, month, logbook, sumTimes, typeOf};
+}
 })();
