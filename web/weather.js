@@ -166,13 +166,13 @@ function build(){
   sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", "wx-t");
   sheet.innerHTML = `<div class="sheet-head"><div class="grabber" aria-hidden="true"></div><button type="button" class="pill" id="wx-r">Refresh</button><h2 id="wx-t">Weather</h2><button type="button" class="pill" id="wx-x">Done</button></div><div class="sheet-body" id="wx-body"></div>`;
   document.body.append(scrim, sheet);
-  $("wx-x").addEventListener("click", close); $("wx-r").addEventListener("click", () => load(true));
+  $("wx-x").addEventListener("click", close); $("wx-r").addEventListener("click", () => { load(true); if (cur && cur.satEl) satLoad(true); });
   sheet.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   sheet.addEventListener("submit", e => { e.preventDefault(); const i = $("wx-add-in"), v = i.value.trim().toUpperCase(); const a = AP[v] || BY_ICAO[v];
     if (!a){ $("wx-add-m").textContent = "That airport isn't in CrewVault's list. Try its 3-letter or 4-letter code."; return; }
     if (!cur.extra.includes(a)) cur.extra.push(a); i.value = ""; load(false); });
 }
-function close(){ if (!sheet || sheet.hidden) return; sheet.classList.remove("on"); scrim.classList.remove("on"); setTimeout(() => { sheet.hidden = true; scrim.hidden = true; }, 420); document.body.style.overflow = ""; }
+function close(){ if (!sheet || sheet.hidden) return; if (cur && cur.satEl && cur.satEl.classList.contains("wx-full")) satFull(false); sheet.classList.remove("on"); scrim.classList.remove("on"); setTimeout(() => { sheet.hidden = true; scrim.hidden = true; }, 420); document.body.style.overflow = ""; }
 function open(e){
   const st = String(e.route || "").split(/[–-]/), D = AP[st[0]], A = AP[st[st.length - 1]];
   build();
@@ -220,6 +220,108 @@ function card(a, T, sub, opts = {}){
     ${times.map(([t, l]) => fcBlock(Tf, t, l)).join("")}
     ${rawM || rawT ? `<details class="wx-raw"><summary>METAR and TAF text</summary>${rawM ? `<pre>${esc(rawM)}</pre>` : ""}${rawT ? `<pre>${esc(rawT)}</pre>${Tf ? `<p class="wx-v">Issued ${zd(Tf.issued)} · valid to ${zd(Tf.to)}</p>` : ""}` : ""}</details>` : ""}`}</div>`;
 }
+
+// ---------- Satellite pictures (IMD, INSAT-3DR/3DS, public). The phone loads them straight from IMD. ----------
+// Each picture is Mercator; the numbers place a latitude and longitude on it (measured from its grid lines).
+const SAT = "https://mausam.imd.gov.in/Satellite/";
+const SATS = [
+  {k: "ir", n: "Infrared", f: "3Dasiasec_ir1.jpg", g: "big", mb: "0.7", note: "Works day and night. The whiter the cloud, the colder and higher its top."},
+  {k: "vis", n: "Visible", f: "3Dasiasec_vis.jpg", g: "big", mb: "0.8", note: "Daylight only: dark at night (about 13Z to 01Z over India). Shows fog and low cloud well by day."},
+  {k: "wv", n: "Vapour", f: "3Dasiasec_wv.jpg", g: "big", mb: "0.6", note: "Moisture in the middle and upper air: shows troughs and jet streams."},
+  {k: "ct", n: "Cloud tops", f: "3Dasiasec_ctbt.jpg", g: "small", mb: "0.4", note: "Colours mark very cold cloud tops, −40 °C and colder: thunderstorm cells."},
+  {k: "loop", n: "Loop", f: "Converted/IR1.gif", g: "gif", mb: "10", note: "Infrared over the last few hours, animated. About 10 MB, so best on Wi-Fi."}];
+const GEO = {big: {w: 2002, h: 2242, top: 250, bot: 2150, x0: 286, px: 28.575, y0: 1912, k: 1871.5},
+  small: {w: 1260, h: 1313, top: 100, bot: 1200, x0: 102.5, px: 18.42, y0: 1021.5, k: 1049.3},
+  gif: {w: 1260, h: 1319, top: 100, bot: 1210, x0: 102.5, px: 18.37, y0: 1023.5, k: 1051.9}};
+const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * R / 2));
+const xy = (g, a) => [g.x0 + (a.lon - 50) * g.px, g.y0 - g.k * merc(a.lat)];
+const onPic = (g, [x, y]) => x > 0 && x < g.w && y > g.top && y < g.bot;
+function gc(a, b, n){ // points along the great circle from a to b
+  const toV = p => [Math.cos(p.lat * R) * Math.cos(p.lon * R), Math.cos(p.lat * R) * Math.sin(p.lon * R), Math.sin(p.lat * R)];
+  const u = toV(a), v = toV(b), om = Math.acos(Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]));
+  if (om < 1e-6) return [a, b];
+  return Array.from({length: n + 1}, (_, i) => { const t = i / n, s1 = Math.sin((1 - t) * om) / Math.sin(om), s2 = Math.sin(t * om) / Math.sin(om);
+    const q = [0, 1, 2].map(j => s1 * u[j] + s2 * v[j]); return {lat: Math.atan2(q[2], Math.hypot(q[0], q[1])) / R, lon: Math.atan2(q[1], q[0]) / R}; });
+}
+const satKind = () => SATS.find(s => s.k !== "loop" && s.k === localStorage.getItem("cv-wx-satk")) || SATS[0]; // the 10 MB loop is never loaded by itself
+function satEl(){
+  const c = cur;
+  if (c.satEl) return c.satEl;
+  const el = document.createElement("div"); el.className = "wx-sat"; c.satEl = el; c.sk = satKind(); c.zoom = 0;
+  const start = () => { localStorage.setItem("cv-wx-sat", "1"); satShow(); };
+  if (localStorage.getItem("cv-wx-sat") === "1") satShow();
+  else { el.innerHTML = `<button type="button" class="wx-sgo"><b>Show satellite picture</b><span>INSAT from IMD, with your route drawn on it · about 0.7 MB</span></button>`; el.querySelector("button").onclick = start; }
+  return el;
+}
+function satShow(){
+  const c = cur, el = c.satEl;
+  el.innerHTML = `<div class="wx-seg" role="group" aria-label="Satellite picture">${SATS.map(s => `<button type="button" data-k="${s.k}" aria-pressed="${s === c.sk}">${s.n}</button>`).join("")}</div>
+    <div class="wx-swrap"><div class="wx-sv"><div class="wx-sin"><img alt="" draggable="false"><svg aria-hidden="true"></svg></div></div><p class="wx-sld">Loading the picture…</p>
+      <div class="wx-sbar"><button type="button" data-z="-" aria-label="Zoom out">−</button><button type="button" data-z="+" aria-label="Zoom in">+</button><button type="button" data-z="r">Route</button><button type="button" data-z="a">Map</button><button type="button" data-z="f" class="wx-sfs">Full</button></div></div>
+    <p class="wx-note wx-snote"></p>`;
+  const v = el.querySelector(".wx-sv"), img = el.querySelector("img");
+  el.querySelector(".wx-seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; c.sk = SATS.find(s => s.k === b.dataset.k); if (c.sk.k !== "loop") localStorage.setItem("cv-wx-satk", c.sk.k); c.zoom = 0; satLoad(); };
+  el.querySelector(".wx-sbar").onclick = e => { const b = e.target.closest("button"); if (!b) return; const z = b.dataset.z;
+    if (z === "+" || z === "-") satZoom(c.zoom * (z === "+" ? 1.6 : 1 / 1.6));
+    else if (z === "r") satFit(); else if (z === "a") satZoom(1);
+    else satFull(!el.classList.contains("wx-full")); };
+  v.addEventListener("dblclick", e => { const r = v.getBoundingClientRect(); satZoom(c.zoom * 2, e.clientX - r.left, e.clientY - r.top); });
+  let pinch = null; // two-finger zoom
+  v.addEventListener("touchstart", e => { if (e.touches.length === 2){ const [a, b] = e.touches, r = v.getBoundingClientRect(); pinch = {d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: c.zoom, x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top}; } }, {passive: true});
+  v.addEventListener("touchmove", e => { if (pinch && e.touches.length === 2){ e.preventDefault(); const [a, b] = e.touches; satZoom(pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, pinch.x, pinch.y); } }, {passive: false});
+  v.addEventListener("touchend", () => { pinch = null; });
+  img.onload = () => { el.querySelector(".wx-sld").hidden = true; img.parentNode.hidden = false; requestAnimationFrame(() => satFit()); };
+  img.onerror = () => { const l = el.querySelector(".wx-sld"); l.hidden = false; l.innerHTML = `IMD's picture couldn't be loaded. Try Refresh, or open it on <a href="${SAT + c.sk.f}" target="_blank" rel="noopener">IMD's site</a>.`; };
+  satLoad();
+}
+function satFull(on){ // full screen: the picture moves onto the page itself, then back into the sheet
+  const c = cur, el = c && c.satEl; if (!el) return;
+  el.classList.toggle("wx-full", on); el.querySelector(".wx-sfs").textContent = on ? "Done" : "Full";
+  if (on) document.body.append(el); else { const slot = $("wx-sat-slot"); if (slot) slot.append(el); else el.remove(); }
+  requestAnimationFrame(() => satFit());
+}
+function satLoad(force){
+  const c = cur, el = c.satEl; if (!el || !el.querySelector("img")) return;
+  el.querySelectorAll(".wx-seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === c.sk.k));
+  const img = el.querySelector("img"), l = el.querySelector(".wx-sld");
+  img.parentNode.hidden = true; l.hidden = false; l.textContent = c.sk.k === "loop" ? "Loading the animation (about 10 MB)…" : "Loading the picture…";
+  const g = GEO[c.sk.g], pts = [c.D, c.A].map(a => xy(g, a)), out = !pts.every(p => onPic(g, p));
+  el.querySelector(".wx-snote").textContent = `${c.sk.note}${out ? " Your route is outside this picture." : " Your route is drawn in yellow."} From IMD (mausam.imd.gov.in); the picture's time is printed on it, in GMT.`;
+  img.src = SAT + c.sk.f + "?t=" + Math.floor(Date.now() / (force ? 1 : 6e5));
+}
+function satDraw(){
+  const c = cur, el = c.satEl, g = GEO[c.sk.g], svg = el.querySelector("svg"), inner = el.querySelector(".wx-sin");
+  const u = g.w / inner.clientWidth; // image pixels per screen pixel
+  svg.setAttribute("viewBox", `0 0 ${g.w} ${g.h}`);
+  const ok = p => onPic(g, p), D = xy(g, c.D), A = xy(g, c.A);
+  if (!ok(D) && !ok(A)){ svg.innerHTML = ""; return; }
+  const line = gc(c.D, c.A, 24).map(p => xy(g, p)).map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
+  const others = [...c.p.route.flatMap(l => l.opts.slice(0, 1).map(o => o.a)), ...c.p.alts.slice(0, 6).map(o => o.a), ...c.extra];
+  const dot = (a, big) => { const p = xy(g, a); if (!ok(p)) return ""; const r = (big ? 5 : 3.5) * u, f = (big ? 13 : 11) * u;
+    return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${big ? "#ffd60a" : "#fff"}" stroke="#000" stroke-width="${1.2 * u}"/>` + (!big && c.zoom < 2.2 ? "" : `<text x="${p[0] + r + 2 * u}" y="${p[1] + f * .35}" font-size="${f}" font-weight="700" fill="${big ? "#ffd60a" : "#fff"}" stroke="#000" stroke-width="${2.6 * u}" paint-order="stroke" font-family="-apple-system,system-ui,sans-serif">${esc(a.iata)}</text>`); };
+  svg.innerHTML = `<polyline points="${line}" fill="none" stroke="#000" stroke-width="${4.5 * u}" stroke-linecap="round" opacity=".55"/><polyline points="${line}" fill="none" stroke="#ffd60a" stroke-width="${2.5 * u}" stroke-linecap="round"/>`
+    + [...new Set(others)].filter(a => a !== c.D && a !== c.A).map(a => dot(a, false)).join("") + dot(c.D, true) + dot(c.A, true);
+}
+function satZoom(z, ox, oy){
+  const c = cur, v = c.satEl.querySelector(".wx-sv"), inner = c.satEl.querySelector(".wx-sin");
+  z = Math.max(1, Math.min(8, z || 1)); const W = v.clientWidth, H = v.clientHeight;
+  if (ox == null){ ox = W / 2; oy = H / 2; }
+  const old = inner.clientWidth || W, fx = (v.scrollLeft + ox) / old, fy = (v.scrollTop + oy) / (inner.clientHeight || H);
+  c.zoom = z; inner.style.width = (W * z) + "px";
+  v.scrollLeft = fx * W * z - ox; v.scrollTop = fy * inner.clientHeight - oy; satDraw();
+}
+function satFit(){ // zoom to the departure, the destination and the airports drawn, with a margin
+  const c = cur, v = c.satEl.querySelector(".wx-sv"), inner = c.satEl.querySelector(".wx-sin"), g = GEO[c.sk.g];
+  const W = v.clientWidth, H = v.clientHeight;
+  if (!W) return;
+  const pts = [c.D, c.A, ...c.p.alts.slice(0, 6).map(o => o.a)].map(a => xy(g, a)).filter(p => onPic(g, p));
+  if (pts.length < 2){ satZoom(1); return; }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), pad = 40;
+  const bw = Math.max(...xs) - Math.min(...xs) + 1, bh = Math.max(...ys) - Math.min(...ys) + 1;
+  const s = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh), z = Math.max(1, Math.min(8, s * g.w / W));
+  c.zoom = z; inner.style.width = (W * z) + "px"; const k = W * z / g.w;
+  v.scrollLeft = (Math.min(...xs) + Math.max(...xs)) / 2 * k - W / 2; v.scrollTop = (Math.min(...ys) + Math.max(...ys)) / 2 * k - H / 2; satDraw();
+}
 const cap = (cards, n) => cards.filter(Boolean).slice(0, n).join(""); // the first n airports that have weather
 function render(loading){
   const c = cur, p = c.p, b = $("wx-body"), d = c.data, blockMin = (c.arr - c.dep) / 6e4;
@@ -227,6 +329,7 @@ function render(loading){
   const missing = d && [c.D, c.A].filter(a => !d.metar[a.icao] && !d.taf[a.icao]);
   b.innerHTML = `<div class="wx-top"><div><b>${esc(c.e.name || "")} ${esc(c.D.iata)} → ${esc(c.A.iata)}</b><span>Departure ${zd(c.dep)} · landing ${zd(c.arr)} · ${Math.round(p.total)} NM</span></div></div>
     ${c.err ? `<p class="wx-err">${esc(c.err)}</p>` : ""}${loading && d ? `<p class="wx-msg">Refreshing…</p>` : ""}
+    <h3 class="wx-sec">Satellite</h3><div id="wx-sat-slot"></div>
     ${sec("Departure", "", card(c.D, c.dep, "", {window: true, tl: "ETD"}))}
     ${sec("Around " + c.D.iata, "If you need to return or divert soon after take-off.", cap(p.around.map(o => card(o.a, c.dep + Math.round(o.d / 4) * 6e4, `${Math.round(o.d)} NM · ${Math.round(brg(c.D, o.a))}°`, {hideEmpty: true, tl: "At"})), 3))}
     ${sec("En route", "Airports near the track, at about the time you pass them.", p.route.map(l => cap(l.opts.map(o => { const T = c.dep + Math.round(blockMin * o.f) * 6e4; return card(o.a, T, `${Math.round(o.x)} NM off track · ${hm(blockMin * o.f)} after departure`, {hideEmpty: true, tl: "Pass"}); }), 1)).join(""))}
@@ -234,7 +337,8 @@ function render(loading){
     ${sec("Around " + c.A.iata, "Possible alternates, at about the time you'd reach them after a missed approach.", cap(p.alts.map(o => { const T = c.arr + Math.round(o.d / 4) * 6e4; return card(o.a, T, `${Math.round(o.d)} NM · ${Math.round(brg(c.A, o.a))}° · reach about ${z(T)}`, {hideEmpty: true, tl: "At"}); }), 6))}
     ${sec("Added", "", c.extra.map(a => card(a, c.arr, `${Math.round(dist(c.A, a))} NM from ${c.A.iata}`, {tl: "At ETA"})).join(""))}
     <form class="wx-add"><label for="wx-add-in">Add an airport</label><div><input id="wx-add-in" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. GAY or VEGY"><button type="submit" class="btn-tinted">Add</button></div><p class="wx-note" id="wx-add-m"></p></form>
-    <p class="wx-foot">For information only: check your airline's briefing before flight. METAR and TAF from aviationweather.gov (NOAA)${d ? `, fetched ${z(d.at)}` : ""}. Times are UTC. Categories: VFR, MVFR (cloud base 1,000–3,000 ft or visibility 3–5 miles), IFR (base 500–999 ft or visibility 1–3 miles), LIFR (base below 500 ft or visibility under 1 mile).</p>`;
+    <p class="wx-foot">For information only: check your airline's briefing before flight. METAR and TAF from aviationweather.gov (NOAA)${d ? `, fetched ${z(d.at)}` : ""}. Satellite pictures from IMD (India Meteorological Department). Times are UTC. Categories: VFR, MVFR (cloud base 1,000–3,000 ft or visibility 3–5 miles), IFR (base 500–999 ft or visibility 1–3 miles), LIFR (base below 500 ft or visibility under 1 mile).</p>`;
+  $("wx-sat-slot").append(satEl());
 }
 window.__cvWx = {open, pick, readMetar, readTaf, at, cat, words, AP};
 })();
