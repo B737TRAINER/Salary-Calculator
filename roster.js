@@ -1047,7 +1047,7 @@ function flightDetail(e){
   // Weather for this sector (weather.js): METAR and TAF for the airports at each end, around them and along the way.
   if (fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || "")) h += `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Weather for ${esc(String(e.route).replace(/[–-]/g, " → "))}</button>`;
   $("fd-body").innerHTML = h; fd.showModal();
-  if ($("fd-wx")) $("fd-wx").onclick = () => { fd.close(); window.__cvWx.open(e); };
+  if ($("fd-wx")) $("fd-wx").onclick = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__cvWx.open(e); }; // closes the day card too, if the flight was opened from it
   if (PHONES_ON && pilots.length && getCode()) phones(pilots);
   // Pilots on this flight who shared their number with CrewVault (only when both rostered on it, and you shared yours too).
   const title = $("fd-t").textContent;

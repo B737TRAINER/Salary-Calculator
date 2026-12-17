@@ -168,9 +168,10 @@ function build(){
   document.body.append(scrim, sheet);
   $("wx-x").addEventListener("click", close); $("wx-r").addEventListener("click", () => { load(true); if (cur && cur.satEl) satLoad(true); });
   sheet.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  sheet.addEventListener("toggle", e => { const d = e.target; if (cur && d.dataset && d.dataset.ap) cur.opened[d.open ? "add" : "delete"](d.dataset.ap); }, true);
   sheet.addEventListener("submit", e => { e.preventDefault(); const i = $("wx-add-in"), v = i.value.trim().toUpperCase(); const a = AP[v] || BY_ICAO[v];
     if (!a){ $("wx-add-m").textContent = "That airport isn't in CrewVault's list. Try its 3-letter or 4-letter code."; return; }
-    if (!cur.extra.includes(a)) cur.extra.push(a); i.value = ""; load(false); });
+    if (!cur.extra.includes(a)) cur.extra.push(a); cur.opened.add(a.icao); i.value = ""; load(false); });
 }
 function close(){ if (!sheet || sheet.hidden) return; if (cur && cur.satEl && cur.satEl.classList.contains("wx-full")) satFull(false); sheet.classList.remove("on"); scrim.classList.remove("on"); setTimeout(() => { sheet.hidden = true; scrim.hidden = true; }, 420); document.body.style.overflow = ""; }
 function open(e){
@@ -179,7 +180,7 @@ function open(e){
   if (!D || !A || !D.icao || !A.icao){ cur = null; $("wx-t").textContent = "Weather"; $("wx-body").innerHTML = `<p class="wx-msg">Weather isn't available for ${esc(e.route || "this duty")}: CrewVault doesn't know one of these airports yet.</p>`; }
   else {
     const dep = e.start ? +new Date(e.start) : Date.now(), arr = e.arr ? +new Date(e.arr) : dep + (e.mins || 120) * 6e4;
-    cur = {e, D, A, dep, arr, p: pick(D, A), extra: [], data: null, err: ""};
+    cur = {e, D, A, dep, arr, p: pick(D, A), extra: [], data: null, err: "", opened: new Set(), far: Math.floor((dep - Date.now()) / 864e5) >= 2 ? Math.floor((dep - Date.now()) / 864e5) : 0};
     $("wx-t").textContent = `Weather · ${D.iata} → ${A.iata}`;
   }
   scrim.hidden = false; sheet.hidden = false; requestAnimationFrame(() => { scrim.classList.add("on"); sheet.classList.add("on"); });
@@ -202,7 +203,7 @@ const chip = k => k ? `<span class="wx-cat wx-${k.toLowerCase()}">${k}</span>` :
 function fcBlock(taf, T, label){
   if (!taf) return `<div class="wx-fc wx-none"><span class="wx-fl">${esc(label)}</span><span>No TAF for this airport</span></div>`;
   const f = at(taf, T);
-  if (!f) return `<div class="wx-fc wx-none"><span class="wx-fl">${esc(label)}</span><span>${T >= taf.to ? `After this TAF ends (${zd(taf.to)}). A newer one comes out closer to the time.` : `Before this TAF starts (${zd(taf.from)}).`}</span></div>`;
+  if (!f) return `<div class="wx-fc wx-none"><span class="wx-fl">${esc(label)}</span><span>${T >= taf.to ? `No forecast for this time yet: the current TAF runs to ${zd(taf.to)}.` : `Before this TAF starts (${zd(taf.from)}).`}</span></div>`;
   return `<div class="wx-fc"><span class="wx-fl">${esc(label)}</span><div class="wx-fr">${chip(cat(f.c))}<span>${esc(words(f.c)) || "—"}</span></div>
     ${f.temp.map(t => `<div class="wx-fr wx-tmp"><b>${esc(t.type)} ${z(t.from).slice(0, 5)}–${z(t.to).slice(0, 5)}</b>${chip(cat(t.c))}<span>${esc(words(t.c))}</span></div>`).join("")}</div>`;
 }
@@ -210,15 +211,18 @@ function card(a, T, sub, opts = {}){
   const d = cur.data, rawM = d && d.metar[a.icao], rawT = d && d.taf[a.icao];
   const M = rawM ? readMetar(rawM) : null, Tf = rawT ? readTaf(rawT) : null;
   if (opts.hideEmpty && d && !rawM) return "";
-  if (opts.hideEmpty && !d) return `<div class="wx-ap wx-ld"><div class="wx-h"><b>${esc(a.iata)}</b><span>${esc(a.icao)}</span></div><p class="wx-msg">Loading…</p></div>`;
+  const head = `<b>${esc(a.iata)}</b><span>${esc(a.icao)}${sub ? " · " + esc(sub) : ""}</span>`;
+  if (opts.hideEmpty && !d) return opts.fold ? `<div class="wx-ap wx-fold wx-ld"><div class="wx-fs"><span class="wx-fh"><b>${esc(a.iata)}</b><small>Loading…</small></span></div></div>` : `<div class="wx-ap wx-ld"><div class="wx-h">${head}</div><p class="wx-msg">Loading…</p></div>`;
   const ageMin = M && M.at ? Math.round((Date.now() - M.at) / 6e4) : null;
   const times = opts.window ? [[T - 2 * 36e5, "−2 h " + z(T - 2 * 36e5)], [T, (opts.tl || "ETA") + " " + z(T)], [T + 2 * 36e5, "+2 h " + z(T + 2 * 36e5)]] : [[T, (opts.tl || "ETA") + " " + z(T)]];
-  return `<div class="wx-ap"><div class="wx-h"><b>${esc(a.iata)}</b><span>${esc(a.icao)}${sub ? " · " + esc(sub) : ""}</span></div>
-    ${!d ? `<p class="wx-msg">Loading…</p>` : `
+  const body = !d ? `<p class="wx-msg">Loading…</p>` : `
     <div class="wx-now"><span class="wx-fl">Now${M && M.at ? " · " + z(M.at) + (ageMin != null && ageMin >= 0 ? ` (${ageMin < 60 ? ageMin + " min" : Math.round(ageMin / 60) + " h"} ago)` : "") : ""}</span>
       ${M ? `<div class="wx-fr">${chip(cat(M))}<span>${esc(words(M))}${M.temp != null ? ` · ${M.temp}°C / ${M.dew != null ? M.dew + "°C" : "—"}` : ""}${M.qnh ? ` · QNH ${M.qnh}` : ""}</span></div>${M.trend && M.trend !== "NOSIG" ? `<div class="wx-tr">Trend: ${esc(M.trend)}</div>` : ""}` : `<span class="wx-none">No recent METAR</span>`}</div>
     ${times.map(([t, l]) => fcBlock(Tf, t, l)).join("")}
-    ${rawM || rawT ? `<details class="wx-raw"><summary>METAR and TAF text</summary>${rawM ? `<pre>${esc(rawM)}</pre>` : ""}${rawT ? `<pre>${esc(rawT)}</pre>${Tf ? `<p class="wx-v">Issued ${zd(Tf.issued)} · valid to ${zd(Tf.to)}</p>` : ""}` : ""}</details>` : ""}`}</div>`;
+    ${rawM || rawT ? `<details class="wx-raw"><summary>METAR and TAF text</summary>${rawM ? `<pre>${esc(rawM)}</pre>` : ""}${rawT ? `<pre>${esc(rawT)}</pre>${Tf ? `<p class="wx-v">Issued ${zd(Tf.issued)} · valid to ${zd(Tf.to)}</p>` : ""}` : ""}</details>` : ""}`;
+  if (opts.fold) // a one-line row with the category now; tap it to open the details
+    return `<details class="wx-ap wx-fold" data-ap="${esc(a.icao)}"${cur.opened.has(a.icao) ? " open" : ""}><summary><span class="wx-fh"><b>${esc(a.iata)}</b><small>${esc(a.icao)}${sub ? " · " + esc(sub) : ""}</small></span>${M ? chip(cat(M)) : ""}</summary>${body}</details>`;
+  return `<div class="wx-ap"><div class="wx-h">${head}</div>${body}</div>`;
 }
 
 // ---------- Satellite pictures (IMD, INSAT-3DR/3DS, public). The phone loads them straight from IMD. ----------
@@ -263,14 +267,14 @@ function satShow(){
   el.querySelector(".wx-seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; c.sk = SATS.find(s => s.k === b.dataset.k); if (c.sk.k !== "loop") localStorage.setItem("cv-wx-satk", c.sk.k); c.zoom = 0; satLoad(); };
   el.querySelector(".wx-sbar").onclick = e => { const b = e.target.closest("button"); if (!b) return; const z = b.dataset.z;
     if (z === "+" || z === "-") satZoom(c.zoom * (z === "+" ? 1.6 : 1 / 1.6));
-    else if (z === "r") satFit(); else if (z === "a") satZoom(1);
+    else if (z === "r") satFit(); else if (z === "a") satZoom(1, 0, 0);
     else satFull(!el.classList.contains("wx-full")); };
   v.addEventListener("dblclick", e => { const r = v.getBoundingClientRect(); satZoom(c.zoom * 2, e.clientX - r.left, e.clientY - r.top); });
   let pinch = null; // two-finger zoom
   v.addEventListener("touchstart", e => { if (e.touches.length === 2){ const [a, b] = e.touches, r = v.getBoundingClientRect(); pinch = {d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: c.zoom, x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top}; } }, {passive: true});
   v.addEventListener("touchmove", e => { if (pinch && e.touches.length === 2){ e.preventDefault(); const [a, b] = e.touches; satZoom(pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, pinch.x, pinch.y); } }, {passive: false});
   v.addEventListener("touchend", () => { pinch = null; });
-  img.onload = () => { el.querySelector(".wx-sld").hidden = true; img.parentNode.hidden = false; requestAnimationFrame(() => satFit()); };
+  img.onload = () => { el.querySelector(".wx-sld").hidden = true; img.parentNode.hidden = false; requestAnimationFrame(() => { c.zoom = 1; satZoom(1, 0, 0); }); };
   img.onerror = () => { const l = el.querySelector(".wx-sld"); l.hidden = false; l.innerHTML = `IMD's picture couldn't be loaded. Try Refresh, or open it on <a href="${SAT + c.sk.f}" target="_blank" rel="noopener">IMD's site</a>.`; };
   satLoad();
 }
@@ -278,7 +282,7 @@ function satFull(on){ // full screen: the picture moves onto the page itself, th
   const c = cur, el = c && c.satEl; if (!el) return;
   el.classList.toggle("wx-full", on); el.querySelector(".wx-sfs").textContent = on ? "Done" : "Full";
   if (on) document.body.append(el); else { const slot = $("wx-sat-slot"); if (slot) slot.append(el); else el.remove(); }
-  requestAnimationFrame(() => satFit());
+  requestAnimationFrame(() => { satBox(); satZoom(c.zoom > 1 ? c.zoom : 1, 0, 0); });
 }
 function satLoad(force){
   const c = cur, el = c.satEl; if (!el || !el.querySelector("img")) return;
@@ -302,17 +306,27 @@ function satDraw(){
   svg.innerHTML = `<polyline points="${line}" fill="none" stroke="#000" stroke-width="${4.5 * u}" stroke-linecap="round" opacity=".55"/><polyline points="${line}" fill="none" stroke="#ffd60a" stroke-width="${2.5 * u}" stroke-linecap="round"/>`
     + [...new Set(others)].filter(a => a !== c.D && a !== c.A).map(a => dot(a, false)).join("") + dot(c.D, true) + dot(c.A, true);
 }
-function satZoom(z, ox, oy){
-  const c = cur, v = c.satEl.querySelector(".wx-sv"), inner = c.satEl.querySelector(".wx-sin");
-  z = Math.max(1, Math.min(8, z || 1)); const W = v.clientWidth, H = v.clientHeight;
-  if (ox == null){ ox = W / 2; oy = H / 2; }
-  const old = inner.clientWidth || W, fx = (v.scrollLeft + ox) / old, fy = (v.scrollTop + oy) / (inner.clientHeight || H);
-  c.zoom = z; inner.style.width = (W * z) + "px";
-  v.scrollLeft = fx * W * z - ox; v.scrollTop = fy * inner.clientHeight - oy; satDraw();
+function satBox(){ // the picture box has the picture's shape, so the whole map fits at zoom 1 (full screen fills the screen instead)
+  const c = cur, el = c.satEl, g = GEO[c.sk.g], v = el.querySelector(".wx-sv"), inner = el.querySelector(".wx-sin");
+  v.style.aspectRatio = el.classList.contains("wx-full") ? "" : `${g.w} / ${g.h}`; inner.style.aspectRatio = `${g.w} / ${g.h}`;
+  return {v, inner, g, W: v.clientWidth, H: v.clientHeight};
+}
+function satZoom(z, ox, oy){ // with a point (pinch, double-tap) that point stays under the finger; with none (the buttons) the focus moves to the middle
+  const c = cur, {v, inner, g, W, H} = satBox();
+  if (!W) return;
+  z = Math.max(1, Math.min(8, z || 1));
+  const oldW = parseFloat(inner.style.width) || W, keep = ox != null;
+  if (!keep){
+    if (c.zoom <= 1.01){ const k = oldW / g.w, P = [xy(g, c.D), xy(g, c.A)]; ox = (P[0][0] + P[1][0]) / 2 * k - v.scrollLeft; oy = (P[0][1] + P[1][1]) / 2 * k - v.scrollTop; } // from the whole map, zoom in on the route
+    else { ox = W / 2; oy = H / 2; }
+  }
+  const fx = (v.scrollLeft + ox) / oldW, fy = (v.scrollTop + oy) / (oldW * g.h / g.w);
+  c.zoom = z; const nw = W * z; inner.style.width = nw + "px";
+  v.scrollLeft = fx * nw - (keep ? ox : W / 2); v.scrollTop = fy * nw * g.h / g.w - (keep ? oy : H / 2);
+  satDraw();
 }
 function satFit(){ // zoom to the departure, the destination and the airports drawn, with a margin
-  const c = cur, v = c.satEl.querySelector(".wx-sv"), inner = c.satEl.querySelector(".wx-sin"), g = GEO[c.sk.g];
-  const W = v.clientWidth, H = v.clientHeight;
+  const c = cur, {v, inner, g, W, H} = satBox();
   if (!W) return;
   const pts = [c.D, c.A, ...c.p.alts.slice(0, 6).map(o => o.a)].map(a => xy(g, a)).filter(p => onPic(g, p));
   if (pts.length < 2){ satZoom(1); return; }
@@ -330,12 +344,13 @@ function render(loading){
   b.innerHTML = `<div class="wx-top"><div><b>${esc(c.e.name || "")} ${esc(c.D.iata)} → ${esc(c.A.iata)}</b><span>Departure ${zd(c.dep)} · landing ${zd(c.arr)} · ${Math.round(p.total)} NM</span></div></div>
     ${c.err ? `<p class="wx-err">${esc(c.err)}</p>` : ""}${loading && d ? `<p class="wx-msg">Refreshing…</p>` : ""}
     <h3 class="wx-sec">Satellite</h3><div id="wx-sat-slot"></div>
+    ${c.far ? `<p class="wx-note wx-far">This flight is ${c.far} days away. TAFs only cover the next 24 to 30 hours, so for now you see today's weather; the forecast for your times appears closer to the day.</p>` : ""}
     ${sec("Departure", "", card(c.D, c.dep, "", {window: true, tl: "ETD"}))}
-    ${sec("Around " + c.D.iata, "If you need to return or divert soon after take-off.", cap(p.around.map(o => card(o.a, c.dep + Math.round(o.d / 4) * 6e4, `${Math.round(o.d)} NM · ${Math.round(brg(c.D, o.a))}°`, {hideEmpty: true, tl: "At"})), 3))}
-    ${sec("En route", "Airports near the track, at about the time you pass them.", p.route.map(l => cap(l.opts.map(o => { const T = c.dep + Math.round(blockMin * o.f) * 6e4; return card(o.a, T, `${Math.round(o.x)} NM off track · ${hm(blockMin * o.f)} after departure`, {hideEmpty: true, tl: "Pass"}); }), 1)).join(""))}
     ${sec("Destination", "", card(c.A, c.arr, "", {window: true, tl: "ETA"}))}
-    ${sec("Around " + c.A.iata, "Possible alternates, at about the time you'd reach them after a missed approach.", cap(p.alts.map(o => { const T = c.arr + Math.round(o.d / 4) * 6e4; return card(o.a, T, `${Math.round(o.d)} NM · ${Math.round(brg(c.A, o.a))}° · reach about ${z(T)}`, {hideEmpty: true, tl: "At"}); }), 6))}
-    ${sec("Added", "", c.extra.map(a => card(a, c.arr, `${Math.round(dist(c.A, a))} NM from ${c.A.iata}`, {tl: "At ETA"})).join(""))}
+    ${sec("Alternates", `Around ${c.A.iata}, at about the time you'd reach them after a missed approach. Tap one to see its weather.`, cap(p.alts.map(o => { const T = c.arr + Math.round(o.d / 4) * 6e4; return card(o.a, T, `${Math.round(o.d)} NM · ${Math.round(brg(c.A, o.a))}° · reach ${z(T)}`, {hideEmpty: true, tl: "At", fold: true}); }), 6))}
+    ${sec("En route", "Airports near the track, at about the time you pass them.", p.route.map(l => cap(l.opts.map(o => { const T = c.dep + Math.round(blockMin * o.f) * 6e4; return card(o.a, T, `${Math.round(o.x)} NM off track · ${hm(blockMin * o.f)} after departure`, {hideEmpty: true, tl: "Pass", fold: true}); }), 1)).join(""))}
+    ${sec("Around " + c.D.iata, "If you need to return or divert soon after take-off.", cap(p.around.map(o => card(o.a, c.dep + Math.round(o.d / 4) * 6e4, `${Math.round(o.d)} NM · ${Math.round(brg(c.D, o.a))}°`, {hideEmpty: true, tl: "At", fold: true})), 3))}
+    ${sec("Added", "", c.extra.map(a => card(a, c.arr, `${Math.round(dist(c.A, a))} NM from ${c.A.iata}`, {tl: "At ETA", fold: true})).join(""))}
     <form class="wx-add"><label for="wx-add-in">Add an airport</label><div><input id="wx-add-in" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. GAY or VEGY"><button type="submit" class="btn-tinted">Add</button></div><p class="wx-note" id="wx-add-m"></p></form>
     <p class="wx-foot">For information only: check your airline's briefing before flight. METAR and TAF from aviationweather.gov (NOAA)${d ? `, fetched ${z(d.at)}` : ""}. Satellite pictures from IMD (India Meteorological Department). Times are UTC. Categories: VFR, MVFR (cloud base 1,000–3,000 ft or visibility 3–5 miles), IFR (base 500–999 ft or visibility 1–3 miles), LIFR (base below 500 ft or visibility under 1 mile).</p>`;
   $("wx-sat-slot").append(satEl());

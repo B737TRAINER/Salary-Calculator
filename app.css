@@ -1047,7 +1047,7 @@ input.sw:checked::after{transform:translateX(20px)}
 .wx-seg::-webkit-scrollbar{display:none}
 .wx-seg button{flex:1 0 auto;font:inherit;font-size:.8rem;font-weight:600;padding:7px 7px;border:0;border-radius:9px;background:transparent;color:var(--text);cursor:pointer;white-space:nowrap}
 .wx-seg button[aria-pressed="true"]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
-.wx-sv{position:relative;height:min(92vw,440px);overflow:auto;border-radius:16px;background:#111;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wx-sv{position:relative;max-height:75vh;overflow:auto;border-radius:16px;background:#111;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .wx-sin{position:relative;width:100%;line-height:0}
 .wx-sin img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wx-sin svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -1063,3 +1063,11 @@ input.sw:checked::after{transform:translateX(20px)}
 .wx-sat.wx-full .wx-seg button{color:#fff}.wx-sat.wx-full .wx-seg button[aria-pressed="true"]{background:rgba(255,255,255,.25)}
 .wx-sat.wx-full .wx-swrap{flex:1;display:flex;min-height:0}.wx-sat.wx-full .wx-sv{flex:1;height:auto;border-radius:0}
 .wx-sat.wx-full .wx-snote{color:#aaa;padding:0 12px 8px;margin:6px 0 0}
+.wx-fold{padding:0;margin:0 0 8px}
+.wx-fold>summary,.wx-fs{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;gap:10px}
+.wx-fold>summary::-webkit-details-marker{display:none}
+.wx-fh{flex:1;min-width:0;display:flex;flex-direction:column}.wx-fh b{font-size:1.05rem}.wx-fh small{color:var(--text2);font-size:.8rem;line-height:1.3}
+.wx-fold>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--text2);border-bottom:2px solid var(--text2);transform:rotate(45deg);margin:0 2px 4px 2px;flex:0 0 auto;transition:transform .2s}
+.wx-fold[open]>summary::after{transform:rotate(-135deg);margin:4px 2px 0 2px}
+.wx-fold>:not(summary){margin-left:14px;margin-right:14px}.wx-fold[open]{padding-bottom:10px}
+.wx-far{background:var(--card);border-radius:14px;padding:12px 14px;margin:10px 0}
