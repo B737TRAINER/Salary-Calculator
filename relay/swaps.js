@@ -2,6 +2,7 @@
 // A pilot offers one flight or some leave days; crew of the same airline, the same rank group (Captains & Commanders,
 // or First Officers) and the same base see it. It is only an offer: every swap still goes through the company.
 //
+// A "flight" offer can also be a simulator duty (flight.kind "sim").
 // POST /swap/<op>  with JSON {board: {al, grp, base}, ...}
 //   list      offers on the board (each pilot's own offers come with the requests on them)
 //   offer     post an offer: {offer: {mode: "flight"|"leave", flight|leave, want, note, name, wa}}
@@ -91,9 +92,11 @@ export class SwapBoard {
       const o = { id: hex(crypto.getRandomValues(new Uint8Array(8))), uid, mode, at: now, name: str(x.name, 40), note: str(x.note, 200), reqs: [] };
       if (!o.name) return json({ error: "Add your name first." }, 400);
       if (mode === "flight") {
-        const f = x.flight || {}, d = day(f.date);
-        const fl = { no: str(f.no, 10).toUpperCase().replace(/\s/g, ""), date: d, route: str(f.route, 40).toUpperCase(), dep: iso(f.dep), arr: iso(f.arr), rep: iso(f.rep), blk: Math.max(0, Math.min(1440, Math.round(+f.blk || 0))), ac: str(f.ac, 12) };
-        if (!fl.no || !d || !/^[A-Z]{3}([–-][A-Z]{3}){1,8}$/.test(fl.route)) return json({ error: "Choose a flight from your roster." }, 400);
+        const f = x.flight || {}, d = day(f.date), sim = f.kind === "sim"; // a flight, or a simulator duty
+        const fl = { kind: sim ? "sim" : "flight", no: str(f.no, 16).toUpperCase().replace(/\s/g, ""), date: d, route: str(f.route, 40).toUpperCase(), stn: str(f.stn, 3).toUpperCase(),
+          dep: iso(f.dep), arr: iso(f.arr), rep: iso(f.rep), blk: Math.max(0, Math.min(1440, Math.round(+f.blk || 0))), ac: str(f.ac, 12) };
+        if (sim) { if (!fl.no) fl.no = "SIM"; if (!/^([A-Z]{3})?$/.test(fl.stn) || (fl.route && !/^[A-Z]{3}([–-][A-Z]{3}){0,8}$/.test(fl.route))) fl.route = fl.stn = ""; }
+        if (!fl.no || !d || (!sim && !/^[A-Z]{3}([–-][A-Z]{3}){1,8}$/.test(fl.route))) return json({ error: "Choose a flight or simulator duty from your roster." }, 400);
         o.flight = fl; o.until = d;
       } else {
         const l = x.leave || {}, from = day(l.from), to = day(l.to);
@@ -146,7 +149,7 @@ export class SwapBoard {
     if (op === "contact") {
       const to = mine ? (rq(q.rid) || {}).wa : o.wa;
       if (!to) return json({ error: "This pilot hasn't turned on their WhatsApp button. Tap I'm interested instead." }, 404);
-      const what = o.mode === "flight" ? `${o.flight.no} on ${o.flight.date}` : `${o.leave.type} leave ${o.leave.from} to ${o.leave.to}`;
+      const what = o.mode === "flight" ? `${o.flight.kind === "sim" ? "simulator duty" : o.flight.no} on ${o.flight.date}` : `${o.leave.type} leave ${o.leave.from} to ${o.leave.to}`;
       const text = mine ? `Hi, about your interest in my swap offer (${what}) on CrewVault.` : `Hi, I saw your swap offer on CrewVault: ${what}.`;
       return json({ link: "https://wa.me/" + to.slice(1) + "?text=" + encodeURIComponent(text) });
     }
