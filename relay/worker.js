@@ -17,8 +17,10 @@
 // POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
 //               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
 //               The directory is never in this public repository.
+// POST /swap/…  Flight & Leave Swap boards (relay/swaps.js): offers shown to crew of the same airline, rank group and base.
 import { accounts, AccountGate, AccountVault } from "./accounts.js";
-export { AccountGate, AccountVault };
+import { swaps, SwapBoard } from "./swaps.js";
+export { AccountGate, AccountVault, SwapBoard };
 // Only the app's websites may send reports or use the calendar relay.
 const APPS = ["https://crewvault.pages.dev", "https://b737trainer.github.io"];
 // The Android test app runs from https://localhost (Capacitor); it may use accounts too.
@@ -36,13 +38,13 @@ export default {
     const cors = { "Access-Control-Allow-Origin": ok ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
     const path = new URL(req.url).pathname;
     // Accounts, backup and family view (relay/accounts.js).
-    if (path.startsWith("/acct/") || path === "/family/view") {
+    if (path.startsWith("/acct/") || path === "/family/view" || path.startsWith("/swap/")) {
       const allowed = APP_ORIGINS.includes(origin);
       const c = { "Access-Control-Allow-Origin": allowed ? origin : APPS[0], "Vary": "Origin", "Cache-Control": "no-store" };
       if (req.method === "OPTIONS") return new Response(null, { headers: { ...c, "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Family-Code", "Access-Control-Max-Age": "86400" } });
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Family-Code, X-CV-Test", "Access-Control-Max-Age": "86400" } });
       if (origin && !allowed) return new Response("Forbidden", { status: 403 });
-      return accounts(req, env, path, c);
+      return path.startsWith("/swap/") ? swaps(req, env, path, c) : accounts(req, env, path, c);
     }
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" } });
     if (path === "/reports" || path === "/reports/ack") return collect(req, env, path);
