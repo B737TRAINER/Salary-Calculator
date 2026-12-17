@@ -22,6 +22,14 @@ const HW = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,
   556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const ascii = s => String(s == null ? "" : s).replace(/₹/g, "Rs ").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[–—]/g, "-").replace(/·/g, "-").replace(/[^\x20-\x7e]/g, "");
 const tw = (s, sz, b) => [...ascii(s)].reduce((a, c) => a + (HW[c.charCodeAt(0) - 32] || 556), 0) * sz / 1000 * (b ? 1.06 : 1);
+let ICON = null; // {w, data: JPEG bytes as a binary string}
+function loadIcon(){
+  const img = new Image();
+  img.onload = () => { try { const w = 120, c = document.createElement("canvas"); c.width = c.height = w; const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, w, w); x.drawImage(img, 0, 0, w, w);
+    ICON = {w, data: atob(c.toDataURL("image/jpeg", .92).split(",")[1])}; } catch(e){} };
+  img.src = "stmt-icon.png";
+}
 const C = {ink: [0.11,0.13,0.17], mute: [0.42,0.45,0.5], line: [0.86,0.88,0.91], soft: [0.96,0.97,0.98], navy: [0.07,0.2,0.38],
   blue: [0.15,0.42,0.78], green: [0.13,0.6,0.35], amber: [0.9,0.58,0.1], red: [0.82,0.2,0.2], white: [1,1,1], tint: [0.92,0.95,0.99]};
 function PDF(){
@@ -47,15 +55,23 @@ function PDF(){
       if (line){ api.text(line, x, y, sz, o); y += sz * 1.4; }
       return y;
     },
+    // The CrewVault icon (a JPEG made when the app starts), in a rounded square
+    icon(x, y, w){
+      if (!ICON) return; const r = w * .22, k = r * .45, X0 = n(x), Y0 = n(Ht - y - w), X1 = n(x + w), Y1 = n(Ht - y);
+      ops.push(`q ${n(X0 + r)} ${Y0} m ${n(X1 - r)} ${Y0} l ${n(X1 - k)} ${Y0} ${X1} ${n(Y0 + k)} ${X1} ${n(Y0 + r)} c ${X1} ${n(Y1 - r)} l ${X1} ${n(Y1 - k)} ${n(X1 - k)} ${Y1} ${n(X1 - r)} ${Y1} c ` +
+        `${n(X0 + r)} ${Y1} l ${n(X0 + k)} ${Y1} ${X0} ${n(Y1 - k)} ${X0} ${n(Y1 - r)} c ${X0} ${n(Y0 + r)} l ${X0} ${n(Y0 + k)} ${n(X0 + k)} ${Y0} ${n(X0 + r)} ${Y0} c W n ` +
+        `${n(w)} 0 0 ${n(w)} ${X0} ${Y0} cm /Im1 Do Q`);
+    },
     count: () => pages.length,
     bytes(){
       const obj = [], kids = [];
       obj.push("<< /Type /Catalog /Pages 2 0 R >>", null,
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+      const im = ICON ? (obj.push(`<< /Type /XObject /Subtype /Image /Width ${ICON.w} /Height ${ICON.w} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${ICON.data.length} >>\nstream\n${ICON.data}\nendstream`), ` /XObject << /Im1 ${obj.length} 0 R >>`) : "";
       for (const p of pages){
         const c = p.join("\n"); obj.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
-        obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${Ht}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${obj.length} 0 R >>`);
+        obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${Ht}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${im} >> /Contents ${obj.length} 0 R >>`);
         kids.push(`${obj.length} 0 R`);
       }
       obj[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
@@ -321,8 +337,9 @@ function build(w, mode){
   const head = sub => {
     P.page();
     P.fill(0, 0, P.W, 64, C.navy);
-    P.text("CrewVault", L, 30, 15, {b: 1, c: C.white});
-    P.text(fam ? "For family" : "Monthly statement", L, 48, 9.5, {c: [0.78,0.85,0.95]});
+    const ix = ICON ? L + 48 : L; P.icon(L, 12, 40);
+    P.text("CrewVault", ix, 30, 15, {b: 1, c: C.white});
+    P.text(fam ? "For family" : "Monthly statement", ix, 48, 9.5, {c: [0.78,0.85,0.95]});
     P.text(title, R, 30, 15, {b: 1, c: C.white, al: "r"});
     P.text((fam ? [name, base && "home base " + base] : [name, P$ && P$.rank, base]).filter(Boolean).join("  -  "), R, 48, 9, {c: [0.78,0.85,0.95], al: "r", w: 300});
     y = 92; if (sub){ P.text(sub, L, y, 13, {b: 1}); y += 16; }
@@ -626,7 +643,7 @@ function make(mode){
     saveFile(blob, name);
   } catch(err){ msg.textContent = "Could not make the statement. " + (err && err.message || ""); }
 }
-function start(){ const b = $("rv-stmt"), f = $("rv-sfam"); if (b) b.addEventListener("click", () => make()); if (f) f.addEventListener("click", () => make("family")); }
+function start(){ loadIcon(); const b = $("rv-stmt"), f = $("rv-sfam"); if (b) b.addEventListener("click", () => make()); if (f) f.addEventListener("click", () => make("family")); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 window.__statement = {work, build, make};
 })();
