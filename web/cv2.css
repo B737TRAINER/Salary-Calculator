@@ -216,3 +216,26 @@ h1{letter-spacing:-.01em;font-weight:700}
 .dc-cap.dc-ok{color:var(--earn);background:color-mix(in srgb,var(--earn) 13%,transparent)}
 .dc-row{min-height:64px}
 .ea-chart{justify-content:center}.ea-chart .cv2-b{max-width:64px}
+.ea-chart{justify-content:center}.ea-chart .cv2-b{max-width:64px}
+
+/* ---------- Settings ---------- */
+.cv2-logo{width:30px;height:30px;border-radius:8px}
+.st-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold-ink);margin-right:12px}
+.st-ic svg{width:1.25rem;height:1.25rem}
+.cv2s > details.pf-box > summary{display:flex;align-items:center}
+.cv2s > details.pf-box > summary .pf-sum{flex:1;min-width:0}
+.cv2s > details.pf-box{margin-top:8px}
+.cv2s > .list > .row{gap:0}
+.st-prof{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:#fff;cursor:pointer;padding:16px 18px;
+  background:linear-gradient(160deg,#1C3452 0%,#122236 100%);border:.5px solid var(--gold-line)}
+.st-av{width:54px;height:54px;font-size:1.1rem}
+.st-pm{flex:1;min-width:0;display:flex;flex-direction:column}
+.st-pm b{font-family:var(--font-d);font-size:1.15rem;font-weight:650}
+.st-pm small{font-size:.8rem;opacity:.75;margin-top:2px}
+.st-prof .chev{color:rgba(255,255,255,.7)}
+.st-look{padding:14px 16px}
+.st-lh{display:flex;align-items:center;margin-bottom:12px}
+.st-look .st-pm small{color:var(--text2);opacity:1}
+.st-look .st-pm b{font-size:1rem;font-family:var(--font)}
+.st-look .seg{margin:0}
+.cv2s > .pf-disc{margin-top:10px}

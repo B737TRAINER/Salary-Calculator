@@ -236,6 +236,6 @@ addEventListener("hashchange", () => { if (onHome()) draw(); });
 addEventListener("storage", draw);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && onHome()) draw(); });
 setInterval(() => { if (!document.hidden && onHome()) draw(); }, 60000); // the countdown keeps up
-window.__glance = {draw, cal: mon => glance(load(), new Date(), mon)};
+window.__glance = {draw, cal: mon => glance(load(), new Date(), mon), week: weekOf, dayOf};
 draw();
 })();
