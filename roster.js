@@ -1054,6 +1054,7 @@ function flightDetail(e){
   if (e.kind === "stay" && e.dep) h += row("Until", dt(e.dep));
   h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row(fl ? "Block time" : e.kind === "ground" ? "Duration" : "", e.kind === "off" || e.kind === "stay" ? "" : hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
+  if ((fl || e.kind === "ground") && window.__fatigue) h += window.__fatigue.cardHTML(e); // Fatigue row next to Training; opens to the sleep plan (fatigue.js)
   // Crew Access lists "LAST, FIRST": show "First Last"
   const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
@@ -1062,7 +1063,6 @@ function flightDetail(e){
   if (pilots.length) h += `<p class="foot fd-note" id="fd-acct-note" hidden></p>`;
   // Weather for this sector (weather.js): METAR and TAF for the airports at each end, around them and along the way.
   const wxOk = fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || ""), tr = fl ? fr24(e) : null;
-  if ((fl || e.kind === "ground") && window.__fatigue) h += window.__fatigue.cardHTML(e); // fatigue level, sleep plan, hours awake (fatigue.js)
   if (fl) h += `<div class="fd-acts">${wxOk ? `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Check weather</button>` : ""}${tr && tr.reg ? `<a class="btn-tinted fd-tr" href="${esc(tr.url)}" target="_blank" rel="noopener">Track flight</a>` : `<button type="button" class="btn-tinted fd-tr" id="fd-tr-add">Track flight</button>`}</div>`
     + (tr && tr.reg ? `<p class="fd-trn">Tracks aircraft ${esc(tr.what)} on Flightradar24: where it is now and when it lands. <button type="button" class="fd-trc" id="fd-tr-edit">Change</button></p>` : "")
     + `<form class="fd-trf" id="fd-trf"${tr && tr.reg ? " hidden" : " hidden"}><label for="fd-trr">Aircraft registration${e.reg ? "" : " (not on your roster yet)"}</label><div><input id="fd-trr" maxlength="7" placeholder="VT-BXT" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(normReg(e.reg))}"><button type="submit" class="btn-tinted">Track</button></div>${tr && !tr.reg ? `<p class="fd-trn">Or <a href="${esc(tr.url)}" target="_blank" rel="noopener">track by flight number ${esc(tr.what)}</a>.</p>` : ""}</form>`;

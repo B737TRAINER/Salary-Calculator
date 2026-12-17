@@ -151,9 +151,10 @@ function planHTML(d){
 function cardHTML(e){
   const t = +new Date(e.start || e.date), d = all().find(x => x.items.some(i => +i.start === t));
   if (!d) return "";
-  return `<div class="fat-card"><div class="fat-head"><b>Fatigue</b>${chip(d)}</div>
+  // Folded: a "Fatigue  Low/Moderate/High" row next to Training; tap it for the sleep plan.
+  return `<details class="fat-fold"><summary class="fd-row fat-sum"><span>Fatigue</span><b>${chip(d)}<span class="chev" aria-hidden="true"></span></b></summary><div class="fat-card">
     ${d.why.length ? `<small class="fat-n">${esc(d.why.join(", "))}</small>` : `<small class="fat-n">No early start, night flying, long day or short rest.</small>`}
-    ${planHTML(d)}<small class="fat-n fat-guide">CrewVault's own guide, not a medical tool. Your times are on the FDTL page.</small></div>`;
+    ${planHTML(d)}<small class="fat-n fat-guide">CrewVault's own guide, not a medical tool. Your times are on the FDTL page.</small></div></details>`;
 }
 
 // The Fatigue section on the FDTL tab: the next duty's plan, the coming duties and your times.
