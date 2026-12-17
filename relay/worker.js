@@ -17,9 +17,11 @@
 // POST /directory/load  the private repository B737TRAINER/Salary-Calculator-Reports loads the pilots' phone directory
 //               and the crew code (as a hash) into the CrewBook, signed in with GitHub's own token (OIDC) as above.
 //               The directory is never in this public repository.
+// GET  /wx?ids=… METAR and TAF for the airports of a sector, from aviationweather.gov (relay/wx.js).
 // POST /swap/…  Flight & Leave Swap boards (relay/swaps.js): offers shown to crew of the same airline, rank group and base.
 import { accounts, AccountGate, AccountVault } from "./accounts.js";
 import { swaps, SwapBoard } from "./swaps.js";
+import { wx } from "./wx.js";
 export { AccountGate, AccountVault, SwapBoard };
 // Only the app's websites may send reports or use the calendar relay.
 const APPS = ["https://crewvault.pages.dev", "https://b737trainer.github.io"];
@@ -54,6 +56,12 @@ export default {
       return book(env).fetch("https://book/load", { method: "POST", body: await req.text() });
     }
     if (path === "/sync" || path.startsWith("/sync/")) return sync(req, env, path, origin);
+    if (path === "/wx") {
+      const app = APP_ORIGINS.includes(origin), c = { "Access-Control-Allow-Origin": app ? origin : APPS[0], "Vary": "Origin" };
+      if (req.method === "OPTIONS") return new Response(null, { headers: { ...c, "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
+      if (!app) return new Response("Forbidden", { status: 403, headers: c });
+      return wx(req, ctx, c);
+    }
     if (origin && !ok) return new Response("Forbidden", { status: 403 });
     if (req.method === "POST" && path === "/report") {
       if (!ok) return new Response("Forbidden", { status: 403 });
