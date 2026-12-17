@@ -367,10 +367,18 @@
 <!-- SETTINGS -->
 <section class="view" id="v-fdtl" data-view="fdtl" aria-labelledby="t-fdtl">
  <header class="lt-head"><h1 id="t-fdtl">FDTL</h1></header>
- <p class="lead">Block time flown in the last 7, 14, 28, 90 and 365 days, against the flight time limits. Positioning sectors are not counted.</p>
+ <p class="lead">Your roster checked against the flight and duty time limits for flight crew (DGCA CAR Section 7, Series J, Part III): flight time and duty period, each duty's FDP, flight time and landings, the rest between duties, weekly rest and night duties.</p>
+ <h2 class="group-h">Report and post-flight times</h2>
+ <div class="card ftl-card ftl-box" id="ftl-times"></div>
+ <h2 class="group-h">Flight time and duty period</h2>
  <div class="card ftl-card" id="ftl-list"></div>
- <p class="foot" id="ftl-empty" hidden>No flights yet. Import your roster and your block time shows here.</p>
- <p class="foot">Worked out on this phone from your saved roster and logbook, up to now. A guide only: check your operator's FDTL records.</p>
+ <p class="foot" id="ftl-empty" hidden>No flights yet. Import your roster and your hours show here.</p>
+ <h2 class="group-h">Weekly rest and night duty</h2>
+ <div class="card ftl-card ftl-box" id="ftl-rest"></div>
+ <h2 class="group-h">Next 14 days</h2>
+ <div class="card ftl-card ftl-box" id="ftl-next"></div>
+ <details class="card ftl-card ftl-box ftl-fold"><summary>Last 14 days</summary><div id="ftl-past"></div></details>
+ <p class="foot">Worked out on this phone from your saved roster and logbook. Report and release are the roster's times, or the times above; the FDP ends on blocks. A guide only: your operator's FDTL records are what count.</p>
  <div class="imp-actions"><button type="button" class="btn-tinted" data-open-import>Import Roster</button></div>
 </section>
 
@@ -508,7 +516,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 89</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 90</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
