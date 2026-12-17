@@ -1020,6 +1020,10 @@ input.sw:checked::after{transform:translateX(20px)}
 /* ---------- Weather for a sector (weather.js) ---------- */
 .fd-acts{display:flex;gap:8px;margin:14px 0 4px}.fd-acts>*{flex:1;min-width:0;white-space:nowrap;padding-left:8px;padding-right:8px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .fd-trn{margin:4px 2px 0;font-size:.8rem;color:var(--text2);text-align:center}
+.fd-trc{border:0;background:none;padding:0 2px;font:inherit;color:var(--accent);font-weight:600;cursor:pointer}
+.fd-trf{margin:8px 0 0}.fd-trf label{display:block;font-size:.8rem;color:var(--text2);margin:0 2px 4px}
+.fd-trf div{display:flex;gap:8px}.fd-trf div .btn-tinted{flex:0 0 auto;width:auto;margin:0;padding:0 22px}.fd-trf input{flex:1;min-width:0;font:inherit;text-transform:uppercase;padding:10px 12px;border:0;border-radius:12px;background:var(--fill);color:var(--text)}
+.fd-trf .fd-trn{text-align:left}.fd-trf a{color:var(--accent)}
 .wx-sheet .sheet-head h2{flex:1;text-align:center}
 .wx-top{display:flex;justify-content:space-between;gap:10px;margin:0 2px 6px}.wx-top b{display:block;font-size:1.05rem}.wx-top span{font-size:.84rem;color:var(--text2)}
 .wx-sec{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text2);margin:20px 4px 4px;font-weight:600}

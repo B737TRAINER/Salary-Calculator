@@ -160,12 +160,10 @@ async function load(){
   draw();
 }
 
-// Flightradar24 for a flight: the aircraft's page by registration near the day of the flight (it shows where that aircraft is now),
-// otherwise the flight number's page (its recent and coming flights). Opens the Flightradar24 app instead where it's installed.
+// Flightradar24 for a flight: the aircraft's registration (where it is now and whether it has landed); the flight number only when there's no registration.
 function fr24(e){
-  const t = +new Date(e.start), soon = t - Date.now() < 36 * 36e5 && Date.now() - t < 24 * 36e5;
-  const reg = String(e.reg || "").toUpperCase().replace(/^VT-?/, "VT-"), fn = String(e.name || "").replace(/\s+/g, "").toLowerCase();
-  if (reg && /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(reg) && soon) return {url: "https://www.flightradar24.com/data/aircraft/" + reg.toLowerCase(), what: reg};
+  const t = String(e.reg || "").toUpperCase().replace(/\s+/g, ""), reg = /^[A-Z]{3}$/.test(t) ? "VT-" + t : t.replace(/^VT-?/, "VT-"), fn = String(e.name || "").replace(/\s+/g, "").toLowerCase();
+  if (reg && /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(reg)) return {url: "https://www.flightradar24.com/data/aircraft/" + reg.toLowerCase(), what: reg};
   if (/^[a-z0-9]{2}\d{1,4}[a-z]?$/.test(fn)) return {url: "https://www.flightradar24.com/data/flights/" + fn, what: fn.toUpperCase()};
   return null;
 }
