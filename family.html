@@ -39,6 +39,8 @@ h1{font-size:1.9rem;font-weight:700;margin:6px 0 2px}
 .it .m small{display:block;color:var(--text2);font-size:.84rem}
 .it .t{text-align:right;font-variant-numeric:tabular-nums;font-size:.92rem;white-space:nowrap}
 .it .t small{display:block;color:var(--text2);font-size:.78rem}
+.trk-now{margin-left:6px}
+.trk{display:inline-block;margin-top:5px;padding:4px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:600;text-decoration:none}
 input{width:100%;min-height:50px;border-radius:12px;border:.5px solid var(--sep);background:var(--card);color:var(--text);padding:0 14px;font-size:1.25rem;letter-spacing:.18em;text-transform:uppercase;text-align:center}
 button{font:inherit;cursor:pointer}
 .btn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:10px}
@@ -158,9 +160,17 @@ async function load(){
   draw();
 }
 
+// Flightradar24 for a flight: the aircraft's registration (where it is now and whether it has landed); the flight number only when there's no registration.
+function fr24(e){
+  const t = String(e.reg || "").toUpperCase().replace(/\s+/g, ""), reg = /^[A-Z]{3}$/.test(t) ? "VT-" + t : t.replace(/^VT-?/, "VT-"), fn = String(e.name || "").replace(/\s+/g, "").toLowerCase();
+  if (reg && /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(reg)) return {url: "https://www.flightradar24.com/data/aircraft/" + reg.toLowerCase(), what: reg};
+  if (/^[a-z0-9]{2}\d{1,4}[a-z]?$/.test(fn)) return {url: "https://www.flightradar24.com/data/flights/" + fn, what: fn.toUpperCase()};
+  return null;
+}
+const track = e => { const t = fr24(e); return t ? `<a class="trk" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Track ${esc(e.name)} on Flightradar24">Track</a>` : ""; };
 function line(e){
   const s = e.start ? new Date(e.start) : null, a = e.arr ? new Date(e.arr) : null;
-  if (e.kind === "flight") return `<div class="it flight"><span class="k"></span><span class="m"><b>${esc(e.name)}</b> ${arrow(e.route)}${e.role === "DH" ? " <small>Travelling as passenger</small>" : e.reg || e.ac ? `<small>${esc([e.ac, e.reg].filter(Boolean).join(" · "))}</small>` : ""}${(e.pilots || []).length ? `<small>${e.pilots.map(p => esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : "")).join(", ")}</small>` : ""}</span><span class="t">${s ? T(s) : ""}${a ? "–" + T(a) : ""}${s && a ? `<small>${Math.floor((a - s) / 3600e3)}h ${String(Math.round((a - s) / 60000) % 60).padStart(2, "0")}m</small>` : ""}</span></div>`;
+  if (e.kind === "flight") return `<div class="it flight"><span class="k"></span><span class="m"><b>${esc(e.name)}</b> ${arrow(e.route)}${e.role === "DH" ? " <small>Travelling as passenger</small>" : e.reg || e.ac ? `<small>${esc([e.ac, e.reg].filter(Boolean).join(" · "))}</small>` : ""}${(e.pilots || []).length ? `<small>${e.pilots.map(p => esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : "")).join(", ")}</small>` : ""}</span><span class="t">${s ? T(s) : ""}${a ? "–" + T(a) : ""}${s && a ? `<small>${Math.floor((a - s) / 3600e3)}h ${String(Math.round((a - s) / 60000) % 60).padStart(2, "0")}m</small>` : ""}${track(e)}</span></div>`;
   if (e.kind === "off") return `<div class="it off"><span class="k"></span><span class="m"><b>${esc(e.name || "Off")}</b></span></div>`;
   if (e.kind === "hotel" || e.kind === "stay") return `<div class="it hotel"><span class="k"></span><span class="m"><b>Layover${e.stn ? " in " + esc(e.stn) : ""}</b></span></div>`;
   return `<div class="it ground"><span class="k"></span><span class="m"><b>${esc(String(e.name || "Duty").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "))}</b>${e.stn ? `<small>${esc(e.stn)}</small>` : ""}</span><span class="t">${s ? T(s) : ""}</span></div>`;
@@ -168,7 +178,7 @@ function line(e){
 function status(list){
   const now = Date.now(), fl = list.filter(e => e.kind === "flight" && e.start && e.arr);
   const air = fl.find(e => +new Date(e.start) <= now && now <= +new Date(e.arr));
-  if (air) return ["✈️", "Flying now: " + esc(air.name) + " " + arrow(air.route), "Lands at " + T(new Date(air.arr))];
+  if (air) return ["✈️", "Flying now: " + esc(air.name) + " " + arrow(air.route), "Lands at " + T(new Date(air.arr)) + (track(air) ? " " + track(air).replace('class="trk"', 'class="trk trk-now"').replace(">Track<", ">Track this flight<") : "")];
   const last = fl.filter(e => +new Date(e.arr) < now).pop(), next = fl.find(e => +new Date(e.start) > now);
   const today = list.filter(e => dayKey(new Date(e.date || e.start)) === dayKey(new Date()));
   const off = today.find(e => e.kind === "off");
