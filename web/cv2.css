@@ -239,3 +239,22 @@ h1{letter-spacing:-.01em;font-weight:700}
 .st-look .st-pm b{font-size:1rem;font-family:var(--font)}
 .st-look .seg{margin:0}
 .cv2s > .pf-disc{margin-top:10px}
+button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
+.cv2-dd{text-align:left;border:0;border-radius:20px;padding:18px 16px;width:min(560px,94vw);max-height:86vh;background:var(--bg);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.cv2-dd::backdrop{background:rgba(10,18,29,.5)}
+.cv2-dd .dd-h{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.cv2-dd h2{margin:2px 0 0;font-family:var(--font-d);font-size:1.4rem}
+.cv2-dd small{color:var(--text2)}
+.cv2-dd .row b{flex:none;margin-left:10px}
+/* FDTL: times for each airline */
+.ftl-tt{display:block;font-size:1rem;margin-bottom:6px}
+.ftl-tbl{margin-top:12px;border-top:.5px solid var(--sep);padding-top:10px}
+.ftl-tbl summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.ftl-tw{overflow-x:auto;margin:10px -4px 6px}
+.ftl-tbl table{border-collapse:collapse;font-size:.78rem;width:100%;min-width:480px;font-variant-numeric:tabular-nums}
+.ftl-tbl th,.ftl-tbl td{padding:7px 6px;border-bottom:.5px solid var(--sep);text-align:center;white-space:nowrap}
+.ftl-tbl tbody th{text-align:left;font-weight:500;color:var(--text2);white-space:normal;min-width:120px}
+.ftl-tbl thead th{font-weight:650;font-size:.74rem}
+.ftl-tbl .me{background:var(--gold-soft);font-weight:700}
+.ftl-tbl sup{color:var(--gold-ink);font-weight:700}
+.ftl-tbl th{text-transform:none;letter-spacing:0}.ftl-tbl tbody th{font-size:.76rem;min-width:110px}.ftl-tbl table{min-width:520px}

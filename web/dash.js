@@ -64,17 +64,52 @@ function nextDutyCard(){
     <div class="nd-ends"><b>${esc(A)}</b><span>${esc(left)}</span><b>${esc(B)}</b></div></button>`;
   c.firstChild.onclick = () => window.__roster && window.__roster.flightDetail && window.__roster.flightDetail(f);
 }
+// ---------- Duty hours for a month, the way Crew Access totals them ----------
+// Flight duties: report before the first departure (60 min, or the airline's time) to 15 min after the last arrival.
+// Simulator and ground training: report 1 hour before the simulator, 30 min after it ends (from FDTL's duties()).
+// Standby: the whole standby period, unless it overlaps a duty (then the duty already counts that time).
+function dutyMonth(y, m){
+  const inM = d => d.getFullYear() === y && d.getMonth() === m;
+  const ds = dutyList().filter(d => inM(d.start));
+  const duty = ds.reduce((t, d) => t + Math.max(0, d.len || 0), 0);
+  // Standby: the same counted time as FDTL (the full standby by default, less any part a duty already covers)
+  let S = []; try { S = window.__fdtl.engine(saved()).S; } catch(e){}
+  const sb = S.filter(x => inM(x.s)), stand = sb.reduce((t, x) => t + x.duty, 0);
+  return {flightSim: duty, standby: stand, total: duty + stand, duties: ds.length, standbys: sb.length};
+}
+window.__cvDuty = dutyMonth;
+const tt = () => { const T = window.__fdtl && window.__fdtl.times ? window.__fdtl.times() : null; if (!T) return "";
+  return `Flights: report ${T.dom} min before departure${T.big != null ? ` (${T.big} min for international flights from the big airports)` : T.intl !== T.dom ? ` (international ${T.intl} min)` : ""}, off ${T.post} min after landing${T.postIntl !== T.post ? ` (international ${T.postIntl} min)` : ""}. Simulator: report ${T.simRep} min before, off ${T.simPost} min after. Standby: ${T.sby === 100 ? "the full time" : T.sby + "% of the time"}. A report or release time on your roster is used when it has one. Change these in FDTL.`; };
+// Tap Duty hours: every duty of the month with its report and off times, to check against Crew Access
+function dutySheet(){
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), inM = d => d.getFullYear() === y && d.getMonth() === m;
+  const ds = dutyList().filter(d => inM(d.start)), r = dutyMonth(y, m);
+  let S = []; try { S = window.__fdtl.engine(saved()).S; } catch(e){}
+  const sb = S.filter(x => inM(x.s));
+  const dt = d => `${d.getDate()} ${MON[d.getMonth()]}`, rows = [
+    ...ds.map(d => ({at: d.start, h: `${dt(d.start)} · ${esc(d.label)}`, s: `${d.sim && !d.sectors ? "Report 1 h before the simulator" : "Report"} ${tm(d.start)} · off ${tm(d.end)}${d.end.getDate() !== d.start.getDate() ? " next day" : ""}`, v: d.len})),
+    ...sb.map(x => ({at: x.s, h: `${dt(x.s)} · Standby${x.apt ? " (airport)" : ""}`, s: `${tm(x.s)} to ${tm(x.end)}${x.called ? " · called out: the duty counts the overlap" : ""}`, v: x.duty}))
+  ].sort((a, b) => a.at - b.at);
+  let dlg = $("cv2-dd"); if (!dlg){ dlg = document.createElement("dialog"); dlg.id = "cv2-dd"; dlg.className = "cv2-dd"; document.body.append(dlg);
+    dlg.addEventListener("click", e => { if (e.target === dlg || e.target.closest("[data-x]")) dlg.close(); }); }
+  dlg.innerHTML = `<div class="dd-h"><div><small>${MON[m]} ${y}</small><h2>Duty hours ${hm(r.total)}</h2></div><button type="button" class="pill" data-x>Done</button></div>
+   <p class="foot" style="margin:0 0 10px">${esc(tt())}</p>
+   <div class="list">${rows.map(x => `<div class="row"><span class="row-main"><span>${x.h}</span><small>${esc(x.s)}</small></span><b class="num">${hm(x.v)}</b></div>`).join("") || '<div class="row">No duties this month.</div>'}</div>
+   <p class="foot" style="margin:10px 0 0">Flights and simulator ${hm(r.flightSim)} · standby ${hm(r.standby)}. Times are on this phone's clock.</p>`;
+  dlg.showModal();
+}
+document.addEventListener("click", e => { if (e.target.closest("#cv2-duty")) dutySheet(); });
 // ---------- Three tiles: flying hours, duty hours, earnings ----------
 function tiles(){
   const box = $("h-glance"); if (!box) return;
   let c = $("cv2-tiles"); if (!c){ c = document.createElement("div"); c.id = "cv2-tiles"; c.className = "cv2-tiles"; } const nx = $("cv2-next"); if (nx && nx.nextElementSibling !== c) nx.after(c);
   const now = new Date(), y = now.getFullYear(), m = now.getMonth(), inM = d => d.getFullYear() === y && d.getMonth() === m;
   const ds = dutyList().filter(d => inM(d.start));
-  const fly = saved().filter(e => inM(new Date(e.start || e.date))).reduce((t, e) => t + weekOf(e), 0), duty = ds.reduce((t, d) => t + Math.max(0, d.len || 0), 0);
+  const fly = saved().filter(e => inM(new Date(e.start || e.date))).reduce((t, e) => t + weekOf(e), 0), duty = dutyMonth(y, m).total;
   const con = document.body.classList.contains("con"), net = ($(con ? "ch-net" : "h-net") || {}).textContent || "";
   const mon = now.toLocaleDateString("en-GB", {month: "short"});
   c.innerHTML = `<a class="cv2-tile" href="#roster"><svg><use href="#i-fly"/></svg><small>Total hours</small><b class="num">${hm(fly)}</b><i>${mon} roster</i></a>
-   <a class="cv2-tile" href="#fdtl"><svg><use href="#i-fdtl"/></svg><small>Duty hours</small><b class="num">${hm(duty)}</b><i>${mon} roster</i></a>
+   <button type="button" class="cv2-tile" id="cv2-duty"><svg><use href="#i-fdtl"/></svg><small>Duty hours</small><b class="num">${hm(duty)}</b><i>${mon} · incl. standby</i></button>
    <a class="cv2-tile" href="#calc"><svg><use href="#i-calc"/></svg><small>Earnings</small><b class="num">${esc(net.replace(/\s/g, "") || "—")}</b><i>Est. take-home</i></a>`;
 }
 function trend(){

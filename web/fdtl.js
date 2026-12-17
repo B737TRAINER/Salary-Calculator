@@ -16,16 +16,29 @@ const NIGHT = {ft: 8, fdp: 600, land: 2}; // a duty encroaching night duty
 const BIG7 = new Set(["BOM", "DEL", "MAA", "HYD", "BLR", "CCU", "NMI"]);
 const TKEY = "cv-fdtl-times";
 const airline = () => { try { return localStorage.getItem("aix-airline") || "aix"; } catch(e){ return "aix"; } };
-const DEF = a => a === "aix" ? {dom: 60, intl: 60, big: 75, post: 15} : a === "ai" ? {dom: 60, intl: 60, big: null, post: 30} : {dom: 60, intl: 60, big: null, post: 0};
+// Report and post-duty times by airline, in minutes. "ok" marks times the airline is known to use; the rest are
+// starting values for the pilot to check against their company manual and change here.
+const AIRLINES = [["aix", "Air India Express"], ["ai", "Air India"], ["akasa", "Akasa Air"], ["indigo", "IndiGo"], ["other", "Other airlines"]];
+const TABLE_T = {
+  aix:    {dom: 60, intl: 60, big: 75,   post: 15, postIntl: 30, simRep: 60, simPost: 30, sby: 100, ok: true},
+  ai:     {dom: 60, intl: 60, big: null, post: 30, postIntl: 30, simRep: 60, simPost: 30, sby: 100, ok: false},
+  akasa:  {dom: 60, intl: 60, big: null, post: 0,  postIntl: 0,  simRep: 60, simPost: 30, sby: 100, ok: false},
+  indigo: {dom: 60, intl: 60, big: null, post: 0,  postIntl: 0,  simRep: 60, simPost: 30, sby: 100, ok: false},
+  other:  {dom: 60, intl: 60, big: null, post: 0,  postIntl: 0,  simRep: 60, simPost: 30, sby: 100, ok: false}
+};
+const DEF = a => Object.assign({}, TABLE_T[a] || TABLE_T.other);
+const KEYS = ["dom", "intl", "big", "post", "postIntl", "simRep", "simPost", "sby"];
 const tkey = () => TKEY + ":" + airline();
-function saved(){ try { return JSON.parse(localStorage.getItem(tkey()) || "{}") || {}; } catch(e){ return {}; } }
-function times(){
-  const a = airline(), d = DEF(a), t = saved();
+function saved(a){ try { return JSON.parse(localStorage.getItem(a ? TKEY + ":" + a : tkey()) || "{}") || {}; } catch(e){ return {}; } }
+function times(a){
+  a = a || airline(); const d = DEF(a), t = saved(a);
   const n = (v, x) => v !== "" && v != null && Number.isFinite(+v) ? Math.max(0, Math.min(240, Math.round(+v))) : x;
-  return {dom: n(t.dom, d.dom), intl: n(t.intl, d.intl), big: d.big == null ? null : n(t.big, d.big), post: n(t.post, d.post), aix: a === "aix", ai: a === "ai", set: Object.keys(t).length > 0, def: d};
+  return {dom: n(t.dom, d.dom), intl: n(t.intl, d.intl), big: d.big == null ? null : n(t.big, d.big), post: n(t.post, d.post),
+    postIntl: n(t.postIntl, d.postIntl), simRep: n(t.simRep, d.simRep), simPost: n(t.simPost, d.simPost), sby: Math.min(100, n(t.sby, d.sby)),
+    aix: a === "aix", ai: a === "ai", set: Object.keys(t).length > 0, def: d, a};
 }
 const timesText = () => { const T = times();
-  return `report ${T.dom} min before departure (international ${T.intl} min${T.big != null ? `, ${T.big} min from BOM, DEL, MAA, HYD, BLR, CCU, NMI` : ""}); duty ends ${T.post ? T.post + " min after on blocks" : "on blocks"}`; };
+  return `report ${T.dom} min before departure (international ${T.intl} min${T.big != null ? `, ${T.big} min from BOM, DEL, MAA, HYD, BLR, CCU, NMI` : ""}); duty ends ${T.post ? T.post + " min after on blocks" : "on blocks"}${T.postIntl !== T.post ? ` (international ${T.postIntl} min)` : ""}; simulator: report ${T.simRep} min before, duty ends ${T.simPost} min after`; };
 const pad = n => String(n).padStart(2, "0");
 const hm = m => { const s = m < 0 ? "-" : ""; m = Math.abs(Math.round(m)); return `${s}${Math.floor(m / 60)}:${pad(m % 60)}`; };
 const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -81,10 +94,16 @@ function duties(all){
     const f = d.items[0], fl = d.items.filter(e => e.kind === "flight"), op = fl.filter(e => !isDH(e));
     const rep = f.rep && f.start - new Date(f.rep) >= 0 && f.start - new Date(f.rep) < 5 * H ? new Date(f.rep) : null;
     const lead = f.kind !== "flight" ? 0 : intlFlight(f) ? (T.big != null && BIG7.has(String(f.route).split("–")[0]) ? T.big : T.intl) : T.dom;
-    d.start = rep || new Date(+f.start - lead * MIN);
+    // Simulator and ground training: report 1 hour before the simulator starts (a briefing already on the roster counts as reported)
+    const simF = d.items.find(e => e.kind === "ground" && !/BRFG|BRIEF/i.test(e.name || ""));
+    if (!rep && f.kind !== "flight" && simF){ const r = new Date(+simF.start - T.simRep * MIN); d.start = r < f.start ? r : new Date(+f.start); }
+    else d.start = rep || new Date(+f.start - lead * MIN);
     d.fdpEnd = new Date(d.lastEnd);
     const lz = d.items[d.items.length - 1], rel = lz.rel ? new Date(lz.rel) : null;
-    d.end = rel && rel >= d.fdpEnd && rel - d.fdpEnd < 3 * H ? rel : new Date(d.lastEnd + (fl.length ? T.post : 0) * MIN);
+    // Post-duty: after a flight, the airline's post-flight time; after a simulator or ground duty, at least 30 minutes
+    const lastE = d.items.reduce((p, e) => +endOf(e) >= +endOf(p) ? e : p, d.items[0]);
+    const post = lastE.kind === "flight" ? (intlFlight(lastE) ? T.postIntl : T.post) : T.simPost;
+    d.end = rel && rel >= d.fdpEnd && rel - d.fdpEnd < 3 * H ? rel : new Date(d.lastEnd + post * MIN);
     d.len = (d.end - d.start) / MIN; d.fdp = (d.fdpEnd - d.start) / MIN;
     d.landings = op.length; d.sectors = fl.length; d.flying = op.length > 0;
     d.positioning = fl.length > 0 && !op.length; d.sim = d.items.some(e => e.kind === "ground"); d.groundOnly = !fl.length;
@@ -156,12 +175,16 @@ function nightRuns(D){
   }
   return runs;
 }
-// Standby on the roster (home or hotel unless the name says airport): when not called out, 25% (airport 100%) counts as duty.
+// Standby on the roster: counted as duty at the share set in the times table (100% by default, as Crew Access counts it).
+// Standby counts as duty: the full standby time by default (the share is set per airline in the times table).
+// When called out, the part of the standby that a duty already covers is not counted twice.
 function standbys(all, D){
-  return all.filter(e => e.kind === "off" && /^Standby/i.test(e.name || "") && e.start && e.mins).map(e => {
+  const pct = times().sby / 100;
+  return all.filter(e => e.kind === "off" && /^Standby|^SBY|Reserve/i.test(e.name || "") && e.start && e.mins > 0 && e.mins < 1440).map(e => {
     const s = new Date(e.start), end = new Date(+s + e.mins * MIN), apt = /\b(ASBY|APT|AIRPORT)\b/i.test(e.name || "");
     const called = D.some(d => d.start >= s && d.start < end);
-    return {s, end, mins: e.mins, apt, called, duty: called ? 0 : e.mins * (apt ? 1 : .25)};
+    const cover = D.reduce((t, d) => t + overlap(d.start, d.end, s, end) / MIN, 0);
+    return {s, end, mins: e.mins, apt, called, duty: Math.max(0, e.mins - cover) * pct};
   });
 }
 function engine(all){
@@ -183,13 +206,22 @@ const bar = (used, lim) => { const pct = Math.round(used / lim * 100), lvl = pct
   return {pct, lvl, html: `<div class="ftl-bar" role="progressbar" aria-valuenow="${Math.min(pct, 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(pct, 100)}%"></i></div>`}; };
 const pill = (ok, t) => `<span class="ftl-pill ${ok ? "ok" : "bad"}">${esc(t)}</span>`;
 function renderTimes(){
-  const el = $("ftl-times"); if (!el) return; const T = times();
+  const el = $("ftl-times"); if (!el) return; const T = times(), name = (AIRLINES.find(x => x[0] === T.a) || AIRLINES[4])[1];
   const f = (k, label, v, note) => `<div class="ftl-kv"><label for="ftl-t${k}">${label}</label><span class="ftl-in"><input id="ftl-t${k}" data-k="${k}" type="number" inputmode="numeric" min="0" max="240" value="${v}"> min</span></div>${note ? `<small class="ftl-why">${note}</small>` : ""}`;
-  el.innerHTML = f("dom", "Report, domestic", T.dom) + f("intl", "Report, international", T.intl) +
+  const rows = [["dom", "Report, domestic"], ["intl", "Report, international"], ["big", "Report, intl from big airports"], ["post", "Post-flight, domestic"], ["postIntl", "Post-flight, international"], ["simRep", "Report before simulator"], ["simPost", "Post-duty after simulator"], ["sby", "Standby counted as duty (%)"]];
+  const cell = (a, k) => { const t = times(a); if (k === "big" && t.big == null) return "–"; const own = saved(a)[k] != null;
+    return `${t[k]}${own ? "<sup>*</sup>" : !TABLE_T[a].ok ? "<sup>†</sup>" : ""}`; };
+  el.innerHTML = `<b class="ftl-tt">${esc(name)}</b>` +
+    f("dom", "Report, domestic", T.dom) + f("intl", "Report, international", T.intl) +
     (T.big != null ? f("big", "International from big airports", T.big, "BOM, DEL, MAA, HYD, BLR, CCU and NMI") : "") +
-    f("post", "Post-flight duty", T.post) +
-    `<small class="ftl-why">${T.aix ? "Air India Express times" : T.ai ? "Air India times" : "Your airline's times"}${T.set ? ", changed by you and saved on this phone." : T.aix || T.ai ? "." : ". Enter them here: until then, 60 min report and duty ends on blocks."} Where your roster gives report and release times, those are used.</small>` +
-    (T.set ? `<button type="button" class="ftl-reset" id="ftl-treset">Reset to ${T.aix ? "Air India Express" : T.ai ? "Air India" : "default"} times</button>` : "");
+    f("post", "Post-flight, domestic", T.post) + f("postIntl", "Post-flight, international", T.postIntl) +
+    f("simRep", "Report before the simulator", T.simRep) + f("simPost", "Post-duty after the simulator", T.simPost) +
+    f("sby", "Standby counted as duty", T.sby, "Percent of the standby time. 100 counts all of it, as Crew Access does.").replace(' max="240"', ' max="100"').replace("> min</span>", "> %</span>") +
+    `<small class="ftl-why">${T.set ? "Changed by you and saved on this phone. " : TABLE_T[T.a].ok ? "" : "Starting values: check them against your company manual and change them here. "}Where your roster gives report and release times, those are used.</small>` +
+    (T.set ? `<button type="button" class="ftl-reset" id="ftl-treset">Reset to the starting times</button>` : "") +
+    `<details class="ftl-tbl"><summary>Times for each airline</summary><div class="ftl-tw"><table><thead><tr><th>Minutes</th>${AIRLINES.map(([a, n]) => `<th${a === T.a ? ' class="me"' : ""}>${esc(n.replace(" airlines", "").replace("Air India Express", "AI Express"))}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(([k, l]) => `<tr><th>${l}</th>${AIRLINES.map(([a]) => `<td${a === T.a ? ' class="me"' : ""}>${cell(a, k)}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table></div><small class="ftl-why">* changed by you. † starting value, not yet confirmed for that airline. Your airline is highlighted; change it in Settings.</small></details>`;
 }
 function saveTimes(ev){
   const i = ev.target; if (!i.dataset || !i.dataset.k) return;
