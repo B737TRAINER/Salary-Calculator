@@ -59,6 +59,8 @@ function ftlCard(X){
 
 function render(){ ftlCard(engine()); }
 function start(){
+
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return; // iPhone test only for now: not in the Android app yet
   render();
   setInterval(() => { if (!document.hidden) render(); }, 60e3);
   addEventListener("hashchange", () => { if (location.hash === "#home" || !location.hash) render(); });

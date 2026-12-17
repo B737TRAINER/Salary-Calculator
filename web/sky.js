@@ -188,6 +188,7 @@ function paint(){
 }
 function start(){
   const box = document.getElementById("h-glance"); if (!box) return;
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return; // iPhone test only for now: not in the Android app yet
   new MutationObserver(() => { if (!busy) requestAnimationFrame(paint); }).observe(box, {childList: true});
   paint();
   setInterval(() => { if (!document.hidden) paint(); }, 5 * 60e3);
