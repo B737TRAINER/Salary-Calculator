@@ -73,6 +73,7 @@ function show(){
   const a = $("pf-al"); if (a) a.value = airline();
   const now = $("pf-now");
   if (now) now.textContent = TEST ? ($("airline").selectedOptions[0] || {}).text + (contract() ? " · my own contract" : " · " + label()) : AIRLINES[airline()] + " · " + label();
+  const bs = raw("cv-base"); if (now && TEST && /^[A-Z]{3}$/.test(bs || "")) now.textContent += " · " + bs; // base, for Flight & Leave Swap
   const r = $("pf-rank");
   if (r && TEST){ const a = $("airline").value, free = freeAl(a), cur = rankCurrent(a); r.innerHTML = rankOptions(a, cur);
     r.closest(".field").classList.toggle("pf-hide", free);
@@ -157,6 +158,6 @@ function links(){
 }
 setup(); links(); setTimeout(firstOpen, 300);
 document.body.classList.toggle("cabin", raw(CREW) === "cabin");
-window.__profile = {setRank, setAirline, label, airline};
+window.__profile = {setRank, setAirline, label, airline, show};
 window.__ranks = {lists: rankLists, options: rankOptions, apply: rankApply, current: rankCurrent, name: rankName, isCabin, free: freeAl, freeApply};
 })();

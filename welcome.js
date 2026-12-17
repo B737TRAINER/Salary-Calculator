@@ -1,5 +1,5 @@
 // CrewVault: the first open of a new install. After the airline (asked by contract.js), ask the rank, then
-// Line Captain or Trainer; for airlines without built-in pay, offer to read the salary contract on this phone.
+// Line Captain or Trainer, then the base; for airlines without built-in pay, offer to read the salary contract on this phone.
 // Pilots who already use the app are never asked.
 (() => {
 "use strict";
@@ -33,25 +33,27 @@ function onboard(){
       [{label: "Choose photos or PDF", v: "pick"}, {label: "Later", v: "later"}], v => {
         if (v === "pick") pick(); else mark("All set. Add your contract any time on the Calculator page."); });
   };
+  // After the rank: the base (for Flight & Leave Swap), then the contract.
+  const next = name => window.__cvBase && !window.__cvBase.get() ? window.__cvBase.ask(() => setTimeout(() => contract(name), 250)) : contract(name);
   const go = () => {
     if (window.__cvRestoring) return; // restoring from the old CrewVault instead
     if (!builtIn()){ // Akasa, IndiGo, Others: pay comes from My contract; the rank is kept for reference
       ask("What's your rank?", "You can change it later in Settings.", CON_RANKS.map(([v, label]) => ({label, v})), k => {
         try { localStorage.setItem("cv-con-rank", k); } catch(e){}
-        contract((CON_RANKS.find(r => r[0] === k) || [])[1]); });
+        next((CON_RANKS.find(r => r[0] === k) || [])[1]); });
       return;
     }
     const R = (window.Engine && window.Engine.RANKS) || {};
     const ranks = Object.keys(R).filter(k => !R[k].soon);
-    if (!ranks.length){ contract(); return; }
+    if (!ranks.length){ next(); return; }
     ask("What's your rank?", "CrewVault uses it for your pay rates. You can change it later in Settings.", ranks.map(k => ({label: R[k].name, v: k})), k => {
       const rb = document.querySelector(`#ranks .rank[data-k="${k}"]`); if (rb) rb.click();
       try { localStorage.setItem("aix-rank", k); } catch(e){}
-      if (!R[k].trainer){ contract(R[k].name); return; }
+      if (!R[k].trainer){ next(R[k].name); return; }
       ask("Line Captain or Trainer?", "Trainer covers TRI, TRE, LTC and DE. It adds training hours (simulator duties and training flights are ticked as Training by themselves) and your monthly trainer allowance.",
         [{label: "Line Captain", v: "line"}, {label: "Trainer (TRI, TRE, LTC, DE)", v: "trainer"}], v => {
           const sb = document.querySelector(`#sub button[data-sub="${v}"]`); if (sb) sb.click();
-          try { localStorage.setItem("aix-sc-sub", v); } catch(e){} contract(R[k].name); });
+          try { localStorage.setItem("aix-sc-sub", v); } catch(e){} next(R[k].name); });
     });
   };
   const al = $("al-dlg");
