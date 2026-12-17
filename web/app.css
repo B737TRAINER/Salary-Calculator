@@ -1002,3 +1002,16 @@ input.sw:checked::after{transform:translateX(20px)}
 .bq-in{width:100%;box-sizing:border-box;font:inherit;font-size:1.2rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;text-align:center;padding:10px;border-radius:12px;border:2px solid var(--accent);background:var(--bg);color:var(--text);margin:0 0 6px}
 .bq-hint{font-size:.8rem!important;margin:0 0 12px!important;text-align:center}
 .al-btns .bq-go:disabled{opacity:.45}
+/* Swap: choosing days, and multi-day patterns */
+.sw-selbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 4px 6px;font-size:.86rem;color:var(--text2);min-height:30px}
+.sw-dpick{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto;padding:2px;margin:0 0 4px}
+.sw-day{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:var(--text);background:var(--card);border:2px solid transparent;border-radius:12px;padding:9px 12px;box-shadow:var(--shadow);cursor:pointer}
+.sw-day.on{border-color:var(--accent);background:var(--accent-soft)}
+.sw-day:disabled{opacity:.45;cursor:default;box-shadow:none}
+.sw-ck{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--sep-strong);font-size:.8rem;font-weight:700}
+.sw-day.on .sw-ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.sw-dw{display:flex;flex-direction:column;min-width:0}.sw-dw b{font-size:.92rem}.sw-dw small{color:var(--text2);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-day.k-fly .sw-dw small{color:var(--k-fly)}.sw-day.k-sim .sw-dw small{color:var(--k-trg)}.sw-day.k-lay .sw-dw small{color:var(--k-lay)}.sw-day.k-lv .sw-dw small{color:var(--k-off)}
+.sw-dep{display:flex;gap:10px;font-size:.9rem;margin-top:4px}.sw-dep span{color:var(--text2);min-width:58px}
+.sw-days{list-style:none;margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:.84rem}
+.sw-days li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;padding:3px 0}.sw-dn{font-weight:700;color:var(--accent)}.sw-dd{color:var(--text2);white-space:nowrap}.sw-di{min-width:0}

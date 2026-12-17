@@ -63,6 +63,30 @@ const isSim = e => e.kind === "ground" && /SIM|FFS/i.test((e.name || "") + " " +
 const simCode = e => { const m = /\(([^)]+)\)/.exec(e.name || ""); return m ? m[1].replace(/_/g, " ") : "SIM"; };
 const upcomingFlights = () => roster().filter(e => (e.kind === "flight" && !/^DHP$/i.test(e.role || "") || isSim(e)) && e.date && dkey(e.date) >= todayKey())
   .sort((a, b) => Date.parse(a.start || a.date) - Date.parse(b.start || b.date)).slice(0, 60);
+const simEnd = e => e.arr || (e.start && e.mins ? new Date(Date.parse(e.start) + e.mins * 6e4).toISOString() : "");
+const toItem = e => isSim(e) ? {kind: "sim", no: "SIM", stn: /^[A-Z]{3}$/.test(e.stn || "") ? e.stn : "", dep: e.start, arr: simEnd(e), rep: e.rep, blk: e.mins, ac: simCode(e)}
+  : {kind: "flight", no: e.name, route: e.route, dep: e.start, arr: e.arr, rep: e.rep, blk: e.mins, ac: e.ac || ""};
+// The coming days on the roster, for choosing a pattern or leave: flights and sims, layovers, off and leave days.
+function dayList(n){
+  const list = roster().filter(e => e.date).sort((a, b) => Date.parse(a.start || a.date) - Date.parse(b.start || b.date));
+  const by = {}; for (const e of list){ const k = dkey(e.date); (by[k] = by[k] || []).push(e); }
+  const home = base(), out = []; let at = "";
+  const first = list.length ? dkey(list[0].date) : todayKey(), start = todayKey();
+  for (let t = Date.parse(first < start ? first : start); out.length < n; t += DAY){
+    const k = dkey(t), es = by[k] || [];
+    const items = es.filter(e => e.kind === "flight" || isSim(e)).map(toItem);
+    const offE = es.find(e => e.kind === "off"), hotel = es.find(e => e.kind === "hotel");
+    const other = es.filter(e => e.kind === "ground" && !isSim(e)).map(e => String(e.name || "").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "));
+    const away = !items.length && at && home && at !== home ? at : "";
+    const lay = items.length ? "" : (hotel && hotel.stn) || away;
+    for (const f of items) if (f.kind === "flight"){ const st = String(f.route || "").split(/[–-]/); at = st[st.length - 1] || at; }
+    if (k >= start) out.push({date: k, items, lay, other, off: offE ? (/^Leave/.test(offE.name || "") ? "leave" : /^Standby/.test(offE.name || "") ? "" : "off") : "", offName: offE ? offE.name : ""});
+  }
+  return out;
+}
+const itemLine = f => f.kind === "sim" ? [f.ac || "SIM", f.dep && f.arr ? `${hm(f.dep)}–${hm(f.arr)}` : ""].filter(Boolean).join(" ")
+  : `${fno(f.no)} ${String(f.route || "").split(/[–-]/).join("→")}${f.dep ? " " + hm(f.dep) : ""}`;
+const daySummary = d => d.items.length ? d.items.map(itemLine).join(", ") : d.lay ? "Layover " + d.lay : d.offName ? d.offName : d.other.length ? d.other.join(", ") : "No duty";
 function leaveBlocks(){ // upcoming runs of leave days
   const {m} = days(), ks = Object.keys(m).filter(k => m[k] === "leave" && k >= todayKey()).sort(), out = [];
   for (const k of ks){ const l = out[out.length - 1]; if (l && Date.parse(k) - Date.parse(l.to) === DAY) l.to = k; else out.push({from: k, to: k}); }
@@ -90,14 +114,18 @@ function routeLine(f){
 function wantText(w, mode){
   if (!w || w.kind === "any") return mode === "leave" ? "Any dates (talk to me)" : "Any day (talk to me)";
   if (w.kind === "dates") return range(w.from, w.to);
-  if (w.kind === "off") return "An off day";
+  if (w.kind === "off") return "Off days";
+  if (w.kind === "leave") return "Leave days";
   return "A similar duty";
 }
 // What fits this pilot, from their own roster (worked out on this phone).
 function match(o){
   const {m, first, last} = days(); if (!first) return "";
   const known = k => k >= first && k <= last;
-  if (o.mode === "flight"){ const k = o.flight.date; if (known(k) && m[k] !== "duty" && m[k] !== "leave") return `You are free on ${dshort(k)}`; return ""; }
+  if (o.mode === "flight"){ const ks = o.days ? o.days.map(d => d.date) : [o.flight.date];
+    if (!ks.every(known)) return ""; const free = ks.filter(k => m[k] !== "duty" && m[k] !== "leave").length;
+    if (ks.length === 1) return free ? `You are free on ${dshort(ks[0])}` : "";
+    return free === ks.length ? `You are free on all ${ks.length} days` : free ? `You are free on ${free} of ${ks.length} days` : ""; }
   if (o.want && o.want.kind === "dates"){ const ks = []; for (let t = Date.parse(o.want.from); t <= Date.parse(o.want.to); t += DAY) ks.push(dkey(t));
     const mine = ks.filter(k => m[k] === "leave"); if (mine.length) return `You have leave on ${range(mine[0], mine[mine.length - 1])}`; }
   return "";
@@ -212,7 +240,19 @@ function render(){
     <p class="sw-note">Shown only to ${esc(GROUP_NAME[group()])} of ${esc(AL_NAME[airline()])} based in ${esc(base())}. Only an offer: every swap must still be requested and approved through your company's process.</p>`;
 }
 const segH = () => `<div class="seg sw-seg" role="radiogroup" aria-label="Swap type"><button type="button" role="radio" data-mode="flight" aria-checked="${S.mode === "flight"}">Flight Swap</button><button type="button" role="radio" data-mode="leave" aria-checked="${S.mode === "leave"}">Leave Swap</button></div>`;
+function pattern(o){
+  const ds = o.days, n = ds.length, all = ds.flatMap(d => d.items), sims = all.filter(i => i.kind === "sim").length, onlySim = sims === all.length;
+  const fl = all.filter(i => i.kind === "flight"), f0 = fl[0], f9 = fl[fl.length - 1], dIdx = f => ds.findIndex(d => d.items.includes(f));
+  const stn = (f, end) => { const st = String(f.route || "").split(/[–-]/); return end ? st[st.length - 1] : st[0]; };
+  const tot = all.reduce((a, i) => a + (i.kind === "flight" ? i.blk || 0 : 0), 0);
+  return `<div class="sw-top"><span class="sw-fl">${onlySim ? `Simulator · ${n} days <span class="sw-tag">SIM</span>` : `${n}-day pattern`}</span><span class="sw-dt">${esc(range(ds[0].date, ds[n - 1].date))}</span></div>
+    ${f0 ? `<div class="sw-dep"><span>Departs</span><b>${esc(dlong(ds[dIdx(f0)].date))}${f0.dep ? " · " + hm(f0.dep) : ""} ${esc(stn(f0))}</b></div>
+    <div class="sw-dep"><span>Back</span><b>${esc(dlong(ds[dIdx(f9)].date))}${f9.arr ? " · " + hm(f9.arr) : ""} ${esc(stn(f9, 1))}</b></div>` : ""}
+    <ol class="sw-days">${ds.map((d, i) => `<li><span class="sw-dn">Day ${i + 1}</span><span class="sw-dd">${esc(dlong(d.date))}</span><span class="sw-di">${esc(d.items.length ? d.items.map(itemLine).join(", ") : d.lay ? "Layover " + d.lay : "No duty")}</span></li>`).join("")}</ol>
+    <div class="sw-meta">${[fl.length ? `${fl.length} ${fl.length === 1 ? "flight" : "flights"}` : "", tot ? blk(tot) : "", sims && !onlySim ? `${sims} ${sims === 1 ? "sim" : "sims"}` : ""].filter(Boolean).map(esc).join(" · ")}</div>`;
+}
 function top(o){
+  if (o.mode === "flight" && o.days && (o.days.length > 1 || o.days[0].items.length > 1)) return pattern(o);
   if (o.mode === "flight"){ const f = o.flight;
     return `<div class="sw-top"><span class="sw-fl">${f.kind === "sim" ? `Simulator <span class="sw-tag">SIM</span>` : esc(fno(f.no))}</span><span class="sw-dt">${esc(dlong(f.date))}</span></div><div class="sw-rt">${esc(f.kind === "sim" ? [f.ac, routeLine(f)].filter(Boolean).join(" · ") : routeLine(f))}</div>
       <div class="sw-meta">${[f.rep ? "Report " + hm(f.rep) : "", f.kind === "sim" ? (f.blk ? `${Math.floor(f.blk / 60)}:${two(f.blk % 60)} duty` : "") : blk(f.blk), f.kind === "sim" ? "" : f.ac].filter(Boolean).map(esc).join(" · ")}</div>`; }
@@ -243,26 +283,42 @@ function renderMine(body){
 }
 
 // ---------- Offer form ----------
+// Tap days to choose them (tap again to take one off): a whole 3- to 7-day pattern, several sims, or 10 to 15 days of leave.
+const MAXD = 15;
+function picker(fl){
+  const ds = dayList(fl ? 45 : 75), sel = [...F.sel].sort(), n = sel.length;
+  const can = d => fl ? !d.off : true;
+  const nums = {}; sel.forEach((k, i) => nums[k] = i + 1);
+  const sum = !n ? (fl ? "Tap each day of the pattern: day 1, day 2, and so on." : "Tap the first and last day of your leave, or each day.")
+    : fl ? `${n} ${n === 1 ? "day" : "days"} chosen · ${range(sel[0], sel[n - 1])}` : `Leave ${range(sel[0], sel[n - 1])} · ${nDays(sel[0], sel[n - 1])} ${nDays(sel[0], sel[n - 1]) === 1 ? "day" : "days"}`;
+  return `<div class="sw-lbl">${fl ? "Choose the days (flights, sims and layovers)" : "Choose the leave days"}</div>
+    <div class="sw-selbar"><span>${esc(sum)}</span>${n ? `<button type="button" class="sw-link" data-sw="clear">Clear</button>` : ""}</div>
+    <div class="sw-dpick">${ds.map(d => { const on = F.sel.has(d.date) || (!fl && n > 1 && d.date > sel[0] && d.date < sel[n - 1]);
+      const kind = d.items.some(i => i.kind === "flight") ? "fly" : d.items.length ? "sim" : d.lay ? "lay" : d.off === "leave" ? "lv" : d.off ? "off" : "";
+      return `<button type="button" class="sw-day k-${kind}${on ? " on" : ""}"${can(d) ? "" : " disabled"} data-day="${d.date}" aria-pressed="${on}"><span class="sw-ck">${on ? (fl ? nums[d.date] : "✓") : ""}</span><span class="sw-dw"><b>${esc(dlong(d.date))}</b><small>${esc(daySummary(d))}</small></span></button>`; }).join("")}</div>`;
+}
+function toggleDay(k){
+  const fl = S.mode === "flight";
+  if (!fl && F.sel.size > 1){ const s = [...F.sel].sort(); if (k > s[0] && k < s[s.length - 1]){ F.sel = new Set([s[0], k]); return; } }
+  if (F.sel.has(k)) F.sel.delete(k);
+  else { if (fl && F.sel.size >= MAXD){ toast(`Up to ${MAXD} days at a time.`); return; } F.sel.add(k); }
+  if (!fl && F.sel.size > 2){ const s = [...F.sel].sort(); F.sel = new Set([s[0], s[s.length - 1]]); }
+}
 let F = null;
 function newForm(){
   const lb = leaveBlocks()[0];
-  F = {flight: null, leave: lb ? {...lb} : {type: "PL", from: "", to: ""}, want: "any", wfrom: "", wto: "", note: "", wa: !!get(WAKEY), waNo: get(WAKEY) || "", name: get("cv-name") || ""};
+  F = {sel: new Set(S.mode === "leave" && lb ? [lb.from, lb.to] : []), leave: lb ? {...lb} : {type: "PL", from: "", to: ""}, want: "any", wfrom: "", wto: "", note: "", wa: !!get(WAKEY), waNo: get(WAKEY) || "", name: get("cv-name") || ""};
 }
 function renderOffer(body){
   const fl = S.mode === "flight", list = fl ? upcomingFlights() : [];
-  const opt = fl ? [["any", "Any day"], ["dates", "These dates"], ["off", "An off day"], ["similar", "A similar duty"]] : [["any", "Any dates"], ["dates", "These dates"]];
+  const opt = fl ? [["any", "Any day"], ["dates", "These dates"], ["off", "Off days"], ["leave", "Leave"], ["similar", "A similar duty"]] : [["any", "Any dates"], ["dates", "These dates"]];
   let h = "";
   if (fl){
     if (!list.length) { body.innerHTML = `<div class="sw-empty"><div class="ic">${icon}</div><p>No upcoming flights or simulator duties in your roster on this phone.</p><button type="button" class="btn-primary" data-sw="import">Import Roster</button></div>`; return; }
-    h += `<div class="sw-lbl">Choose the flight or simulator duty</div><div class="sw-fls">${list.map((e, i) => { const k = dkey(e.date), on = F.flight === i;
-      return `<button type="button" class="sw-fo${on ? " on" : ""}" data-fi="${i}">${isSim(e) ? `<span class="sw-fl">Simulator</span> <span class="sw-tag">SIM</span> <span class="sw-dt">${esc(dlong(k))}</span><span class="sw-rt">${esc([simCode(e), routeLine({kind: "sim", stn: e.stn, dep: e.start, arr: e.arr || (e.start && e.mins ? new Date(Date.parse(e.start) + e.mins * 6e4).toISOString() : "")})].filter(Boolean).join(" · "))}</span>`
-        : `<span class="sw-fl">${esc(fno(e.name))}</span> <span class="sw-dt">${esc(dlong(k))}</span><span class="sw-rt">${esc(routeLine({route: e.route, dep: e.start, arr: e.arr}))}</span>`}</button>`; }).join("")}</div>`;
+    h += picker(true);
   } else {
     h += `<div class="sw-lbl">Your leave</div><div class="list fields sw-f">
-      <div class="field"><label for="sw-lt">Type</label><div class="ctl"><select id="sw-lt" class="pf-sel">${["PL", "CL", "SL", "EL", "Other"].map(t => `<option${t === F.leave.type ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>
-      <div class="field"><label for="sw-lf">From</label><div class="ctl"><input type="date" id="sw-lf" min="${todayKey()}" value="${esc(F.leave.from)}"></div></div>
-      <div class="field"><label for="sw-lto">To</label><div class="ctl"><input type="date" id="sw-lto" min="${todayKey()}" value="${esc(F.leave.to)}"></div></div></div>
-      ${leaveBlocks().length ? `<p class="sw-note">Filled in from the leave on your roster. Change it if needed.</p>` : ""}`;
+      <div class="field"><label for="sw-lt">Type</label><div class="ctl"><select id="sw-lt" class="pf-sel">${["PL", "CL", "SL", "EL", "Other"].map(t => `<option${t === F.leave.type ? " selected" : ""}>${t}</option>`).join("")}</select></div></div></div>` + picker(false);
   }
   h += `<div class="sw-lbl">${fl ? "What would you like in return?" : "Which dates would you like instead?"}</div><div class="sw-opt">${opt.map(([v, t]) => `<button type="button" data-want="${v}" class="${F.want === v ? "on" : ""}">${t}</button>`).join("")}</div>
     ${F.want === "dates" ? `<div class="list fields sw-f"><div class="field"><label for="sw-wf">From</label><div class="ctl"><input type="date" id="sw-wf" min="${todayKey()}" value="${esc(F.wfrom)}"></div></div>
@@ -276,10 +332,10 @@ function renderOffer(body){
     <div class="sw-lbl">Shown to</div><div class="sw-in">${esc(GROUP_NAME[group()])} based in ${esc(base())}, ${esc(AL_NAME[airline()])}</div>
     ${S.err ? `<p class="sw-err">${esc(S.err)}</p>` : ""}
     <button type="button" class="btn-primary sw-wide sw-post" data-sw="post"${S.busy ? " disabled" : ""}>${S.busy ? "Posting…" : "Post offer"}</button>
-    <p class="sw-note">Only ${fl ? "this duty is" : "these leave dates are"} shared, never your full roster or staff ID. The offer is removed when you withdraw it or the day has passed. A swap must still be approved by your company.</p>`;
+    <p class="sw-note">Only ${fl ? "the duties on these days are" : "these leave dates are"} shared, never your full roster or staff ID. The offer is removed when you withdraw it or the day has passed. A swap must still be approved by your company.</p>`;
   body.innerHTML = h;
   const bind = (id, f) => { const el = $(id); if (el) el.addEventListener("input", () => { f(el.value); }); };
-  bind("sw-lt", v => F.leave.type = v); bind("sw-lf", v => { F.leave.from = v; if (!F.leave.to || F.leave.to < v) { F.leave.to = v; $("sw-lto").value = v; } }); bind("sw-lto", v => F.leave.to = v);
+  bind("sw-lt", v => F.leave.type = v);
   bind("sw-wf", v => { F.wfrom = v; if (!F.wto || F.wto < v) { F.wto = v; $("sw-wt").value = v; } }); bind("sw-wt", v => F.wto = v);
   bind("sw-note", v => F.note = v); bind("sw-name", v => F.name = v); bind("sw-wan", v => F.waNo = v);
   const wa = $("sw-wa"); if (wa) wa.addEventListener("change", () => { F.wa = wa.checked; render(); if (F.wa && $("sw-wan") && !F.waNo) $("sw-wan").focus(); });
@@ -288,16 +344,18 @@ async function post(){
   const fl = S.mode === "flight", name = F.name.trim();
   const fail = t => { S.err = t; render(); const e = sheet.querySelector(".sw-err"); if (e) e.scrollIntoView({block: "center", behavior: "smooth"}); };
   let offer = {mode: S.mode, name, note: F.note.trim(), want: {kind: F.want}};
-  if (fl){ const e = upcomingFlights()[F.flight]; if (!e) return fail("Choose the flight or simulator duty you'd like to swap.");
-    offer.flight = isSim(e) ? {kind: "sim", no: "SIM", date: dkey(e.date), stn: /^[A-Z]{3}$/.test(e.stn || "") ? e.stn : "", dep: e.start, arr: e.arr || (e.start && e.mins ? new Date(Date.parse(e.start) + e.mins * 6e4).toISOString() : ""), rep: e.rep, blk: e.mins, ac: simCode(e)}
-      : {no: e.name, date: dkey(e.date), route: e.route, dep: e.start, arr: e.arr, rep: e.rep, blk: e.mins, ac: e.ac || ""}; }
-  else { if (!F.leave.from || !F.leave.to) return fail("Choose the leave dates."); offer.leave = {...F.leave}; }
+  const sel = [...F.sel].sort();
+  if (fl){ const ds = dayList(45).filter(d => F.sel.has(d.date));
+    if (!ds.some(d => d.items.length)) return fail("Choose the days of the flights or simulator duties you'd like to swap.");
+    offer.days = ds.map(d => ({date: d.date, lay: d.lay, items: d.items})); }
+  else { if (!sel.length) return fail("Choose the leave days."); offer.leave = {type: F.leave.type, from: sel[0], to: sel[sel.length - 1]};
+    if (nDays(offer.leave.from, offer.leave.to) > 60) return fail("Choose up to 60 days of leave."); }
   if (F.want === "dates"){ if (!F.wfrom) return fail("Choose the dates you'd like instead."); offer.want.from = F.wfrom; offer.want.to = F.wto || F.wfrom; }
   if (!name) return fail("Add your name, as crew will see it.");
   if (F.wa){ if (!F.waNo.trim()) return fail("Add your WhatsApp number, or turn the WhatsApp button off."); offer.wa = F.waNo.trim(); }
   S.busy = true; S.err = ""; render();
   try { await api("offer", {offer}); set("cv-name", name); set(WAKEY, F.wa ? F.waNo.trim() : "");
-    S.busy = false; S.page = "board"; toast(fl ? "Flight offered for swap." : "Leave offered for swap."); await refresh(true); render(); }
+    S.busy = false; S.page = "board"; toast(fl ? "Offered for swap." : "Leave offered for swap."); await refresh(true); render(); }
   catch(e){ S.busy = false; fail(e.message); }
 }
 
@@ -311,7 +369,8 @@ async function act(op, body, ok){
 async function onClick(e){
   const close1 = e.target.closest("[data-sw-close]"); if (close1){ close(); return; }
   const m = e.target.closest("[data-mode]"); if (m){ S.mode = m.dataset.mode; render(); return; }
-  const fi = e.target.closest("[data-fi]"); if (fi){ F.flight = +fi.dataset.fi; S.err = ""; render(); return; }
+  const dy = e.target.closest("[data-day]"); if (dy && !dy.disabled){ const y = sheet.querySelector(".sw-dpick").scrollTop, b = sheet.querySelector(".sheet-body").scrollTop; toggleDay(dy.dataset.day); S.err = ""; render();
+    sheet.querySelector(".sw-dpick").scrollTop = y; sheet.querySelector(".sheet-body").scrollTop = b; return; }
   const w = e.target.closest("[data-want]"); if (w){ F.want = w.dataset.want; render(); return; }
   const b = e.target.closest("[data-sw]"); if (!b) return;
   const a = b.dataset.sw, cardEl = b.closest("[data-id]"), o = cardEl && findO(cardEl.dataset.id), rq = b.closest("[data-rid]"), rid = rq && rq.dataset.rid;
@@ -320,6 +379,7 @@ async function onClick(e){
   if (a === "base"){ askBase(); return; }
   if (a === "import"){ close(); setTimeout(() => { const i = document.querySelector("[data-open-import]"); if (i) i.click(); }, 450); return; }
   if (a === "post"){ post(); return; }
+  if (a === "clear"){ F.sel.clear(); render(); return; }
   if (!o) return;
   if (a === "wa" || a === "rwa"){
     const win = window.open("about:blank", "_blank");
