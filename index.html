@@ -60,6 +60,7 @@
 
  <div id="h-glance" class="h-glance"></div>
  <div id="h-docs" class="h-docs" hidden></div>
+ <div id="h-fat" class="h-fat" hidden></div>
  <div class="list h-fam"><button type="button" class="row link" id="h-family"><svg aria-hidden="true"><use href="#i-friends"/></svg><span class="row-main"><span>Share roster with family</span><small id="h-fam-sub">A read-only link for up to 10 family members</small></span><span class="chev" aria-hidden="true"></span></button></div>
  <h2 class="group-h">Shortcuts</h2>
  <div class="shortcuts sc4">
@@ -287,6 +288,7 @@
  <button type="button" class="rv-sfam" id="rv-sfam">Family version, without pay (PDF)</button>
  <p class="foot rv-smsg" id="rv-smsg" role="status" aria-live="polite"></p>
  <p class="lead" id="rv-sum"></p>
+ <div class="card rv-fat" id="rv-fat" hidden></div>
  <div class="list" id="rv-list"></div>
  <div class="rv-empty" id="rv-empty" hidden>
   <p class="lead" id="rv-emptymsg"></p>
@@ -366,10 +368,23 @@
 <!-- SETTINGS -->
 <section class="view" id="v-fdtl" data-view="fdtl" aria-labelledby="t-fdtl">
  <header class="lt-head"><h1 id="t-fdtl">FDTL</h1></header>
- <p class="lead">Block time flown in the last 7, 14, 28, 90 and 365 days, against the flight time limits. Positioning sectors are not counted.</p>
+ <p class="lead">Your roster checked against the flight and duty time limits for flight crew (DGCA CAR Section 7, Series J, Part III): flight time and duty period, each duty's FDP, flight time and landings, the rest between duties, weekly rest and night duties.</p>
+ <h2 class="group-h">Report and post-flight times</h2>
+ <div class="card ftl-card ftl-box" id="ftl-times"></div>
+ <h2 class="group-h">Fatigue and sleep: next duty</h2>
+ <div class="card ftl-card ftl-box fat-box" id="fat-next"></div>
+ <details class="card ftl-card ftl-box ftl-fold"><summary>Coming duties</summary><div id="fat-list"></div></details>
+ <details class="card ftl-card ftl-box ftl-fold"><summary>Your times for the sleep plan</summary><div id="fat-prefs"></div></details>
+ <p class="foot">CrewVault's own guide from your roster, not a medical tool or your airline's fatigue risk system.</p>
+ <h2 class="group-h">Flight time and duty period</h2>
  <div class="card ftl-card" id="ftl-list"></div>
- <p class="foot" id="ftl-empty" hidden>No flights yet. Import your roster and your block time shows here.</p>
- <p class="foot">Worked out on this phone from your saved roster and logbook, up to now. A guide only: check your operator's FDTL records.</p>
+ <p class="foot" id="ftl-empty" hidden>No flights yet. Import your roster and your hours show here.</p>
+ <h2 class="group-h">Weekly rest and night duty</h2>
+ <div class="card ftl-card ftl-box" id="ftl-rest"></div>
+ <h2 class="group-h">Next 14 days</h2>
+ <div class="card ftl-card ftl-box" id="ftl-next"></div>
+ <details class="card ftl-card ftl-box ftl-fold"><summary>Last 14 days</summary><div id="ftl-past"></div></details>
+ <p class="foot">Worked out on this phone from your saved roster and logbook. Report and release are the roster's times, or the times above; the FDP ends on blocks. A guide only: your operator's FDTL records are what count.</p>
  <div class="imp-actions"><button type="button" class="btn-tinted" data-open-import>Import Roster</button></div>
 </section>
 
@@ -508,7 +523,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v62</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v63</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -651,6 +666,7 @@
  <symbol id="i-plan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></g></symbol>
  <symbol id="i-logbook" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></g></symbol>
 <symbol id="i-fdtl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/></g></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
  <symbol id="i-friends" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><circle cx="17" cy="9.2" r="2.6"/><path d="M16.6 14.5c2.4.1 4.1 1.8 4.6 4.7"/></g></symbol>
  <symbol id="i-padd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20.5c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M19 7.5v6M16 10.5h6"/></g></symbol>
@@ -680,6 +696,7 @@
 <script src="logbook.js"></script>
 <script src="docs.js"></script>
 <script src="fdtl.js"></script>
+<script src="fatigue.js"></script>
 <script src="statement.js"></script>
 <script src="account.js"></script>
 <script src="lib/qrcode.js"></script>

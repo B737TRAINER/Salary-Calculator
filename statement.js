@@ -90,65 +90,16 @@ function PDF(){
 const isDuty = e => (e.kind === "flight" || e.kind === "ground") && e.start;
 const endOf = e => e.arr ? new Date(e.arr) : new Date(+e.start + (e.mins || 0) * 6e4);
 const counts = e => e.kind === "flight" && !/^DH/i.test(e.role || "") && (e.mins || 0) > 0; // flight time for FDTL
-// Duties: sectors and simulator sessions less than 5 hours apart are one duty. Report is the roster's report time,
-// or 60 minutes before the first departure; release is 30 minutes after the last arrival.
-function duties(all){
-  const a = all.filter(isDuty).sort((x, y) => x.start - y.start), out = [];
-  for (const e of a){
-    const last = out[out.length - 1];
-    if (last && e.start - last.lastEnd < 5 * H){ last.items.push(e); last.lastEnd = Math.max(last.lastEnd, +endOf(e)); continue; }
-    out.push({items: [e], lastEnd: +endOf(e)});
-  }
-  for (const d of out){
-    const f = d.items[0];
-    d.start = f.rep && f.start - f.rep >= 0 && f.start - f.rep < 5 * H ? new Date(f.rep) : new Date(+f.start - (f.kind === "flight" ? 60 : 30) * 6e4);
-    d.end = new Date(d.lastEnd + 30 * 6e4);
-    d.len = (d.end - d.start) / 6e4;
-    d.sectors = d.items.filter(e => e.kind === "flight").length;
-    d.sim = d.items.some(e => e.kind === "ground");
-    const fl = d.items.filter(e => e.kind === "flight");
-    d.label = fl.length ? fl.map(e => e.route).reduce((s, r) => { const [a, b] = String(r).split("–"); return s ? s + "–" + (b || "") : a + "–" + (b || ""); }, "")
-      : String(d.items[0].name || "Duty").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " ");
-  }
-  return out;
-}
-// Minutes of a rest between 22:00 and 07:00 on each night; a "local night" has 8 hours or more of it.
-function localNights(a, b){
-  let n = 0; const d = new Date(a); d.setHours(22, 0, 0, 0); d.setDate(d.getDate() - 1);
-  for (; d < b; d.setDate(d.getDate() + 1)){
-    const s = Math.max(+a, +d), e = Math.min(+b, +d + 9 * H);
-    if (e - s >= 8 * H) n++;
-  }
-  return n;
-}
-// CrewVault's own fatigue guide (not a regulatory measure): points for each duty, 0 to 10.
-function fatigue(d, restBefore){
-  const r = [], rh = d.start.getHours() + d.start.getMinutes() / 60;
-  let p = 0;
-  if (rh < 6 && rh >= 2){ p += rh < 5 ? 3 : 2; r.push("early"); }
-  const w0 = new Date(d.start); w0.setHours(2, 0, 0, 0); const w1 = new Date(+w0 + 4 * H), w2 = new Date(+w0 + 24 * H), w3 = new Date(+w2 + 4 * H);
-  const ov = (x, y) => Math.max(0, Math.min(+d.end, +y) - Math.max(+d.start, +x));
-  if (ov(w0, w1) + ov(w2, w3) >= 30 * 6e4){ p += 2; r.push("wocl"); }
-  const eh = d.end.getHours();
-  if (d.end.getDate() !== d.start.getDate() || eh >= 23){ p += 1; r.push("late"); }
-  if (d.len > 600){ p += 2; r.push("long"); } else if (d.len > 480){ p += 1; r.push("long"); }
-  if (d.sectors >= 6){ p += 2; r.push("sectors"); } else if (d.sectors >= 4){ p += 1; r.push("sectors"); }
-  if (restBefore != null){ if (restBefore.short){ p += 3; r.push("rest"); } else if (restBefore.mins < 12 * 60){ p += 1; r.push("rest"); } }
-  return {p: Math.min(10, p), r};
-}
+const duties = all => window.__fdtl.duties(all);
+// CrewVault's own fatigue guide (fatigue.js): points for each duty, 0 to 10.
+const fatigue = (d, restBefore) => window.__fatigue.score(d, restBefore);
 
 function work(Y, M){
   const R = window.__roster.monthData(Y, M), {all, items, s} = R;
   const m0 = new Date(Y, M, 1), m1 = new Date(Y, M + 1, 1), now = new Date();
   const inM = d => d >= m0 && d < m1;
-  const D = duties(all);
-  // Rest after each duty: at least as long as the duty before it, and at least 10 hours.
-  const rests = [];
-  for (let i = 1; i < D.length; i++){
-    const a = D[i - 1], b = D[i], mins = (b.start - a.end) / 6e4, need = Math.max(600, a.len);
-    const r = {from: a.end, to: b.start, mins, need, short: mins < need, after: a, before: b, nights: localNights(a.end, b.start)};
-    b.restBefore = r; rests.push(r);
-  }
+  // Duties, rest and weekly rest from the FDTL rules (fdtl.js)
+  const E = window.__fdtl.engine(all), D = E.D, rests = E.R;
   const mD = D.filter(d => inM(d.start));
   for (const d of mD) d.fat = fatigue(d, d.restBefore);
   const mR = rests.filter(r => inM(r.to) || inM(r.from));
@@ -162,7 +113,7 @@ function work(Y, M){
     // The roster before the first or after the last saved duty is open: count it only when the week has no duty at all.
     const noDuty = !D.some(d => d.end > ws && d.start < we);
     const best = cand.reduce((b, r) => !b || r.mins > b.mins ? r : b, null);
-    const ok = cand.find(r => r.mins >= 48 * 60 && r.nights >= 2);
+    const ok = cand.find(r => r.mins >= (r.weeklyNeed || 48) * 60 && r.nights >= 2);
     weeks.push({ws, we: new Date(+we - 1), best, ok: ok || null, met: !!ok || noDuty, noDuty, future: ws > now});
   }
   // FDTL: flight time in the last 7, 14, 28, 90 and 365 days at the month end (or today), and the highest 7 and 28 days in the month.
@@ -171,7 +122,7 @@ function work(Y, M){
   const sumTo = (end, days) => { const st = new Date(end); st.setHours(0, 0, 0, 0); st.setDate(st.getDate() - (days - 1));
     return fl.filter(e => e.start >= st && e.start <= end).reduce((a, e) => a + e.mins, 0); };
   const LIM = (window.__fdtl && window.__fdtl.LIMITS) || [[7,35],[14,65],[28,100],[90,300],[365,1000]];
-  const fdtl = LIM.map(([d, h]) => ({d, h, used: sumTo(at, d)}));
+  const fdtl = window.__fdtl.LIMITS3.map(([d, h, dh]) => ({d, h, dh, used: sumTo(at, d), duty: window.__fdtl.dutyIn(E, at, d)}));
   const peak = days => { let best = {used: 0, at: null};
     for (let i = 1; i <= new Date(Y, M + 1, 0).getDate(); i++){ const e = new Date(Y, M, i, 23, 59); const u = sumTo(e, days); if (u > best.used) best = {used: u, at: e}; }
     return best; };
@@ -182,7 +133,7 @@ function work(Y, M){
   const stays = items.filter(e => e.kind === "stay").sort((a, b) => a.date - b.date);
   const dutyDays = new Set(mD.map(d => d.start.getDate())).size, nDays = new Date(Y, M + 1, 0).getDate();
   const airports = new Set(); for (const e of flights) for (const c of String(e.route || "").split("–")) if (c) airports.add(c);
-  return {Y, M, s, trg: R.trg, all, items, allD: D, D: mD, rests: mR, weeks, fdtl, at, p7: peak(7), p28: peak(28), first, flights, sims, stays, dutyDays, nDays, airports, now};
+  return {Y, M, s, trg: R.trg, all, items, E, allD: D, D: mD, rests: mR, weeks, fdtl, at, p7: peak(7), p28: peak(28), first, flights, sims, stays, dutyDays, nDays, airports, now};
 }
 
 function pay(w){
@@ -441,6 +392,7 @@ function build(w, mode){
     `${secTxt} to ${w.airports.size} airports, ${hm(w.s.fly)} flight time${w.s.sim ? ` and ${hm(w.s.sim)} in the simulator` : ""}.`,
     longest ? `Longest duty: ${hm(longest.len)} on ${ddd(longest.start)} (${longest.label}).` : "",
     shortR ? `Shortest rest: ${hm(shortR.mins)} before ${ddd(shortR.to)}${shortR.short ? `, below the ${hm(shortR.need)} needed` : ""}.` : "",
+    (ov => ov.length ? `Over a one-duty limit (FDP, flight time or landings) on ${ov.map(d => dd(d.start)).join(", ")}.` : w.D.some(d => d.flying) ? "Every duty within its FDP, flight time and landing limits." : "")(w.D.filter(d => d.flying && !d.okAll)),
     f28 ? `FDTL at ${dd(w.at)}: ${hm(f28.used)} in the last 28 days of the 100 hour limit.` : "",
     X.docs.find(d => d.st.k !== "ok") ? (d => `${d.o.name}: ${d.st.days < 0 ? "expired" : `expires in ${d.st.days} days`} (${dd(new Date(d.o.expires))}).`)(X.docs.find(d => d.st.k !== "ok")) : "",
     `Recency: ${X.rcy.sec} sectors operated in the 90 days to ${dd(w.at)}${X.rcy.sec >= 3 ? "" : ", fewer than 3"}.`,
@@ -492,23 +444,25 @@ function build(w, mode){
 
   // FDTL, rest, weekly rest, fatigue
   room(160); h2("Flight time limits (FDTL)");
-  P.text(`Flight time in the days up to ${ddd(w.at)}${w.at < w.now ? "" : " (today)"}. Deadhead sectors are not counted.`, L, y, 8.5, {c: C.mute}); y += 14;
+  P.text(`Flight time and duty period in the days up to ${ddd(w.at)}${w.at < w.now ? "" : " (today)"}. Positioning is duty, not flight time.`, L, y, 8.5, {c: C.mute}); y += 14;
+  P.text("Flight time", L + 60, y, 7.5, {c: C.mute, b: 1}); P.text("Duty period", L + 300, y, 7.5, {c: C.mute, b: 1}); y += 6;
+  const fbar = (x, used, lim) => { const pct = used / lim, c = pct >= 1 ? C.red : pct >= .85 ? C.amber : C.green;
+    P.fill(x, y, 110, 9, C.soft); P.fill(x, y, 110 * Math.min(1, pct), 9, c);
+    P.text(`${hm(used)} / ${lim / 60}:00`, x + 116, y + 8, 8.5); P.text(`${Math.round(pct * 100)}%`, x + 218, y + 8, 8.5, {al: "r", b: 1, c}); };
   for (const f of w.fdtl){
-    const pct = f.used / (f.h * 60), c = pct >= 1 ? C.red : pct >= .85 ? C.amber : C.green;
-    P.text(`${f.d} days`, L, y + 8, 9, {b: 1}); P.fill(L + 70, y, 330, 10, C.soft); P.fill(L + 70, y, 330 * Math.min(1, pct), 10, c);
-    P.text(`${hm(f.used)} of ${f.h}:00`, L + 410, y + 8, 9); P.text(`${Math.round(pct * 100)}%`, R, y + 8, 9, {al: "r", b: 1, c}); y += 18;
+    P.text(`${f.d} days`, L, y + 8, 9, {b: 1}); fbar(L + 60, f.used, f.h * 60); fbar(L + 300, f.duty, f.dh * 60); y += 18;
   }
   y += 6;
   const short = w.first && w.first > new Date(+w.at - 365 * 864e5);
   if (w.p7.at || w.p28.at){ y += 2; P.text(`Highest in the month: ${hm(w.p7.used)} in 7 days (to ${dd(w.p7.at || w.at)}), ${hm(w.p28.used)} in 28 days (to ${dd(w.p28.at || w.at)}).`, L, y, 8.5); y += 12; }
   if (short){ P.text(`Your saved roster starts on ${dd(w.first)} ${w.first.getFullYear()}, so flying before that isn't counted.`, L, y, 7.5, {c: C.mute}); y += 12; }
 
-  h2("Rest after duty", "at least the duty before it, and at least 10 hours");
+  h2("Rest before each duty", "before flying: 12 h, or the duty before if longer; 10 h between sim duties");
   if (w.rests.length){
     table([["Duty ended", 96, "l"], ["Next report", 96, "l"], ["Rest", 56, "r"], ["Needed", 56, "r"], ["Local nights", 70, "r"], ["", CW - 374, "l"]],
-      w.rests.map(r => { const row = [`${ddd(r.from)} ${clock(r.from)}`, `${ddd(r.to)} ${clock(r.to)}`, hm(r.mins), hm(r.need), String(r.nights), r.short ? "Short rest" : r.mins >= 48 * 60 && r.nights >= 2 ? "Weekly rest" : ""];
+      w.rests.map(r => { const row = [`${ddd(r.from)} ${clock(r.from)}`, `${ddd(r.to)} ${clock(r.to)}`, hm(r.mins), hm(r.need), String(r.nights), r.short ? "Short rest" : w.E.WK.W.some(x => +x.from === +r.from) ? "Weekly rest" : ""];
         row.meta = r.short ? {shade: [1,0.93,0.93], cc: {5: C.red}} : {cc: {5: C.green}}; return row; }), {cont: "Rest after duty (continued)"});
-    P.text("Report is the roster's report time, or 60 minutes before the first departure; release is 30 minutes after the last arrival.", L, y, 7.5, {c: C.mute, w: CW}); y += 12;
+    P.text(`Report and release are the roster's times; otherwise ${window.__fdtl.timesText()}.`, L, y, 7.5, {c: C.mute, w: CW}); y += 12;
   } else { P.text("No rests between saved duties this month.", L, y, 9, {c: C.mute}); y += 14; }
 
   room(110); h2("Weekly rest", "48 hours including two local nights in every 7 days (DGCA)");
@@ -519,7 +473,7 @@ function build(w, mode){
       P.text(k.future ? "Ahead" : k.met ? "Met" : "Not met", x + 6, y + 32, 11, {b: 1, c});
       P.text(k.noDuty ? "No duty this week" : k.best ? `Longest ${hm(k.best.mins)}, ${k.best.nights} ${k.best.nights === 1 ? "night" : "nights"}` : "No rest found", x + 6, y + 47, 7, {c: C.mute, w: bw - 10}); });
     y += 70; }
-  P.text("A local night is 8 hours between 22:00 and 07:00 local time. Weeks run from the 1st; the last is the month's last 7 days.", L, y, 7.5, {c: C.mute}); y += 8;
+  P.text("A local night is 8 hours between 22:00 and 08:00 local time. 60 hours are needed after more than 3 night duties. Weeks run from the 1st; the last is the month's last 7 days.", L, y, 7.5, {c: C.mute}); y += 8;
 
   room(190); h2("Fatigue guide", "CrewVault's own guide, not a regulatory measure");
   if (w.D.length){

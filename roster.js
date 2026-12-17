@@ -1007,6 +1007,7 @@ function view(){
   const empty = !mine.length;
   $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-tot").hidden = empty; $("rv-calc").hidden = empty; if ($("rv-stmt")) $("rv-stmt").hidden = $("rv-sfam").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
   $("rv-clear").querySelector(".row-main").textContent = `Delete ${$("rv-mon").textContent} roster`;
+  if (window.__fatigue) window.__fatigue.month(empty ? null : rvMonth); // the month's fatigue calendar (fatigue.js)
   if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
   const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
   const offDays = new Set(mine.filter(e => e.kind === "off" && /^Off/.test(e.name)).map(e => +dayOf(e))).size;
@@ -1061,6 +1062,7 @@ function flightDetail(e){
   if (pilots.length) h += `<p class="foot fd-note" id="fd-acct-note" hidden></p>`;
   // Weather for this sector (weather.js): METAR and TAF for the airports at each end, around them and along the way.
   const wxOk = fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || ""), tr = fl ? fr24(e) : null;
+  if ((fl || e.kind === "ground") && window.__fatigue) h += window.__fatigue.cardHTML(e); // fatigue level, sleep plan, hours awake (fatigue.js)
   if (fl) h += `<div class="fd-acts">${wxOk ? `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Check weather</button>` : ""}${tr && tr.reg ? `<a class="btn-tinted fd-tr" href="${esc(tr.url)}" target="_blank" rel="noopener">Track flight</a>` : `<button type="button" class="btn-tinted fd-tr" id="fd-tr-add">Track flight</button>`}</div>`
     + (tr && tr.reg ? `<p class="fd-trn">Tracks aircraft ${esc(tr.what)} on Flightradar24: where it is now and when it lands. <button type="button" class="fd-trc" id="fd-tr-edit">Change</button></p>` : "")
     + `<form class="fd-trf" id="fd-trf"${tr && tr.reg ? " hidden" : " hidden"}><label for="fd-trr">Aircraft registration${e.reg ? "" : " (not on your roster yet)"}</label><div><input id="fd-trr" maxlength="7" placeholder="VT-BXT" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(normReg(e.reg))}"><button type="submit" class="btn-tinted">Track</button></div>${tr && !tr.reg ? `<p class="fd-trn">Or <a href="${esc(tr.url)}" target="_blank" rel="noopener">track by flight number ${esc(tr.what)}</a>.</p>` : ""}</form>`;
@@ -1200,7 +1202,7 @@ function monthData(Y, M){
     return {all, items, s, trg: trgOn()};
   } finally { RANGE = null; }
 }
-window.__roster = {monthData, month: () => rvMonth, loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
+window.__roster = {monthData, month: () => rvMonth, isIndia, loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 

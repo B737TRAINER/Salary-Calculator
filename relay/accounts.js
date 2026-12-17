@@ -292,7 +292,7 @@ export async function accounts(req, env, path, cors) {
         if (!x.json.box) return { id: f.id, name: f.name, airline: f.airline, role: f.role, updatedAt: 0, roster: [], changes: null };
         const doc = readRoster(await open(env, f.acct, "roster", x.json.box));
         return { id: f.id, name: f.name, airline: f.airline, role: f.role, updatedAt: x.json.updatedAt,
-          roster: doc.list.filter(e => (Date.parse(e.start || e.date) || 0) >= from), changes: doc.changes };
+          roster: doc.list.filter(e => e.kind !== "rest" && (Date.parse(e.start || e.date) || 0) >= from), changes: doc.changes }; // rest times are for family only
       } catch { return { id: f.id, name: f.name, airline: f.airline, role: f.role, updatedAt: 0, roster: [], changes: null }; }
     }));
     return json({ friends: out });
@@ -308,7 +308,7 @@ const istDay = t => new Date(t + IST).toISOString().slice(0, 10);
 const readRoster = t => { const x = JSON.parse(t); return Array.isArray(x) ? { list: x, changes: null } : { list: x.list || [], changes: x.changes || null }; };
 // What changed from today on, day by day, for the "Roster updated" note.
 function changesOf(prev, next) {
-  const today = istDay(Date.now()), by = list => { const m = new Map(); for (const e of list) { const t = Date.parse(e.start || e.date); if (!t) continue;
+  const today = istDay(Date.now()), by = list => { const m = new Map(); for (const e of list) { const t = Date.parse(e.start || e.date); if (!t || e.kind === "rest") continue; // rest times are not roster changes
     const d = istDay(t); if (d < today) continue; if (!m.has(d)) m.set(d, []); m.get(d).push(e.kind === "flight" ? `${e.name} ${String(e.route || "").replace(/[–-]/g, "→")}` : e.kind === "hotel" || e.kind === "stay" ? `Layover ${e.stn || ""}`.trim() : String(e.name || e.kind).replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " ")); } return m; };
   const a = by(prev), b = by(next), days = [...new Set([...a.keys(), ...b.keys()])].sort(), out = [];
   for (const d of days) { const x = (a.get(d) || []).join(", "), y = (b.get(d) || []).join(", "); if (x !== y) out.push({ day: d, was: x, now: y }); }
@@ -319,7 +319,7 @@ function changesOf(prev, next) {
 function cleanDuty(e) {
   if (!e || typeof e !== "object") return null;
   const s = (v, n) => v == null ? "" : String(v).slice(0, n), t = v => v && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : "";
-  const kind = ["flight", "off", "ground", "hotel", "stay"].includes(e.kind) ? e.kind : "other";
+  const kind = ["flight", "off", "ground", "hotel", "stay", "rest"].includes(e.kind) ? e.kind : "other";
   return { kind, name: s(e.name, 40), route: s(e.route, 20), stn: s(e.stn, 6), date: t(e.date), start: t(e.start), arr: t(e.arr), dep: t(e.dep),
     role: kind === "flight" && /^DH/i.test(e.role || "") ? "DH" : "", ac: s(e.ac, 12), reg: s(e.reg, 8), intl: !!e.intl, nights: +e.nights || 0,
     // The pilots on the flight, by name and seat only: never SAP IDs (and cabin crew are not kept by the app at all).
