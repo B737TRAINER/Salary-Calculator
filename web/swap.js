@@ -58,7 +58,10 @@ function days(){ // what each roster day holds: "duty", "leave" or "off"
     if (!what) continue; if (m[k] !== "duty") m[k] = what === "off" && m[k] === "leave" ? "leave" : what; }
   const ks = Object.keys(m).sort(); return {m, first: ks[0] || "", last: ks[ks.length - 1] || ""};
 }
-const upcomingFlights = () => roster().filter(e => e.kind === "flight" && e.date && dkey(e.date) >= todayKey() && !/^DHP$/i.test(e.role || ""))
+// Flights and simulator duties (SIM, SIM_DUTY, FFS) can be offered.
+const isSim = e => e.kind === "ground" && /SIM|FFS/i.test((e.name || "") + " " + (e.codes || []).join(" "));
+const simCode = e => { const m = /\(([^)]+)\)/.exec(e.name || ""); return m ? m[1].replace(/_/g, " ") : "SIM"; };
+const upcomingFlights = () => roster().filter(e => (e.kind === "flight" && !/^DHP$/i.test(e.role || "") || isSim(e)) && e.date && dkey(e.date) >= todayKey())
   .sort((a, b) => Date.parse(a.start || a.date) - Date.parse(b.start || b.date)).slice(0, 60);
 function leaveBlocks(){ // upcoming runs of leave days
   const {m} = days(), ks = Object.keys(m).filter(k => m[k] === "leave" && k >= todayKey()).sort(), out = [];
@@ -79,6 +82,7 @@ function ago(t){ const m = Math.round((Date.now() - t) / 60000); if (m < 2) retu
   const h = Math.round(m / 60); if (h < 24) return `Posted ${h} h ago`; const d = Math.round(h / 24); return d === 1 ? "Posted yesterday" : `Posted ${d} days ago`; }
 const fno = n => String(n || "").replace(/^([A-Z]{2}|[A-Z]\d|\d[A-Z])(\d)/, "$1 $2");
 function routeLine(f){
+  if (f.kind === "sim") return [f.stn, f.dep && f.arr ? `${hm(f.dep)} – ${hm(f.arr)}` : f.dep ? hm(f.dep) : ""].filter(Boolean).join(" · ") || "Simulator";
   const st = String(f.route || "").split(/[–-]/);
   if (st.length === 2 && f.dep && f.arr) return `${st[0]} ${hm(f.dep)} → ${st[1]} ${hm(f.arr)}`;
   return st.join(" → ");
@@ -87,7 +91,7 @@ function wantText(w, mode){
   if (!w || w.kind === "any") return mode === "leave" ? "Any dates (talk to me)" : "Any day (talk to me)";
   if (w.kind === "dates") return range(w.from, w.to);
   if (w.kind === "off") return "An off day";
-  return "A similar flight";
+  return "A similar duty";
 }
 // What fits this pilot, from their own roster (worked out on this phone).
 function match(o){
@@ -194,7 +198,7 @@ function render(){
   if (!sheet) return;
   const body = $("sw-body"), back = sheet.querySelector(".sw-back");
   back.hidden = S.page === "board";
-  $("sw-t").textContent = S.page === "board" ? "Flight & Leave Swap" : S.page === "mine" ? "My offers" : S.mode === "flight" ? "Offer a flight" : "Offer my leave";
+  $("sw-t").textContent = S.page === "board" ? "Flight & Leave Swap" : S.page === "mine" ? "My offers" : S.mode === "flight" ? "Offer a flight or sim" : "Offer my leave";
   if (!canUse()){ body.innerHTML = `<div class="sw-card sw-lock"><div class="ic">🔒</div><p class="sw-lt">Sign in to use Swaps</p><p class="sw-meta">Swaps are only for verified crew, so every offer comes from a real pilot of your airline. Captains and Commanders see each other's offers; First Officers see theirs; both by base.</p><a class="btn-primary" href="#settings" data-sw-close>Sign in or create account</a></div>`; return; }
   if (!base() || !group()){ body.innerHTML = segH() + `<div class="sw-card sw-lock"><div class="ic">📍</div><p class="sw-lt">Add your base first</p><p class="sw-meta">Swaps are shown only between crew at the same base. Set yours in Settings → Airline, rank and base.</p><button type="button" class="btn-primary" data-sw="base">Choose my base</button><a class="sw-link" href="#settings" data-sw-close>Open Settings</a></div>`; return; }
   if (S.page === "offer") return renderOffer(body);
@@ -202,16 +206,16 @@ function render(){
   const all = (S.data && S.data.offers) || [], list = all.filter(o => o.mode === S.mode && !o.mine), mine = all.filter(o => o.mine);
   const newReq = mine.reduce((n, x) => n + x.reqs.filter(r => r.state === "new").length, 0);
   body.innerHTML = segH() + `<div class="sw-sub"><span class="sw-chip">${esc(GROUP_NAME[group()])} · ${esc(base())}</span><button type="button" class="sw-link" data-sw="mine">My offers${mine.length ? ` (${mine.length})` : ""}${newReq ? ` <b class="sw-dot">${newReq}</b>` : ""} ›</button></div>
-    <button type="button" class="btn-primary sw-wide" data-sw="new">${S.mode === "flight" ? "Offer a flight" : "Offer my leave"}</button>
+    <button type="button" class="btn-primary sw-wide" data-sw="new">${S.mode === "flight" ? "Offer a flight or sim" : "Offer my leave"}</button>
     ${S.err ? `<p class="sw-err">${esc(S.err)}</p>` : ""}
-    ${!S.data && !S.err ? `<p class="sw-empty">Loading offers…</p>` : list.length ? list.map(card).join("") : `<div class="sw-empty"><div class="ic">${icon}</div><p>No ${S.mode === "flight" ? "flights" : "leave"} offered for swap at ${esc(base())} yet.</p></div>`}
+    ${!S.data && !S.err ? `<p class="sw-empty">Loading offers…</p>` : list.length ? list.map(card).join("") : `<div class="sw-empty"><div class="ic">${icon}</div><p>No ${S.mode === "flight" ? "flights or sims" : "leave"} offered for swap at ${esc(base())} yet.</p></div>`}
     <p class="sw-note">Shown only to ${esc(GROUP_NAME[group()])} of ${esc(AL_NAME[airline()])} based in ${esc(base())}. Only an offer: every swap must still be requested and approved through your company's process.</p>`;
 }
 const segH = () => `<div class="seg sw-seg" role="radiogroup" aria-label="Swap type"><button type="button" role="radio" data-mode="flight" aria-checked="${S.mode === "flight"}">Flight Swap</button><button type="button" role="radio" data-mode="leave" aria-checked="${S.mode === "leave"}">Leave Swap</button></div>`;
 function top(o){
   if (o.mode === "flight"){ const f = o.flight;
-    return `<div class="sw-top"><span class="sw-fl">${esc(fno(f.no))}</span><span class="sw-dt">${esc(dlong(f.date))}</span></div><div class="sw-rt">${esc(routeLine(f))}</div>
-      <div class="sw-meta">${[f.rep ? "Report " + hm(f.rep) : "", blk(f.blk), f.ac].filter(Boolean).map(esc).join(" · ")}</div>`; }
+    return `<div class="sw-top"><span class="sw-fl">${f.kind === "sim" ? `Simulator <span class="sw-tag">SIM</span>` : esc(fno(f.no))}</span><span class="sw-dt">${esc(dlong(f.date))}</span></div><div class="sw-rt">${esc(f.kind === "sim" ? [f.ac, routeLine(f)].filter(Boolean).join(" · ") : routeLine(f))}</div>
+      <div class="sw-meta">${[f.rep ? "Report " + hm(f.rep) : "", f.kind === "sim" ? (f.blk ? `${Math.floor(f.blk / 60)}:${two(f.blk % 60)} duty` : "") : blk(f.blk), f.kind === "sim" ? "" : f.ac].filter(Boolean).map(esc).join(" · ")}</div>`; }
   const l = o.leave;
   return `<div class="sw-top"><span class="sw-fl">${esc(l.type)} · ${nDays(l.from, l.to)} ${nDays(l.from, l.to) === 1 ? "day" : "days"}</span><span class="sw-dt">${esc(range(l.from, l.to))}</span></div>`;
 }
@@ -246,12 +250,13 @@ function newForm(){
 }
 function renderOffer(body){
   const fl = S.mode === "flight", list = fl ? upcomingFlights() : [];
-  const opt = fl ? [["any", "Any day"], ["dates", "These dates"], ["off", "An off day"], ["similar", "A similar flight"]] : [["any", "Any dates"], ["dates", "These dates"]];
+  const opt = fl ? [["any", "Any day"], ["dates", "These dates"], ["off", "An off day"], ["similar", "A similar duty"]] : [["any", "Any dates"], ["dates", "These dates"]];
   let h = "";
   if (fl){
-    if (!list.length) { body.innerHTML = `<div class="sw-empty"><div class="ic">${icon}</div><p>No upcoming flights in your roster on this phone.</p><button type="button" class="btn-primary" data-sw="import">Import Roster</button></div>`; return; }
-    h += `<div class="sw-lbl">Choose the flight</div><div class="sw-fls">${list.map((e, i) => { const k = dkey(e.date), on = F.flight === i;
-      return `<button type="button" class="sw-fo${on ? " on" : ""}" data-fi="${i}"><span class="sw-fl">${esc(fno(e.name))}</span> <span class="sw-dt">${esc(dlong(k))}</span><span class="sw-rt">${esc(routeLine({route: e.route, dep: e.start, arr: e.arr}))}</span></button>`; }).join("")}</div>`;
+    if (!list.length) { body.innerHTML = `<div class="sw-empty"><div class="ic">${icon}</div><p>No upcoming flights or simulator duties in your roster on this phone.</p><button type="button" class="btn-primary" data-sw="import">Import Roster</button></div>`; return; }
+    h += `<div class="sw-lbl">Choose the flight or simulator duty</div><div class="sw-fls">${list.map((e, i) => { const k = dkey(e.date), on = F.flight === i;
+      return `<button type="button" class="sw-fo${on ? " on" : ""}" data-fi="${i}">${isSim(e) ? `<span class="sw-fl">Simulator</span> <span class="sw-tag">SIM</span> <span class="sw-dt">${esc(dlong(k))}</span><span class="sw-rt">${esc([simCode(e), routeLine({kind: "sim", stn: e.stn, dep: e.start, arr: e.arr || (e.start && e.mins ? new Date(Date.parse(e.start) + e.mins * 6e4).toISOString() : "")})].filter(Boolean).join(" · "))}</span>`
+        : `<span class="sw-fl">${esc(fno(e.name))}</span> <span class="sw-dt">${esc(dlong(k))}</span><span class="sw-rt">${esc(routeLine({route: e.route, dep: e.start, arr: e.arr}))}</span>`}</button>`; }).join("")}</div>`;
   } else {
     h += `<div class="sw-lbl">Your leave</div><div class="list fields sw-f">
       <div class="field"><label for="sw-lt">Type</label><div class="ctl"><select id="sw-lt" class="pf-sel">${["PL", "CL", "SL", "EL", "Other"].map(t => `<option${t === F.leave.type ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>
@@ -271,7 +276,7 @@ function renderOffer(body){
     <div class="sw-lbl">Shown to</div><div class="sw-in">${esc(GROUP_NAME[group()])} based in ${esc(base())}, ${esc(AL_NAME[airline()])}</div>
     ${S.err ? `<p class="sw-err">${esc(S.err)}</p>` : ""}
     <button type="button" class="btn-primary sw-wide sw-post" data-sw="post"${S.busy ? " disabled" : ""}>${S.busy ? "Posting…" : "Post offer"}</button>
-    <p class="sw-note">Only ${fl ? "this flight is" : "these leave dates are"} shared, never your full roster or staff ID. The offer is removed when you withdraw it or the day has passed. A swap must still be approved by your company.</p>`;
+    <p class="sw-note">Only ${fl ? "this duty is" : "these leave dates are"} shared, never your full roster or staff ID. The offer is removed when you withdraw it or the day has passed. A swap must still be approved by your company.</p>`;
   body.innerHTML = h;
   const bind = (id, f) => { const el = $(id); if (el) el.addEventListener("input", () => { f(el.value); }); };
   bind("sw-lt", v => F.leave.type = v); bind("sw-lf", v => { F.leave.from = v; if (!F.leave.to || F.leave.to < v) { F.leave.to = v; $("sw-lto").value = v; } }); bind("sw-lto", v => F.leave.to = v);
@@ -283,8 +288,9 @@ async function post(){
   const fl = S.mode === "flight", name = F.name.trim();
   const fail = t => { S.err = t; render(); const e = sheet.querySelector(".sw-err"); if (e) e.scrollIntoView({block: "center", behavior: "smooth"}); };
   let offer = {mode: S.mode, name, note: F.note.trim(), want: {kind: F.want}};
-  if (fl){ const e = upcomingFlights()[F.flight]; if (!e) return fail("Choose the flight you'd like to swap.");
-    offer.flight = {no: e.name, date: dkey(e.date), route: e.route, dep: e.start, arr: e.arr, rep: e.rep, blk: e.mins, ac: e.ac || ""}; }
+  if (fl){ const e = upcomingFlights()[F.flight]; if (!e) return fail("Choose the flight or simulator duty you'd like to swap.");
+    offer.flight = isSim(e) ? {kind: "sim", no: "SIM", date: dkey(e.date), stn: /^[A-Z]{3}$/.test(e.stn || "") ? e.stn : "", dep: e.start, arr: e.arr || (e.start && e.mins ? new Date(Date.parse(e.start) + e.mins * 6e4).toISOString() : ""), rep: e.rep, blk: e.mins, ac: simCode(e)}
+      : {no: e.name, date: dkey(e.date), route: e.route, dep: e.start, arr: e.arr, rep: e.rep, blk: e.mins, ac: e.ac || ""}; }
   else { if (!F.leave.from || !F.leave.to) return fail("Choose the leave dates."); offer.leave = {...F.leave}; }
   if (F.want === "dates"){ if (!F.wfrom) return fail("Choose the dates you'd like instead."); offer.want.from = F.wfrom; offer.want.to = F.wto || F.wfrom; }
   if (!name) return fail("Add your name, as crew will see it.");

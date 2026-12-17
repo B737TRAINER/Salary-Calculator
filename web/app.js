@@ -507,7 +507,7 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const TEST_BUILD = "79"; // the test build number, filled in when the app is built (Android build and web copy)
+const TEST_BUILD = "80"; // the test build number, filled in when the app is built (Android build and web copy)
 // The test build number is the version: the web copy's sw.js reports the same number, so every new build is offered as an update.
 const APP_VERSION = /^\d+$/.test(TEST_BUILD) ? +TEST_BUILD : 0;
 const VERSION_NAME = "Test build " + (/^\d+$/.test(TEST_BUILD) ? TEST_BUILD : "dev"); // the same name as the banner and the web copy's sw.js
