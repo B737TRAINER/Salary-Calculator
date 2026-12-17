@@ -1067,7 +1067,8 @@ function flightDetail(e){
   const wxOk = fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || ""), tr = fl ? fr24(e) : null;
   if (fl) h += `<div class="fd-acts">${wxOk ? `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Check weather</button>` : ""}${tr && tr.reg ? `<a class="btn-tinted fd-tr" href="${esc(tr.url)}" target="_blank" rel="noopener">Track flight</a>` : `<button type="button" class="btn-tinted fd-tr" id="fd-tr-add">Track flight</button>`}</div>`
     + (tr && tr.reg ? `<p class="fd-trn">Tracks aircraft ${esc(tr.what)} on Flightradar24: where it is now and when it lands. <button type="button" class="fd-trc" id="fd-tr-edit">Change</button></p>` : "")
-    + `<form class="fd-trf" id="fd-trf"${tr && tr.reg ? " hidden" : " hidden"}><label for="fd-trr">Aircraft registration${e.reg ? "" : " (not on your roster yet)"}</label><div><input id="fd-trr" maxlength="7" placeholder="VT-BXT" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(normReg(e.reg))}"><button type="submit" class="btn-tinted">Track</button></div>${tr && !tr.reg ? `<p class="fd-trn">Or <a href="${esc(tr.url)}" target="_blank" rel="noopener">track by flight number ${esc(tr.what)}</a>.</p>` : ""}</form>`;
+    + `<form class="fd-trf" id="fd-trf"${tr && tr.reg ? " hidden" : " hidden"}><label for="fd-trr">Aircraft registration${e.reg ? "" : " (not on your roster yet)"}</label><div><input id="fd-trr" maxlength="7" placeholder="VT-BXT" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(normReg(e.reg))}"><button type="submit" class="btn-tinted">Track</button></div>${tr && !tr.reg ? `<p class="fd-trn">Or <a href="${esc(tr.url)}" target="_blank" rel="noopener">track by flight number ${esc(tr.what)}</a>.</p>` : ""}</form>`
+    + (wxOk && window.__cvNotam ? `<div class="fd-acts fd-acts2"><button type="button" class="btn-tinted fd-nt" id="fd-nt">NOTAMs</button></div>` : ""); // departure, destination and alternate (notam.js)
   $("fd-body").innerHTML = h; fd.showModal();
   const trf = $("fd-trf"), showForm = () => { trf.hidden = false; $("fd-trr").focus(); };
   if ($("fd-tr-add")) $("fd-tr-add").onclick = showForm;
@@ -1075,6 +1076,7 @@ function flightDetail(e){
   if (trf) trf.onsubmit = ev => { ev.preventDefault(); const reg = normReg($("fd-trr").value);
     if (!/^[A-Z0-9]{1,2}-[A-Z0-9]{2,5}$/.test(reg)){ $("fd-trr").setCustomValidity("Type the registration, e.g. VT-BXT or just BXT"); $("fd-trr").reportValidity(); $("fd-trr").setCustomValidity(""); return; }
     window.open("https://www.flightradar24.com/data/aircraft/" + reg.toLowerCase(), "_blank", "noopener"); setReg(e, reg); flightDetail(e); };
+  if ($("fd-nt")) $("fd-nt").onclick = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__cvNotam.open(e); }; // NOTAMs for the departure, destination and alternate (notam.js)
   if ($("fd-wx")) $("fd-wx").onclick = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__cvWx.open(e); }; // closes the day card too, if the flight was opened from it
   if (PHONES_ON && pilots.length && getCode()) phones(pilots);
   // Pilots on this flight who shared their number with CrewVault (only when both rostered on it, and you shared yours too).
