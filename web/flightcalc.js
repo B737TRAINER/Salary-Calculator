@@ -11,6 +11,7 @@ const pad = n => String(n).padStart(2, "0");
 const num = (n, d = 0) => Number(n).toLocaleString("en-IN", {maximumFractionDigits: d, minimumFractionDigits: d});
 const tonnes = kg => kg >= 10000 ? `${num(kg / 1000, kg >= 100000 ? 0 : 1)} t` : `${num(Math.round(kg / 10) * 10)} kg`;
 const KEY = "cv-fuel";
+const FULL = !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); // the live copy sets this to false
 const CO2 = 3.16, NM_KM = 1.852, EARTH_NM = 21600;
 
 // ---- Airports and distance ----
@@ -63,9 +64,9 @@ function cardHTML(e){
   if (s.nm == null && dh) return "";
   const rows = [];
   if (s.nm != null) rows.push(`<div class="fd-row"><span>Distance</span><b>${num(Math.round(s.nm))} NM · ${num(Math.round(s.km))} km</b></div>`);
-  if (!dh && e.mins) rows.push(`<div class="fd-row"><span>Fuel, estimated</span><b>about ${tonnes(s.fuel)}</b></div><div class="fd-row"><span>CO₂, estimated</span><b>about ${tonnes(s.co2)}</b></div>`);
+  if (FULL && !dh && e.mins) rows.push(`<div class="fd-row"><span>Fuel, estimated</span><b>about ${tonnes(s.fuel)}</b></div><div class="fd-row"><span>CO₂, estimated</span><b>about ${tonnes(s.co2)}</b></div>`);
   if (!rows.length) return "";
-  return rows.join("") + (!dh && e.mins ? `<small class="fd-note fc-note">${esc(s.type.name)} at ${num(s.type.burn)} kg per block hour${s.type.own ? " (your figure)" : ""}. An estimate, not the OFP.</small>` : "");
+  return rows.join("") + (FULL && !dh && e.mins ? `<small class="fd-note fc-note">${esc(s.type.name)} at ${num(s.type.burn)} kg per block hour${s.type.own ? " (your figure)" : ""}. An estimate, not the OFP.</small>` : "");
 }
 
 // ---- Roster tab: the month ----
@@ -212,9 +213,7 @@ function start(){
   addEventListener("hashchange", () => { if (location.hash === "#logbook") logbook(); if (location.hash === "#tools") renderTools(); });
   addEventListener("storage", e => { if (e.key === "cv-logbook") logbook(); });
 }
-// iPhone test only for now: not in the Android app yet
-if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())){
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  window.__fcalc = {nm, sector, sum, cardHTML, month, logbook, sumTimes, typeOf};
-}
+// Only the iPhone test copy has fuel, CO2 and the month and logbook totals for now (FULL); everywhere else the flight card shows just the Distance row.
+if (FULL){ if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start(); }
+window.__fcalc = FULL ? {nm, sector, sum, cardHTML, month, logbook, sumTimes, typeOf} : {nm, sector, cardHTML, month: () => {}, logbook: () => {}};
 })();

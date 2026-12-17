@@ -1181,7 +1181,7 @@ input.sw:checked::after{transform:translateX(20px)}
 
 /* Fatigue folded into a row on the flight card */
 .fat-fold{border-top:.5px solid var(--sep)}
-.fat-fold>summary{list-style:none;cursor:pointer;border-top:0;align-items:center}.fat-fold>summary::-webkit-details-marker{display:none}
+.fat-fold>summary{list-style:none;cursor:pointer;border-top:0;align-items:center;outline:none;-webkit-tap-highlight-color:transparent}.fat-fold>summary:focus,.fat-fold>summary:focus-visible{outline:none}.fat-fold>summary::-webkit-details-marker{display:none}
 .fat-sum b{display:flex;align-items:center;gap:6px}
 .fat-sum .chev{display:inline-block;border-top:0;width:8px;height:8px;border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);transform:rotate(45deg);margin:-4px 2px 0;transition:transform .2s}
 .fat-fold[open] .fat-sum .chev{transform:rotate(-135deg);margin-top:4px}
