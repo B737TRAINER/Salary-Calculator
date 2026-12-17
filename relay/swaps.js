@@ -20,7 +20,8 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")
 const sha = async s => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
 const GROUPS = new Set(["cap", "fo", "cc"]);
 const AIRLINES = new Set(["ai", "aix", "akasa", "indigo", "other"]);
-const WANTS = new Set(["any", "dates", "off", "similar"]);
+const WANTS = new Set(["any", "dates", "off", "leave", "similar"]);
+const MAX_DAYS = 15, MAX_ITEMS = 8; // a pattern: up to 15 days, each with up to 8 flights or sims
 const MAX_OPEN = 10, MAX_BOARD = 300, MAX_REQS = 30, PER_DAY = 40;
 
 const str = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -92,12 +93,25 @@ export class SwapBoard {
       const o = { id: hex(crypto.getRandomValues(new Uint8Array(8))), uid, mode, at: now, name: str(x.name, 40), note: str(x.note, 200), reqs: [] };
       if (!o.name) return json({ error: "Add your name first." }, 400);
       if (mode === "flight") {
-        const f = x.flight || {}, d = day(f.date), sim = f.kind === "sim"; // a flight, or a simulator duty
-        const fl = { kind: sim ? "sim" : "flight", no: str(f.no, 16).toUpperCase().replace(/\s/g, ""), date: d, route: str(f.route, 40).toUpperCase(), stn: str(f.stn, 3).toUpperCase(),
-          dep: iso(f.dep), arr: iso(f.arr), rep: iso(f.rep), blk: Math.max(0, Math.min(1440, Math.round(+f.blk || 0))), ac: str(f.ac, 12) };
-        if (sim) { if (!fl.no) fl.no = "SIM"; if (!/^([A-Z]{3})?$/.test(fl.stn) || (fl.route && !/^[A-Z]{3}([–-][A-Z]{3}){0,8}$/.test(fl.route))) fl.route = fl.stn = ""; }
-        if (!fl.no || !d || (!sim && !/^[A-Z]{3}([–-][A-Z]{3}){1,8}$/.test(fl.route))) return json({ error: "Choose a flight or simulator duty from your roster." }, 400);
-        o.flight = fl; o.until = d;
+        // One duty (flight.*), or a pattern of days (days: [{date, lay, items: [flight or sim]}]): a 3- to 7-day pattern, several sims.
+        const one = f => { const sim = f.kind === "sim";
+          const fl = { kind: sim ? "sim" : "flight", no: str(f.no, 16).toUpperCase().replace(/\s/g, ""), date: day(f.date), route: str(f.route, 40).toUpperCase(), stn: str(f.stn, 3).toUpperCase(),
+            dep: iso(f.dep), arr: iso(f.arr), rep: iso(f.rep), blk: Math.max(0, Math.min(1440, Math.round(+f.blk || 0))), ac: str(f.ac, 12) };
+          if (sim) { if (!fl.no) fl.no = "SIM"; if (!/^([A-Z]{3})?$/.test(fl.stn) || (fl.route && !/^[A-Z]{3}([–-][A-Z]{3}){0,8}$/.test(fl.route))) fl.route = fl.stn = ""; }
+          return fl.no && fl.date && (sim || /^[A-Z]{3}([–-][A-Z]{3}){1,8}$/.test(fl.route)) ? fl : null; };
+        const raw = Array.isArray(x.days) ? x.days : x.flight ? [{ date: (x.flight || {}).date, items: [x.flight] }] : [];
+        const seen = new Set(), days = [];
+        for (const d0 of raw.slice(0, MAX_DAYS + 1)) {
+          const d = day((d0 || {}).date); if (!d || seen.has(d)) continue; seen.add(d);
+          const items = (Array.isArray(d0.items) ? d0.items : []).slice(0, MAX_ITEMS).map(f => one({ ...f, date: d }));
+          if (items.some(i => !i)) return json({ error: "Choose flights or simulator duties from your roster." }, 400);
+          const lay = /^[A-Z]{3}$/.test(String(d0.lay || "").toUpperCase()) ? String(d0.lay).toUpperCase() : "";
+          days.push({ date: d, items, lay });
+        }
+        days.sort((a, b) => (a.date < b.date ? -1 : 1));
+        if (!days.length || !days.some(d => d.items.length)) return json({ error: "Choose a flight or simulator duty from your roster." }, 400);
+        if (days.length > MAX_DAYS || Date.parse(days[days.length - 1].date) - Date.parse(days[0].date) > 30 * 864e5) return json({ error: `Choose up to ${MAX_DAYS} days at a time.` }, 400);
+        o.days = days; o.flight = days.find(d => d.items.length).items[0]; o.until = days[days.length - 1].date;
       } else {
         const l = x.leave || {}, from = day(l.from), to = day(l.to);
         if (!from || !to || to < from || Date.parse(to) - Date.parse(from) > 60 * 864e5) return json({ error: "Choose the leave dates (up to 60 days)." }, 400);
@@ -149,7 +163,7 @@ export class SwapBoard {
     if (op === "contact") {
       const to = mine ? (rq(q.rid) || {}).wa : o.wa;
       if (!to) return json({ error: "This pilot hasn't turned on their WhatsApp button. Tap I'm interested instead." }, 404);
-      const what = o.mode === "flight" ? `${o.flight.kind === "sim" ? "simulator duty" : o.flight.no} on ${o.flight.date}` : `${o.leave.type} leave ${o.leave.from} to ${o.leave.to}`;
+      const nd = (o.days || []).length, what = o.mode === "flight" ? (nd > 1 ? `${nd}-day ${o.days.every(d => d.items.every(i => i.kind === "sim")) ? "simulator duties" : "pattern"} from ${o.days[0].date} to ${o.days[nd - 1].date}` : `${o.flight.kind === "sim" ? "simulator duty" : o.flight.no} on ${o.flight.date}`) : `${o.leave.type} leave ${o.leave.from} to ${o.leave.to}`;
       const text = mine ? `Hi, about your interest in my swap offer (${what}) on CrewVault.` : `Hi, I saw your swap offer on CrewVault: ${what}.`;
       return json({ link: "https://wa.me/" + to.slice(1) + "?text=" + encodeURIComponent(text) });
     }
@@ -157,7 +171,7 @@ export class SwapBoard {
   }
   // What a pilot sees: never another pilot's id or number, only whether they have a WhatsApp button.
   view(o, uid) {
-    const v = { id: o.id, mode: o.mode, mine: o.uid === uid, at: o.at, name: o.name, note: o.note, hasWa: !!o.wa, want: o.want, flight: o.flight, leave: o.leave };
+    const v = { id: o.id, mode: o.mode, mine: o.uid === uid, at: o.at, name: o.name, note: o.note, hasWa: !!o.wa, want: o.want, flight: o.flight, days: o.days, leave: o.leave };
     const pub = r => ({ rid: r.rid, name: r.name, msg: r.msg, at: r.at, state: r.state, reply: r.reply || "", hasWa: !!r.wa });
     if (v.mine) v.reqs = o.reqs.map(pub);
     else { const r = o.reqs.find(r => r.uid === uid); if (r) v.myReq = pub(r); }
