@@ -142,13 +142,14 @@ async function check(){
 const sig = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ":" + h; };
 async function publishRoster(force){
   if (!signedIn()) return; // kept for family, friends and the pilots-on-your-flight phone match; encrypted like the backup
-  const raw = get("srcdr-hist") || "[]", s = sig(raw + "|" + (get("cv-name") || ""));
+  const rest = window.__fatigue ? window.__fatigue.restBlocks() : []; // rest times for Family View (fatigue.js)
+  const raw = get("srcdr-hist") || "[]", s = sig(raw + "|" + (get("cv-name") || "") + "|" + JSON.stringify(rest));
   if (!force && s === st.rosterSig) return;
   let list = []; try { list = JSON.parse(raw); } catch(e){}
   const keep = ["kind", "name", "route", "stn", "date", "start", "arr", "dep", "role", "ac", "reg", "intl", "nights"];
   // The pilots' names go too (the server keeps cockpit names only); SAP IDs never leave this phone.
   const roster = list.map(e => { const o = {}; keep.forEach(k => { if (e[k] != null && e[k] !== "") o[k] = e[k]; });
-    if (e.crew && Array.isArray(e.crew.cockpit)) o.crew = {cockpit: e.crew.cockpit.map(c => ({pos: c.pos || "", name: c.name || ""}))}; return o; });
+    if (e.crew && Array.isArray(e.crew.cockpit)) o.crew = {cockpit: e.crew.cockpit.map(c => ({pos: c.pos || "", name: c.name || ""}))}; return o; }).concat(rest);
   await api("PUT", "/acct/roster", {name: get("cv-name") || "", roster});
   st.rosterSig = s; save(); crewCache = null;
 }

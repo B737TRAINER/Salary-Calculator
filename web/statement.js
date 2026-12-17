@@ -91,21 +91,8 @@ const isDuty = e => (e.kind === "flight" || e.kind === "ground") && e.start;
 const endOf = e => e.arr ? new Date(e.arr) : new Date(+e.start + (e.mins || 0) * 6e4);
 const counts = e => e.kind === "flight" && !/^DH/i.test(e.role || "") && (e.mins || 0) > 0; // flight time for FDTL
 const duties = all => window.__fdtl.duties(all);
-// CrewVault's own fatigue guide (not a regulatory measure): points for each duty, 0 to 10.
-function fatigue(d, restBefore){
-  const r = [], rh = d.start.getHours() + d.start.getMinutes() / 60;
-  let p = 0;
-  if (rh < 6 && rh >= 2){ p += rh < 5 ? 3 : 2; r.push("early"); }
-  const w0 = new Date(d.start); w0.setHours(2, 0, 0, 0); const w1 = new Date(+w0 + 4 * H), w2 = new Date(+w0 + 24 * H), w3 = new Date(+w2 + 4 * H);
-  const ov = (x, y) => Math.max(0, Math.min(+d.end, +y) - Math.max(+d.start, +x));
-  if (ov(w0, w1) + ov(w2, w3) >= 30 * 6e4){ p += 2; r.push("wocl"); }
-  const eh = d.end.getHours();
-  if (d.end.getDate() !== d.start.getDate() || eh >= 23){ p += 1; r.push("late"); }
-  if (d.len > 600){ p += 2; r.push("long"); } else if (d.len > 480){ p += 1; r.push("long"); }
-  if (d.sectors >= 6){ p += 2; r.push("sectors"); } else if (d.sectors >= 4){ p += 1; r.push("sectors"); }
-  if (restBefore != null){ if (restBefore.short){ p += 3; r.push("rest"); } else if (restBefore.mins < 12 * 60){ p += 1; r.push("rest"); } }
-  return {p: Math.min(10, p), r};
-}
+// CrewVault's own fatigue guide (fatigue.js): points for each duty, 0 to 10.
+const fatigue = (d, restBefore) => window.__fatigue.score(d, restBefore);
 
 function work(Y, M){
   const R = window.__roster.monthData(Y, M), {all, items, s} = R;

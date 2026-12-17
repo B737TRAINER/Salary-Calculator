@@ -33,7 +33,7 @@ h1{font-size:1.9rem;font-weight:700;margin:6px 0 2px}
 .it{display:flex;gap:12px;align-items:center;padding:11px 14px;position:relative}
 .it+.it::before{content:"";position:absolute;top:0;left:14px;right:0;border-top:.5px solid var(--sep)}
 .it .k{flex:none;width:9px;height:9px;border-radius:50%;background:var(--text3)}
-.it.flight .k{background:var(--accent)} .it.off .k{background:var(--ok)} .it.ground .k{background:#b26a00} .it.hotel .k,.it.stay .k{background:#8e5bd6}
+.it.flight .k{background:var(--accent)} .it.off .k{background:var(--ok)} .it.ground .k{background:#b26a00} .it.hotel .k,.it.stay .k{background:#8e5bd6} .it.rest .k{background:#5e5ce6} .it.rest .m b{font-weight:500}
 .it .m{flex:1;min-width:0}
 .it .m b{font-weight:600}
 .it .m small{display:block;color:var(--text2);font-size:.84rem}
@@ -171,6 +171,7 @@ const track = e => { const t = fr24(e); return t ? `<a class="trk" href="${esc(t
 function line(e){
   const s = e.start ? new Date(e.start) : null, a = e.arr ? new Date(e.arr) : null;
   if (e.kind === "flight") return `<div class="it flight"><span class="k"></span><span class="m"><b>${esc(e.name)}</b> ${arrow(e.route)}${e.role === "DH" ? " <small>Travelling as passenger</small>" : e.reg || e.ac ? `<small>${esc([e.ac, e.reg].filter(Boolean).join(" · "))}</small>` : ""}${(e.pilots || []).length ? `<small>${e.pilots.map(p => esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : "")).join(", ")}</small>` : ""}</span><span class="t">${s ? T(s) : ""}${a ? "–" + T(a) : ""}${s && a ? `<small>${Math.floor((a - s) / 3600e3)}h ${String(Math.round((a - s) / 60000) % 60).padStart(2, "0")}m</small>` : ""}${track(e)}</span></div>`;
+  if (e.kind === "rest") return `<div class="it rest"><span class="k"></span><span class="m"><b>${esc(e.name)}</b><small>Please don't disturb unless it's urgent</small></span><span class="t">${s ? T(s) : ""}${a ? "–" + T(a) : ""}</span></div>`;
   if (e.kind === "off") return `<div class="it off"><span class="k"></span><span class="m"><b>${esc(e.name || "Off")}</b></span></div>`;
   if (e.kind === "hotel" || e.kind === "stay") return `<div class="it hotel"><span class="k"></span><span class="m"><b>Layover${e.stn ? " in " + esc(e.stn) : ""}</b></span></div>`;
   return `<div class="it ground"><span class="k"></span><span class="m"><b>${esc(String(e.name || "Duty").replace(/^Ground \((.*)\)$/, "$1").replace(/_/g, " "))}</b>${e.stn ? `<small>${esc(e.stn)}</small>` : ""}</span><span class="t">${s ? T(s) : ""}</span></div>`;
@@ -178,6 +179,9 @@ function line(e){
 function status(list){
   const now = Date.now(), fl = list.filter(e => e.kind === "flight" && e.start && e.arr);
   const air = fl.find(e => +new Date(e.start) <= now && now <= +new Date(e.arr));
+  // Resting before or after a duty (the pilot's sleep plan in CrewVault): ask family not to call
+  const rest = list.find(e => e.kind === "rest" && +new Date(e.start) <= now && now <= +new Date(e.arr));
+  if (!air && rest) return ["😴", esc(rest.name), "Until " + T(new Date(rest.arr)) + ". Please call only if it's urgent."];
   if (air) return ["✈️", "Flying now: " + esc(air.name) + " " + arrow(air.route), "Lands at " + T(new Date(air.arr)) + (track(air) ? " " + track(air).replace('class="trk"', 'class="trk trk-now"').replace(">Track<", ">Track this flight<") : "")];
   const last = fl.filter(e => +new Date(e.arr) < now).pop(), next = fl.find(e => +new Date(e.start) > now);
   const today = list.filter(e => dayKey(new Date(e.date || e.start)) === dayKey(new Date()));

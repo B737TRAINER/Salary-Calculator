@@ -232,7 +232,8 @@ function render(keepTimes){
     const r = d.restBefore;
     const rest = r ? kv("Rest before", `${hm(r.mins)} ${pill(!r.short, r.short ? "needs " + hm(r.need) : "OK")}`) + `<small class="ftl-why">Needs ${hm(r.need)}: ${esc(r.rule)}${r.needNight ? ", including a local night" : ""}</small>` : "";
     const flag = (d.flying && !d.okAll) || (r && r.short);
-    const head = `<div class="ftl-top"><b>${esc(dd(d.start))} · ${esc(d.positioning ? "Positioning " + d.label : d.label)}</b><span class="num">${clock(d.start)}–${clock(d.end)}</span></div>`;
+    const F = window.__fatigue, fc = F ? F.chip({lvl: F.LEVEL(F.score(d, r).p)}) : "";
+    const head = `<div class="ftl-top"><b>${esc(dd(d.start))} · ${esc(d.positioning ? "Positioning " + d.label : d.label)} ${fc}</b><span class="num">${clock(d.start)}–${clock(d.end)}</span></div>`;
     if (!d.flying) return `<div class="ftl-drow${flag ? " ftl-flag" : ""}">${head}${rest}</div>`;
     return `<div class="ftl-drow${flag ? " ftl-flag" : ""}">${head}
       ${kv("FDP", `${hm(d.fdp)} of ${hm(d.maxFdp)} ${pill(d.ok.fdp, d.ok.fdp ? "OK" : "over")}`)}
@@ -242,6 +243,7 @@ function render(keepTimes){
   };
   $("ftl-next").innerHTML = up.length ? up.map(dutyRow).join("") : `<p class="foot ftl-none">No duties in the next 14 days on your saved roster.</p>`;
   $("ftl-past").innerHTML = past.length ? past.slice().reverse().map(dutyRow).join("") : `<p class="foot ftl-none">No duties in the last 14 days on your saved roster.</p>`;
+  if (window.__fatigue) window.__fatigue.render(); // the Fatigue section uses the same duties and times
   // Weekly rest and night duties
   const W = E.WK.W, lastW = W.filter(w => w.to <= now).pop(), nextW = W.find(w => w.from > now);
   const due = lastW ? new Date(+lastW.to + 168 * H) : null;
