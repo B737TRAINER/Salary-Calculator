@@ -183,3 +183,36 @@ h1{letter-spacing:-.01em;font-weight:700}
 .fl-hub .row>svg,#vt-rec .row>svg{color:var(--navy-700);background:var(--gold-soft);padding:6px;width:2rem;height:2rem;border-radius:9px;box-sizing:border-box}
 :root[data-theme=dark] .fl-hub .row>svg,:root[data-theme=dark] #vt-rec .row>svg{color:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fl-hub .row>svg,:root:not([data-theme=light]) #vt-rec .row>svg{color:var(--accent)}}
+
+/* ---------- Salary: earnings card ---------- */
+.cv2-earn{margin:0 0 18px}
+.ea-big{font-family:var(--font-d);font-size:2.1rem;font-weight:750;letter-spacing:-.02em;margin-top:4px;color:var(--text)}
+.ea-l{font-size:.8rem;color:var(--text2);margin-top:2px}
+.ea-c{font-size:.8rem;font-weight:600;color:var(--earn);margin-top:4px}
+.ea-chart{height:118px}
+.ea-chart .cv2-b{cursor:default}
+.cv2-b i.f.z{background:var(--fill2)}
+.cv2-earn .cv2-th .k{font-size:1.05rem;font-weight:650;color:var(--text)}
+
+/* ---------- Logbook ---------- */
+.lb-stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.lb-stat3 div{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:var(--radius);background:var(--card);border:.5px solid var(--sep);box-shadow:var(--shadow)}
+.lb-stat3 svg{width:1.3rem;height:1.3rem;color:var(--gold-ink);margin-bottom:6px}
+.lb-stat3 div:first-child svg{transform:rotate(45deg)}
+.lb-stat3 span{font-size:.76rem;color:var(--text2);font-weight:550}
+.lb-stat3 b{font-family:var(--font-d);font-size:1.2rem;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.lb-hh{display:flex;justify-content:space-between;align-items:baseline}
+.lb-hh small{font-size:.8rem;font-weight:500;color:var(--text2)}
+.lb-fr{align-items:center}
+.lb-db{flex:none;width:48px;height:52px;border-radius:12px;background:var(--gold-soft);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.lb-db b{font-family:var(--font-d);font-size:1.25rem;font-weight:700;color:var(--text)}
+.lb-db small{font-size:.72rem;color:var(--text2);font-weight:600}
+.lb-fr .row-main>span b{font-weight:700;margin-right:4px}
+.lb-fr .row-main small{display:block}
+
+/* ---------- Vault rows ---------- */
+.dc-ic{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold-ink)}
+.dc-ic svg{width:1.4rem;height:1.4rem}
+.dc-cap.dc-ok{color:var(--earn);background:color-mix(in srgb,var(--earn) 13%,transparent)}
+.dc-row{min-height:64px}
+.ea-chart{justify-content:center}.ea-chart .cv2-b{max-width:64px}

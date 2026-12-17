@@ -133,11 +133,50 @@ function rosterCal(){
   const mon = (window.__roster && window.__roster.month && window.__roster.month()) || new Date();
   c.innerHTML = window.__glance.cal(new Date(mon.getFullYear(), mon.getMonth(), 1));
 }
+
+// ---------- Salary: Monthly and Yearly earnings, from the months saved to History ----------
+let ePer = "m";
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const fyOf = m => { const [y, mo] = m.split("-").map(Number); return mo >= 4 ? y : y - 1; };
+function earnings(){
+  const v = $("v-calc"), seg = v && v.querySelector(".sal-tabs"); if (!seg) return;
+  let c = $("cv2-earn"); if (!c){ c = document.createElement("div"); c.id = "cv2-earn"; c.className = "card cv2-earn"; seg.after(c); }
+  let hist = []; try { hist = JSON.parse(localStorage.getItem("aix-history") || "[]"); } catch(e){} if (!Array.isArray(hist)) hist = [];
+  hist = hist.filter(h => h && h.m && h.net > 0).sort((a, b) => a.m.localeCompare(b.m));
+  const con = document.body.classList.contains("con"), estTxt = (($(con ? "ch-net" : "h-net") || {}).textContent || "").trim();
+  const now = new Date(), curM = `${now.getFullYear()}-${two(now.getMonth() + 1)}`, est = +estTxt.replace(/[^\d]/g, "") || 0;
+  let bars = [], big, label, cmp = "", note;
+  if (ePer === "m"){
+    const ms = []; for (let i = 5; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1); ms.push(`${d.getFullYear()}-${two(d.getMonth() + 1)}`); }
+    bars = ms.map(m => { const h = hist.find(x => x.m === m); return {k: MON[+m.slice(5) - 1], v: h ? h.net : m === curM ? est : 0, now: m === curM, est: !h && m === curM}; });
+    const cur = hist.find(h => h.m === curM);
+    big = cur ? cur.net : est; label = `${MON[now.getMonth()]} ${now.getFullYear()} · ${cur ? "saved in History" : "estimated take-home"}`;
+    const prev = hist.filter(h => h.m < curM).pop();
+    if (prev && big){ const p = Math.round((big - prev.net) / prev.net * 100); cmp = `${p >= 0 ? "▲" : "▼"} ${Math.abs(p)}% vs ${MON[+prev.m.slice(5) - 1]} ${prev.m.slice(0, 4)}`; }
+    note = hist.length ? "Earlier months come from History. Add a month there from the Breakdown page." : "Only this month's estimate so far. Add months to History (Breakdown › Add to History) to see the trend.";
+  } else {
+    const fys = [...new Set(hist.map(h => fyOf(h.m)))].sort(), cy = fyOf(curM);
+    if (!fys.includes(cy)) fys.push(cy);
+    const sum = y => hist.filter(h => fyOf(h.m) === y).reduce((t, h) => t + h.net, 0), cnt = y => hist.filter(h => fyOf(h.m) === y).length;
+    bars = fys.slice(-5).map(y => ({k: `FY${String(y + 1).slice(2)}`, v: sum(y), now: y === cy}));
+    big = sum(cy); label = `FY ${cy}–${String(cy + 1).slice(2)} so far · ${cnt(cy)} of 12 months saved`;
+    const py = fys.filter(y => y < cy).pop();
+    if (py != null && sum(py) && cnt(py) === cnt(cy)){ const p = Math.round((big - sum(py)) / sum(py) * 100); cmp = `${p >= 0 ? "▲" : "▼"} ${Math.abs(p)}% vs FY ${py}–${String(py + 1).slice(2)}`; }
+    note = "Totals of the take-home saved in History, April to March. Months not saved aren't counted.";
+  }
+  const max = Math.max(1, ...bars.map(b => b.v));
+  c.innerHTML = `<div class="cv2-th"><div><div class="k">Earnings</div></div><div class="cv2-seg" role="group" aria-label="Period"><button type="button" data-ep="m" aria-pressed="${ePer === "m"}">Monthly</button><button type="button" data-ep="y" aria-pressed="${ePer === "y"}">Yearly</button></div></div>
+   <div class="ea-big num">${big ? inr(big) : "—"}</div><div class="ea-l">${esc(label)}</div>${cmp ? `<div class="ea-c">${esc(cmp)}</div>` : ""}
+   <div class="cv2-chart ea-chart" role="img" aria-label="${esc(bars.map(b => `${b.k} ${b.v ? inr(b.v) : "not saved"}`).join(", "))}">${bars.map(b =>
+     `<div class="cv2-b${b.now ? " now" : ""}" title="${esc(b.k + " " + (b.v ? inr(b.v) : "not saved"))}">${b.est ? `<i class="r" style="height:${b.v / max * 100}%"></i>` : `<i class="f${b.v ? "" : " z"}" style="height:${Math.max(2, b.v / max * 100)}%"></i>`}<span>${esc(b.k)}</span></div>`).join("")}</div>
+   <p class="foot" style="margin:8px 0 0">${esc(note)}</p>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-ep]"); if (b){ ePer = b.dataset.ep; earnings(); } });
 // Home: History as the last shortcut, after Flight & Leave Swap
 function histShortcut(){ const g = document.querySelector(".shortcuts"); if (!g || $("sc-hist")) return;
   g.insertAdjacentHTML("beforeend", `<a class="shortcut" id="sc-hist" href="#history"><svg aria-hidden="true"><use href="#i-hist"/></svg><span>History</span></a>`); }
-function run(){ histShortcut(); try { top(); nextDutyCard(); tiles(); trend(); rosterCal(); } catch(e){ console.log(e); } try { nextFlight(); vault(); } catch(e){} }
-addEventListener("hashchange", () => { const h = location.hash; if (!h || h === "#home") run(); if (h === "#flight") nextFlight(); if (h === "#roster") setTimeout(rosterCal, 60); });
+function run(){ histShortcut(); try { top(); nextDutyCard(); tiles(); trend(); rosterCal(); earnings(); } catch(e){ console.log(e); } try { nextFlight(); vault(); } catch(e){} }
+addEventListener("hashchange", () => { const h = location.hash; if (!h || h === "#home") run(); if (h === "#flight") nextFlight(); if (h === "#roster") setTimeout(rosterCal, 60); if (h === "#calc") setTimeout(earnings, 60); });
 document.addEventListener("click", e => { if (e.target.closest("#rv-prev, #rv-next")) setTimeout(rosterCal, 60); });
 addEventListener("storage", run);
 document.readyState === "loading" ? addEventListener("DOMContentLoaded", run) : run();
