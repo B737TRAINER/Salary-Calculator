@@ -148,7 +148,7 @@ function askBase(done){
   d.addEventListener("cancel", e => e.preventDefault()); // an answer is needed
   document.body.appendChild(d); d.showModal();
 }
-function setBase(v){ set(BKEY, v); settings(); if (window.__profile && window.__profile.show) window.__profile.show(); refresh(true); document.dispatchEvent(new Event("cv-base")); }
+function setBase(v){ set(BKEY, v); settings(); if (window.__profile && window.__profile.show) window.__profile.show(); refresh(true); if (sheet && !sheet.hidden) render(); document.dispatchEvent(new Event("cv-base")); }
 function settings(){
   const sum = [...document.querySelectorAll("#v-settings details.pf-box summary")].find(s => /Airline and rank|Airline, rank and base/.test(s.textContent));
   if (!sum) return;
@@ -227,6 +227,9 @@ function render(){
   const body = $("sw-body"), back = sheet.querySelector(".sw-back");
   back.hidden = S.page === "board";
   $("sw-t").textContent = S.page === "board" ? "Flight & Leave Swap" : S.page === "mine" ? "My offers" : S.mode === "flight" ? "Offer a flight or sim" : "Offer my leave";
+  // Live app: until sign-in is confirmed switched on (and the pilot signed in), Swaps show as Coming Soon.
+  const soon = !TEST && !token() && (get("cv-acct-soon") !== "0" || (window.__cvAccount && window.__cvAccount.soon && window.__cvAccount.soon()));
+  if (!canUse() && soon){ body.innerHTML = segH() + `<div class="sw-card sw-lock"><span class="sw-soon">Coming Soon</span><p class="sw-lt">Flight &amp; Leave Swap</p><p class="sw-meta">Offer a flight, a whole pattern, sims or your leave, and see what crew at your base offer. It opens once CrewVault sign-in is switched on, so every offer comes from verified crew of your airline.</p>${base() ? `<p class="sw-meta">Your base: <b>${esc(base())}</b>. You're all set for when it opens.</p><a class="sw-link" href="#settings" data-sw-close>Change it in Settings</a>` : `<button type="button" class="btn-primary" data-sw="base">Set my base now</button>`}</div>`; return; }
   if (!canUse()){ body.innerHTML = `<div class="sw-card sw-lock"><div class="ic">🔒</div><p class="sw-lt">Sign in to use Swaps</p><p class="sw-meta">Swaps are only for verified crew, so every offer comes from a real pilot of your airline. Captains and Commanders see each other's offers; First Officers see theirs; both by base.</p><a class="btn-primary" href="#settings" data-sw-close>Sign in or create account</a></div>`; return; }
   if (!base() || !group()){ body.innerHTML = segH() + `<div class="sw-card sw-lock"><div class="ic">📍</div><p class="sw-lt">Add your base first</p><p class="sw-meta">Swaps are shown only between crew at the same base. Set yours in Settings → Airline, rank and base.</p><button type="button" class="btn-primary" data-sw="base">Choose my base</button><a class="sw-link" href="#settings" data-sw-close>Open Settings</a></div>`; return; }
   if (S.page === "offer") return renderOffer(body);
@@ -411,6 +414,7 @@ function shortcut(){
 
 shortcut(); settings();
 document.addEventListener("cv-crew", () => refresh(true));
+document.addEventListener("cv-acct-soon", () => { if (sheet && !sheet.hidden) render(); });
 const al = $("airline"); if (al) al.addEventListener("change", () => setTimeout(() => { settings(); refresh(true); }, 50));
 addEventListener("hashchange", () => { if (location.hash === "#settings") setTimeout(settings, 50); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
