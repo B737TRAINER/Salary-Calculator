@@ -71,6 +71,7 @@
   <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
   <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
  </div>
+ <div class="list h-brief"><a class="row link" href="#brief"><svg aria-hidden="true"><use href="#i-doc"/></svg><span class="row-main"><span>Flight Briefing</span><small>Upload your flight plan PDF for a quick brief</small></span><span class="chev" aria-hidden="true"></span></a></div>
 
  <h2 class="group-h con-only">Your contract</h2>
  <div class="list con-only"><a class="row link" href="#calc"><span class="row-main"><span>My contract · <span id="con-airline"></span></span><small id="ch-sub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
@@ -81,6 +82,22 @@
   <h2 class="group-h">Recently saved</h2>
   <div class="list" id="h-recent"></div>
  </div>
+</section>
+
+<!-- FLIGHT BRIEFING -->
+<section class="view" id="v-brief" data-view="brief" aria-labelledby="t-brief">
+ <header class="lt-head"><h1 id="t-brief">Flight Briefing</h1></header>
+ <div id="bf-up">
+  <p class="lead">Upload your flight package and get a quick briefing: fuel, weights, the most fuel you can carry, maximum shear, weather and NOTAMs at your times, MEL/CDL items and threats. Each fact links to the page of the PDF it came from.</p>
+  <div class="card bf-card bf-upc">
+   <b>Choose the flight plan PDF</b>
+   <p class="foot">OFP, release, weather and NOTAM pages, in one PDF or several. It is read on this phone: the PDF is not uploaded.</p>
+   <button type="button" class="btn-tinted" id="bf-btn">Choose PDF</button>
+   <input type="file" id="bf-file" accept="application/pdf,.pdf" multiple hidden>
+   <p class="foot bf-status" id="bf-status" role="status" hidden></p>
+  </div>
+ </div>
+ <div id="bf-body"></div>
 </section>
 
 <!-- CALCULATOR -->
@@ -526,7 +543,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 96</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 97</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -711,5 +728,7 @@
 <script src="swap.js"></script>
 <script src="weather.js"></script>
 <script src="notam.js"></script>
+<script src="briefparse.js"></script>
+<script src="brief.js"></script>
 </body>
 </html>
