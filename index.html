@@ -283,6 +283,9 @@
  </div>
  <div class="tots" id="rv-tot"></div>
  <button type="button" class="btn-primary rv-calc" id="rv-calc">Calculate</button>
+ <button type="button" class="btn-tinted rv-stmt" id="rv-stmt"><svg aria-hidden="true"><use href="#i-hist"/></svg>Monthly statement (PDF)</button>
+ <button type="button" class="rv-sfam" id="rv-sfam">Family version, without pay (PDF)</button>
+ <p class="foot rv-smsg" id="rv-smsg" role="status" aria-live="polite"></p>
  <p class="lead" id="rv-sum"></p>
  <div class="list" id="rv-list"></div>
  <div class="rv-empty" id="rv-empty" hidden>
@@ -505,7 +508,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v61</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v62</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -677,6 +680,7 @@
 <script src="logbook.js"></script>
 <script src="docs.js"></script>
 <script src="fdtl.js"></script>
+<script src="statement.js"></script>
 <script src="account.js"></script>
 <script src="lib/qrcode.js"></script>
 <script src="friends.js"></script>

@@ -1005,7 +1005,7 @@ function view(){
   $("rv-mon").textContent = rvMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
   const mine = all.filter(e => { const d = dayOf(e); return d.getFullYear() === Y && d.getMonth() === M; });
   const empty = !mine.length;
-  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-tot").hidden = empty; $("rv-calc").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
+  $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-tot").hidden = empty; $("rv-calc").hidden = empty; if ($("rv-stmt")) $("rv-stmt").hidden = $("rv-sfam").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
   $("rv-clear").querySelector(".row-main").textContent = `Delete ${$("rv-mon").textContent} roster`;
   if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
   const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
@@ -1173,7 +1173,7 @@ $("rv-list").addEventListener("change", ev => {
   saveHist(rvAll); $("rv-tot").innerHTML = totsHTML(monthTotals());
 });
 $("rv-calc").addEventListener("click", () => { toCalc(monthTotals()); location.hash = "calc"; });
-const moveMonth = k => { rvMonth = new Date(rvMonth.getFullYear(), rvMonth.getMonth() + k, 1); view(); };
+const moveMonth = k => { rvMonth = new Date(rvMonth.getFullYear(), rvMonth.getMonth() + k, 1); if ($("rv-smsg")) $("rv-smsg").textContent = ""; view(); };
 $("rv-prev").addEventListener("click", () => moveMonth(-1));
 $("rv-next").addEventListener("click", () => moveMonth(1));
 // Deletes only the month shown; other months stay.
@@ -1189,7 +1189,18 @@ $("rv-clear").addEventListener("click", () => {
   view();
 });
 
-window.__roster = {loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
+// One month for the Monthly statement: every saved item (for rest and rolling FDTL), the month's items, its totals,
+// and each layover's nights in this month.
+function monthData(Y, M){
+  const all = saved();
+  try {
+    RANGE = [ymd(new Date(Y, M, 1)), ymd(new Date(Y, M + 1, 0))];
+    const items = inRange(all), s = totals(items);
+    for (const e of items){ if (e.kind === "stay") e.inMonth = e.intl ? e.days : nightsIn(e); else e.paidMins = paid(e); e.roleTxt = roleShort(e); }
+    return {all, items, s, trg: trgOn()};
+  } finally { RANGE = null; }
+}
+window.__roster = {monthData, month: () => rvMonth, loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 

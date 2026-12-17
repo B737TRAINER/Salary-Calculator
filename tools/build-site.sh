@@ -7,7 +7,7 @@
 set -e
 rm -rf _site && mkdir -p _site
 cp -R index.html report.js roster.js glance.js profile.js fixedblock.js engine.js app.js app.css festive.js festive.css \
-  routes.js routes.css routes-data.js fdtl.js logbook.js docs.js account.js friends.js swap.js weather.js family.html faq.html faq family.webmanifest contract.js annexure.js welcome.js move.js crewconnect.js cvsync.js sw.js \
+  routes.js routes.css routes-data.js fdtl.js logbook.js docs.js account.js friends.js swap.js weather.js statement.js stmt-icon.png family.html faq.html faq family.webmanifest contract.js annexure.js welcome.js move.js crewconnect.js cvsync.js sw.js \
   manifest.webmanifest manifest-move.webmanifest cv-icon-*.png lib _site/
 REPO=$(git remote get-url origin 2>/dev/null || echo https://github.com/B737TRAINER/Salary-Calculator.git)
 if git fetch -q --depth 1 "$REPO" android-test 2>/dev/null; then
