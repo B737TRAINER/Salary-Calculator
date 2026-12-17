@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "78"; // the build number, filled in when the app is built
+const BUILD = "79"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -729,14 +729,16 @@ function onboard(){
   const go = () => {
     if (window.__cvRestoring) return; // restoring from the old address instead
     if (!window.__ranks){ contract(); return; }
+    // After the rank: the base (for Flight & Leave Swap), then the contract.
+    const baseThen = f => window.__cvBase && !window.__cvBase.get() ? window.__cvBase.ask(() => setTimeout(f, 250)) : f();
     pickRank((v, typed) => {
       const RK = window.__ranks, R = (window.Engine && window.Engine.RANKS) || {}, name = typed || RK.name(airline(), v);
-      if (RK.isCabin(v)){ ownContract(); return; } // cabin crew pay isn't built in: from their own contract
-      if (!builtIn() || !R[v] || !R[v].trainer){ contract(name); return; }
+      if (RK.isCabin(v)){ baseThen(ownContract); return; } // cabin crew pay isn't built in: from their own contract
+      if (!builtIn() || !R[v] || !R[v].trainer){ baseThen(() => contract(name)); return; }
       ask("Line Captain or Trainer?", "Trainer covers TRI, TRE, LTC and DE. It adds training hours (simulator duties and training flights are ticked as Training by themselves) and your monthly trainer allowance.",
         [{label: "Line Captain", v: "line"}, {label: "Trainer (TRI, TRE, LTC, DE)", v: "trainer"}], s2 => {
           const sb = document.querySelector(`#sub button[data-sub="${s2}"]`); if (sb) sb.click();
-          try { localStorage.setItem("aix-sc-sub", s2); } catch(e){} contract(name); });
+          try { localStorage.setItem("aix-sc-sub", s2); } catch(e){} baseThen(() => contract(name)); });
     });
   };
   const al = $("al-dlg");
