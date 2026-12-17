@@ -149,13 +149,15 @@ function fuel(docs){
   if (uniq[1]) F.altn = fact(+uniq[1].m[2], uniq[1], "high", "source", {time: uniq[1].m[3], to: uniq[1].m[1]});
   const w = key => { const h = find(docs, new RegExp(`\\b${key}\\s+(\\d{4,6})\\s+(\\d{4,6})\\b`), ofp); return h ? {max: fact(+h.m[1], h), plan: fact(+h.m[2], h)} : null; };
   F.zfw = w("ZFW"); F.tow = w("TOW"); F.ldw = w("LDW"); F.pl = w("PL");
-  let h = find(docs, /RTOW\s*\(\s*kg\s*\)\s+(\d{4,6})\s*(\([A-Z]\))?/i, p => p.kind === "release"); if (h) F.rtow = fact(+h.m[1], h);
+  let h = find(docs, /RTOW\s*\(\s*kg\s*\)\s*:?\s*(\d{4,6})\s*(\([A-Z]\))?/i, p => p.kind === "release"); if (h) F.rtow = fact(+h.m[1], h);
   h = find(docs, /TRIP FUEL\s*\(\s*kg\s*\)\s+(\d+)/i, p => p.kind === "release"); if (h) F.tripRelease = fact(+h.m[1], h);
   h = find(docs, /FINAL BLOCK FUEL\s*-\s*(\d+)/, p => p.kind === "fuelcard"); if (h) F.blockCard = fact(+h.m[1], h);
   h = find(docs, /AV\. FUEL CONS\.\s+(\d+)\s*KG\/HR/, ofp); if (h) F.burn = fact(+h.m[1], h);
   h = find(docs, /\bFOD:\s*(\d+)/, ofp); if (h) F.fod = fact(+h.m[1], h);
   h = find(docs, /EXTRA FUEL:\s*(\d+)\s*KG/, ofp); if (h) F.extraNote = fact(+h.m[1], h);
-  h = find(docs, /^\s*(EXTRA FUEL CATERED FOR .+|.*FUEL PENALTY.*)$/, ofp); if (h) F.extraWhy = fact(h.m[1].trim(), h);
+  h = find(docs, /\bREASON:\s*(\S.{2,})$/, ofp);
+  if (h) F.extraWhy = fact("Reason: " + h.m[1].replace(/[^\x20-\x7e]/g, "-").replace(/\bWX\b/, "weather").replace(/\bEN-?RTE\b/, "en route").replace(/^DUE\b/, "due to").trim().toLowerCase(), h);
+  else { h = find(docs, /^\s*(EXTRA FUEL CATERED FOR .+|.*FUEL PENALTY.*)$/, ofp); if (h) F.extraWhy = fact(h.m[1].trim(), h); }
   // Alternates table: "VEBN* 174 1210 2130 00:32 F210 4010"
   F.alts = [];
   for (const x of findAll(docs, /^\s*([A-Z]{4})(\*?)\s+(\d{2,4})\s+(\d{3,5})\s+(\d{3,5})\s+(\d{2}:\d{2})\s+F?(\d{3})\s+(\d{3,5})\s*$/, ofp))
@@ -201,9 +203,10 @@ function legs(docs){
     if (p.kind !== "legs") continue;
     const hdr = p.lines.findIndex(l => /SR\/TROP/.test(l)); if (hdr < 0) continue;
     const sub = (p.lines.find(l => /OPERATIONAL FLIGHT PLAN.*?(\d+\/\d+)\s*$/.test(l)) || "").match(/(\d+\/\d+)\s*$/);
-    for (let i = hdr + 1; i < p.lines.length; i++){
+    for (let i = 0; i < p.lines.length; i++){
       const l = p.lines[i];
-      if (/ROUTING TO ALTN/.test(l)){ into = alt; continue; }
+      if (/ROUTING TO ALTN/.test(l)){ into = alt; continue; } // it can come before or after the column header
+      if (i <= hdr) continue;
       const m = l.match(/^([A-Z0-9]{2,7}(?:\s[A-Z]\d{2}[LRC]?)?)\s+(?:D?\d{3}\.\d{2}\s+)?(\d{3})?\s*(\d{1,4})?\s/);
       const ll = (p.lines[i + 1] || "").match(/^\s*([NS]\d{5})\s+([EW]\d{6})/);
       if (!m || !ll) continue;
@@ -299,7 +302,7 @@ function notams(docs){
       srcKind = p.kind === "pib" ? "Pilot briefing" : "Dispatch briefing";
       for (const raw of p.lines){
         const l = raw.replace(/\s+$/, "");
-        if (/^Official (Pilot|Dispatch) Briefing|^\s*Trans ID:|^[A-Z]{3}\d+ \d{2}[A-Z]{3}\d{2} .*Creation Time|^\s*\d+\/\d+\s*$/.test(l)) continue;
+        if (/^Official (Pilot|Dispatch) Briefing|^\s*Trans ID:|^[A-Z]{3}\d+ \d{2}[A-Z]{3}\d{2} .*Creation Time|^\s*\d+\/\d+\s*$/.test(l) || /^\s*[A-Z]{3}[A-Z0-9]{1,5} \d{2}[A-Z]{3}\d{2} VT[A-Z]{3} \S+ [A-Z]{4} \d{4} [A-Z]{4} \d{4}/.test(l)) continue;
         const sec = l.trim().replace(/\s+/g, " ");
         if (/^(AEROPLANE INFORMATION|ENROUTE INFORMATION|FLIGHT INFORMATION|GENERAL INFORMATION|FLIGHT LEG INFORMATION|AERODROME INFORMATION|ADDITIONAL INFORMATION|LOAD-INFO|SPECIAL INFO ITEMS)$/.test(sec)){ push(); section = sec; where = ""; continue; }
         const w = l.match(/^\s{0,2}([A-Z]{4})\s*\/\s*([A-Z ]{3,30})\s*$/);
@@ -357,9 +360,11 @@ const overlaps = (P, a, b) => P && P.some(([x, y]) => x <= b && y >= a);
 const CATS = [
   ["birds", "Bird activity", /\bBIRD/],
   ["gnss", "Navigation (GNSS)", /\b(GNSS|GPS|GAGAN)\b[^.]*\b(INTERFERENCE|LOSS|JAMMING|SPOOF|OUTAGE|UNRELIABLE|DECOMMISSION|NOT AVBL)|JAMMING|SPOOFING/],
+  ["hours", "Hours of service", /HOURS OF OP|HRS? OF OPS|HOURS OF OPERATION|\bOPR HR|WATCH HOURS/],
   ["separation", "ATC separation", /SEPARATION MINIMA|LONGITUDINAL SEPARATION|LATERAL SEPARATION/],
   ["minima", "Approach minima", /\bMINIMA\b|\bOCA\b|\bOCA\(H\)|\bMDA\b|\bDA\(DH\)|\bRVR\b/],
   ["approach", "Approach and landing aids", /\bILS\b|\bLOC\b|\bGP\b|GLIDE|\bIAP\b|\bAPCH\b|APPROACH|\bRNP\b|\bPAR\b|\bLOCALIZER\b|\bVOR RWY\b/],
+  ["turn", "Runway turning", /TURN ?PAD|LOCK-?TURN|180 DEG TURN|BACKTRACK/],
   ["runway", "Runway", /\bRWY\s*\d{2}[LRC]?(\/\d{2}[LRC]?)?\s*(-\s*)?(NOT AVBL|CLSD|CLOSED)|\bAD CLSD\b|\b(TORA|TODA|ASDA|LDA)\b|DECLARED DIST/],
   ["obstacle", "Obstacles", /\bCRANE\b|\bOBST\b(?! LGT)|\bOBSTACLE|\bMAST\b|\bTOWER\b.*\bHGT\b/],
   ["lighting", "Lighting", /\bLGT|\bPAPI\b|\bTIL\b|\bRETIL\b|\bALS\b|\bLIGHTS?\b|APPROACH LIGHT|EDGE LIGHT/],
@@ -409,7 +414,7 @@ function assess(N, flt){
       else if (c.k === "runway") pri = "medium";
       else if ((c.k === "approach" || c.k === "minima") && (role === "dest" || role === "altn" || role === "altn2" || mentionsRwy)) pri = /COMMISSIONED|VISUAL CIRCLING MINIMA DELETED/.test(t) ? "low" : "high";
       else if (c.k === "approach" || c.k === "minima") pri = "medium";
-      else if (c.k === "gnss" || c.k === "birds") pri = "medium";
+      else if (c.k === "gnss" || c.k === "birds" || (c.k === "turn" && (role === "dep" || role === "dest"))) pri = "medium";
       else if (c.k === "airspace" && role === "enroute") pri = "medium";
       else if (c.k === "lighting" && mentionsRwy) pri = "medium";
       else if (c.k === "taxiway" && /NOT AVBL|CLSD|CLOSED/.test(t) && (role === "dep" || role === "dest")) pri = "medium";
@@ -423,6 +428,7 @@ function impact(k, t, role, rwy){
   switch (k){
     case "runway": return rwy ? "Affects your planned runway: check the runway in use, performance and taxi routing." : "Fewer runways available: expect changes to the runway in use or routing.";
     case "approach": return "Check the current approved approach chart and your operational approval for the approach you plan.";
+    case "turn": return "Plan the turn on the runway: use the turn pad only, no lock turns.";
     case "minima": return "Revised minima: use the current chart and the operator's minima, not older printed values.";
     case "lighting": return /RWY|PAPI|ALS|TIL/.test(t) ? "Runway or approach lights affected: may change the minima or the visual picture." : "Lights affected: taxi with care, especially at night or in low visibility.";
     case "taxiway": return "Taxi routing may be affected: check the taxi chart and follow ATC's clearance.";
@@ -481,14 +487,17 @@ function build(docs, edits = {}){
   const flt = {fl: F.fl && F.fl.v, dep: F.dep && F.dep.v, dest: F.dest && F.dest.v, etd: F.etd && F.etd.v, eta: F.eta && F.eta.v, deprwy: F.deprwy && F.deprwy.v, destrwy: F.destrwy && F.destrwy.v,
     alts: [...new Set([...(F.altn ? F.altn.v : []), ...FU.alts.map(a => a.icao)])].filter(x => x !== (F.dest && F.dest.v) || (F.altn && F.altn.v.includes(x)))};
   flt.alts = [...new Set(F.altn ? F.altn.v : [])];
+  const firs = [...new Set(findAll(uniq, /^\s*([A-Z]{4}) FIR - ([A-Z ]+?) - /, p => p.kind === "legs").map(x => x.m[1]))];
   const N = flt.etd ? assess(notams(uniq), {...flt, alts: flt.alts}) : [];
   geo(N, L.wpts);
+  // En-route NOTAMs for FIRs of another country that the route doesn't enter
+  const home = (flt.dep || "")[0];
+  for (const n of N) if (n.role === "enroute" && n.where && n.where[0] !== home && !firs.includes(n.where) && n.active){ n.active = false; n.pri = "low"; n.status = {k: "notnow", t: "Not on your route's FIRs"}; }
   for (const n of N){ let t = n.plain.split(". ")[0];
     t = t.replace(/(\b[A-Z]?\d{1,2}:\s*)?\d{6}(\.\d+)?N\s*0?\d{6,7}(\.\d+)?E(\s*[a-z]+\s+(VOR|NDB))?[\s,-]*/gi, "").replace(/\b(coord|bounded by|within area bounded by)\s*:?\s*(?=\(|$|and|not|then)/i, "$1 ").replace(/\s{2,}/g, " ").replace(/\s+([,.:;])/g, "$1").trim();
     if (n.area) t = t.replace(/(coord|bounded by)\s*(\([^)]*\))?\s*:?/i, (m, a, b) => `${b ? b + " " : ""}`).replace(/\s{2,}/g, " ").replace(/bounded within\s*/i, "").replace(/\s+(asopo|lapan|sapnu|xopox)\b/gi, "").replace(/\barea and\s*\.?$/, "area");
     if (n.area && n.dayTimes) t = t.replace(/\.?$/, `. On the day: ${n.dayTimes}`);
     n.short = t.length > 170 ? t.slice(0, 165).replace(/\s+\S*$/, "") + "…" : t; }
-  const firs = [...new Set(findAll(uniq, /^\s*([A-Z]{4}) FIR - ([A-Z ]+?) - /, p => p.kind === "legs").map(x => x.m[1]))];
   const types = {}; uniq.forEach(d => d.pages.forEach(p => { types[p.kind] = (types[p.kind] || 0) + 1; }));
   const missing = [];
   if (!F.flt && !F.callsign) missing.push("Flight number");
@@ -514,6 +523,13 @@ function weather(r){
       tafCovers: w.Tf ? T >= w.Tf.from && T < w.Tf.to : false, name: (r.MET[icao] || {}).name || "", rwys: (r.MET[icao] || {}).rwys || ""}; };
   if (F.dep) out.dep = one(F.dep.v, F.etd && F.etd.v, "dep");
   if (F.dest) out.dest = one(F.dest.v, F.eta && F.eta.v, "dest");
+  const X = window.__cvWx, around = w => { if (!w || !w.Tf || !w.T) return; const L = [];
+    for (let t = w.T - H; t <= w.T + H; t += 9e5){ const f = X.at(w.Tf, t); if (!f) continue; L.push({t, c: f.c, type: "Forecast"}); f.temp.forEach(x => L.push({t, c: x.c, type: x.type}));
+      w.Tf.groups.filter(g => g.type === "BECMG" && g.from <= t && t < g.to).forEach(g => { const p = X.at(w.Tf, g.from - 6e4); if (p) L.push({t, c: p.c, type: `Still possible until ${zt(g.to)} (BECMG)`}); }); }
+    const v = L.filter(x => x.c && x.c.vis != null).sort((a, b) => a.c.vis - b.c.vis)[0];
+    if (v){ w.win = {vis: v.c.vis, words: X.words(v.c), cat: X.cat(v.c), t: v.t, type: v.type, fog: L.some(x => /\bFG\b|fog/i.test(X.words(x.c)))};
+      if (w.minVis == null || v.c.vis < w.minVis) w.minVis = v.c.vis; } };
+  around(out.dep); around(out.dest);
   out.alts = (r.FU.alts.length ? r.FU.alts.map(a => a.icao) : (F.altn ? F.altn.v : [])).map(icao => { const a = r.FU.alts.find(x => x.icao === icao), mins = a ? +a.time.slice(0, 2) * 60 + +a.time.slice(3) : 30;
     return one(icao, F.eta && F.eta.v + mins * 6e4 + 15 * 6e4, "altn"); }).filter(Boolean);
   // A timeline: every 30 minutes from 2 h before ETD to 3 h after ETA, at each airport
@@ -537,8 +553,9 @@ function threats(r, W){
   // Weather
   const wxThreat = (w, group, phase, label) => { if (!w || w.minVis == null) return;
     const v = w.minVis, s = w.taf ? [{doc: w.taf.doc, page: w.taf.page, text: "TAF " + w.taf.raw.slice(0, 160)}] : [];
-    if (v < 800) add({group, phase, pri: "high", title: `Low visibility at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.`, consider: ["Low-visibility procedures and taxi routes", "RVR against your take-off or landing minima and your approval", "Alternates and fuel"], src: s});
-    else if (v < 3000) add({group, phase, pri: v <= 1500 ? "medium" : "low", title: `Reduced visibility at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.`, consider: ["The latest METAR, ATIS and RVR before you go", "Your minima for the approach or take-off you plan"], src: s});
+    const win = w.win && w.win.vis <= v ? ` Worst within an hour of ${zt(w.T)}: ${w.win.words} (${w.win.type.replace(/^./, c => c.toLowerCase())}, ${zt(w.win.t)}).` : "", fog = w.win && w.win.fog ? " Fog in the forecast." : "";
+    if (v < 800) add({group, phase, pri: "high", title: `Low visibility at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.${win}${fog}`, consider: ["Low-visibility procedures and taxi routes", "RVR against your take-off or landing minima and your approval", "Alternates and fuel"], src: s});
+    else if (v < 3000) add({group, phase, pri: v <= 1500 || fog ? "medium" : "low", title: `${fog ? "Fog or mist" : "Reduced visibility"} at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.${win}${fog}`, consider: ["The latest METAR, ATIS and RVR before you go", "Your minima for the approach or take-off you plan"], src: s});
     if (w.stale) stale.push(w);
     if (w.taf && !w.tafCovers) add({group, phase, pri: "medium", title: `No TAF covers ${w.icao} at your time`, detail: "The TAF in the package doesn't reach your time there.", consider: ["Get a current TAF"], src: [{doc: w.taf.doc, page: w.taf.page, text: w.taf.raw.slice(0, 80)}]});
   };
@@ -564,16 +581,17 @@ function threats(r, W){
     const g = n.role === "dep" ? "Departure" : n.role === "dest" ? "Destination" : n.role === "enroute" ? (n.cat.k === "gnss" ? "Navigation" : "ATC and airspace") : "Alternate";
     const key = g + "|" + n.where + "|" + n.cat.k; (groups[key] = groups[key] || {g, where: n.where, cat: n.cat, list: []}).list.push(n); }
   for (const x of Object.values(groups)){
+    x.list.sort((a, b) => (a.pri === "high" ? 0 : 1) - (b.pri === "high" ? 0 : 1));
     const hi = x.list.some(n => n.pri === "high" && n.role !== "altn2"), ids = x.list.map(n => n.id).join(", ");
     const place = x.g === "ATC and airspace" || x.g === "Navigation" ? `en route (${[...new Set(x.list.flatMap(n => n.firs || [n.where]))].join(", ")})` : x.where;
     const phase = x.g === "Departure" ? "Taxi and departure" : x.g === "Destination" ? "Approach and landing" : x.g === "Alternate" ? "Diversion" : "En route";
-    const title = {separation: `ATC separation trials ${place}`, runway: `Runway restriction at ${place}`, approach: `Approach aids changed at ${place}`, minima: `Approach minima revised at ${place}`, taxiway: `Taxiway restrictions at ${place}`, birds: `Bird activity at ${place}`,
+    const title = {turn: `Runway turning restriction at ${place}`, separation: `ATC separation trials ${place}`, runway: `Runway restriction at ${place}`, approach: `Approach aids changed at ${place}`, minima: `Approach minima revised at ${place}`, taxiway: `Taxiway restrictions at ${place}`, birds: `Bird activity at ${place}`,
       gnss: `GNSS interference ${place}`, airspace: `Airspace restrictions ${place}`, construction: `Works near the runway at ${place}`, lighting: `Lights affected at ${place}`, ground: `Stand restrictions at ${place}`}[x.cat.k] || `${x.cat.label} at ${place}`;
     add({group: x.g === "Navigation" ? "Navigation" : x.g, phase, pri: hi ? "high" : "medium", title, detail: x.list.map(n => `${n.id}: ${n.plain.split(". ")[0]}.`).join(" "), consider: [x.list[0].impact].filter(Boolean), src: x.list.map(src), notams: ids});
   }
   // Aircraft
-  for (const m of r.MEL) add({group: "Aircraft", phase: "All", pri: "medium", title: `${m.type} item: ${m.desc.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b(rh|lh|apu|eng|fwd|aft)\b/gi, x => x.toUpperCase())}`, detail: `${m.type} ${m.ref} on ${m.reg}.${FU.extraWhy ? " OFP: " + FU.extraWhy.v.toLowerCase() + "." : ""}`,
-    consider: [`The ${m.type} entry in the approved ${m.type === "CDL" ? "CDL" : "MEL"}: its limits, performance and fuel penalties`, "Whether it affects the approach or runway you plan"], src: [{doc: m.doc, page: m.page, text: m.text}].concat(FU.extraWhy ? [{doc: FU.extraWhy.doc, page: FU.extraWhy.page, text: FU.extraWhy.text}] : [])});
+  for (const m of r.MEL) add({group: "Aircraft", phase: "All", pri: "medium", title: `${m.type} item: ${m.desc.toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/\b(rh|lh|apu|eng|fwd|aft)\b/gi, x => x.toUpperCase())}`, detail: `${m.type} ${m.ref} on ${m.reg}.${FU.extraWhy && /MEL|CDL|PENALTY/i.test(FU.extraWhy.v) ? " OFP: " + FU.extraWhy.v.toLowerCase() + "." : ""}`,
+    consider: [`The ${m.type} entry in the approved ${m.type === "CDL" ? "CDL" : "MEL"}: its limits, performance and fuel penalties`, "Whether it affects the approach or runway you plan"], src: [{doc: m.doc, page: m.page, text: m.text}].concat(FU.extraWhy && /MEL|CDL|PENALTY/i.test(FU.extraWhy.v) ? [{doc: FU.extraWhy.doc, page: FU.extraWhy.page, text: FU.extraWhy.text}] : [])});
   // Fuel and performance
   for (const c of (FU.calc.checks || []).filter(c => !c.ok)) add({group: "Fuel and performance", phase: "Planning", pri: "high", title: `${c.label} doesn't add up`, detail: `${c.how} = ${c.sum}, but the OFP shows ${c.total}. The OFP hasn't been changed.`, consider: ["Check with dispatch"], src: [{doc: c.doc, page: c.page, text: `${c.label} ${c.total}`}]});
   for (const c of FU.calc.conflicts || []) add({group: "Fuel and performance", phase: "Planning", pri: "high", title: `${c.what} differs between documents`, detail: `${c.a.v} on page ${c.a.page}, ${c.b.v} on page ${c.b.page}.`, consider: ["Check which is current with dispatch"], src: [c.a, c.b]});
@@ -614,7 +632,7 @@ function briefing(r, W, TH){
     FU.zfw ? `ZFW ${kg(FU.zfw.plan.v)} · TOW ${kg(FU.tow && FU.tow.plan.v)} · LDW ${kg(FU.ldw && FU.ldw.plan.v)}` : "",
     C.maxFuel ? `Most fuel you can carry: about ${kg(C.maxFuel.tof)} take-off fuel (${kg(C.maxFuel.block)} block), limited by ${C.maxFuel.limit.k}: ${kg(C.maxFuel.more)} above the plan.` : "",
     (C.checks || []).some(c => !c.ok) ? "⚠ Fuel figures don't add up: see Overview." : "OFP fuel sums check out."]);
-  const wxl = w => w ? `${w.icao} at ${zt(w.T)}: ${w.words || "no forecast"}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}${w.stale ? ` (METAR ${Math.round(w.obsAge)} h old: get the latest)` : ""}` : "";
+  const wxl = w => w ? `${w.icao} at ${zt(w.T)}: ${w.words || "no forecast"}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}${w.win && w.win.vis < (w.vis == null ? 1e9 : w.vis) ? `. Within an hour: ${w.win.words} (${w.win.type.replace(/^./, c => c.toLowerCase())})` : ""}${w.stale ? ` (METAR ${Math.round(w.obsAge)} h old: get the latest)` : ""}` : "";
   sec("dep", "Departure", [W && wxl(W.dep), F.deprwy ? `Runway ${F.deprwy.v} planned.` : "", ...nl(act("dep"))]);
   sec("enr", "En route", [r.firs.length ? `FIRs on the route: ${r.firs.join(", ")}` : "", ...nl(act("enroute").filter(n => !n.geo || n.geo.nm <= 50))]);
   sec("dest", "Destination", [W && wxl(W.dest), F.destrwy ? `Runway ${F.destrwy.v} planned.` : "", ...nl(act("dest"))]);

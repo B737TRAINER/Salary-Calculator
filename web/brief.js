@@ -119,8 +119,11 @@ function routeMap(r){
   let x0 = Math.min(...lon), x1 = Math.max(...lon), y0 = Math.min(...lat), y1 = Math.max(...lat);
   const areas = cur.r.N.filter(n => n.area && n.geo && n.geo.nm <= 40 && n.active && n.cat.k === "airspace");
   const dx = (x1 - x0) || 1, dy = (y1 - y0) || 1; x0 -= dx * pad; x1 += dx * pad; y0 -= dy * pad + .3; y1 += dy * pad + .3;
-  const W = 320, H = Math.max(140, Math.min(260, W * (y1 - y0) / (x1 - x0))), X = v => (v - x0) / (x1 - x0) * W, Y = v => H - (v - y0) / (y1 - y0) * H;
-  const label = p => /^(TOC|TOD)$/.test(p.name) || p === w[0] || p === w[w.length - 1] || p.name.length <= 3 || (r.L.shear && r.L.shear.at.includes(p.name));
+  const k = Math.cos((y0 + y1) / 2 * Math.PI / 180), gw = (x1 - x0) * k, gh = y1 - y0; // keep the map's shape true
+  const W = 320, H = Math.max(160, Math.min(320, W * gh / gw)), sc = Math.min(W / gw, H / gh), ox = (W - gw * sc) / 2, oy = (H - gh * sc) / 2;
+  const X = v => ox + (v - x0) * k * sc, Y = v => H - oy - (v - y0) * sc;
+  const shown = [[X(w[w.length - 1].lon), Y(w[w.length - 1].lat)]], label = p => { if (!(/^(TOC|TOD)$/.test(p.name) || p === w[0] || p === w[w.length - 1] || p.name.length <= 3 || (r.L.shear && r.L.shear.at.includes(p.name)))) return false;
+    const x = X(p.lon), y = Y(p.lat); if (p === w[w.length - 1]) return true; if (shown.some(q => Math.abs(q[0] - x) < 30 && Math.abs(q[1] - y) < 10)) return false; shown.push([x, y]); return true; };
   const top = r.L.shear && r.L.shear.at || [];
   return `<h2 class="group-h">Route</h2><div class="card bf-card bf-map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Route map from ${esc(w[0].name)} to ${esc(w[w.length - 1].name)}">
     ${areas.map(n => `<polygon points="${n.area.map(p => X(p[1]).toFixed(1) + "," + Y(p[0]).toFixed(1)).join(" ")}" class="bf-area"><title>${esc(n.id)}</title></polygon>`).join("")}
@@ -188,7 +191,7 @@ function notamPane(){
 }
 function melPane(){
   const M = cur.r.MEL;
-  return `<h2 class="group-h">MEL / CDL</h2>` + (M.length ? `<div class="list">${M.map(m => `<div class="row"><span class="row-main"><span>${esc(m.type)} ${esc(m.ref)} · ${esc(m.desc)}</span><small>${esc(m.reg)}. Check the approved ${esc(m.type)} for limits, performance and fuel penalties.${cur.r.FU.extraWhy ? " OFP extra fuel: " + esc(cur.r.FU.extraWhy.v.toLowerCase()) + "." : ""}</small></span>${srcBtn(m)}</div>`).join("")}</div><p class="bf-how">CrewVault lists what the package shows. It doesn't decide whether the aircraft can be dispatched.</p>` : `<p class="bf-empty">No MEL/CDL items listed in the package.</p>`);
+  return `<h2 class="group-h">MEL / CDL</h2>` + (M.length ? `<div class="list">${M.map(m => `<div class="row"><span class="row-main"><span>${esc(m.type)} ${esc(m.ref)} · ${esc(m.desc)}</span><small>${esc(m.reg)}. Check the approved ${esc(m.type)} for limits, performance and fuel penalties.${cur.r.FU.extraWhy && /MEL|CDL|PENALTY/i.test(cur.r.FU.extraWhy.v) ? " OFP extra fuel: " + esc(cur.r.FU.extraWhy.v.toLowerCase()) + "." : ""}</small></span>${srcBtn(m)}</div>`).join("")}</div><p class="bf-how">CrewVault lists what the package shows. It doesn't decide whether the aircraft can be dispatched.</p>` : `<p class="bf-empty">No MEL/CDL items listed in the package.</p>`);
 }
 function altPane(){
   const A = cur.AL; if (!A.length) return "";
