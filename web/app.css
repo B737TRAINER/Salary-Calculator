@@ -1159,3 +1159,22 @@ input.sw:checked::after{transform:translateX(20px)}
 .nd-sky .nd-title,.nd-sky .nd-when{text-shadow:0 1px 8px rgba(0,0,0,.25)}
 .nd-sky .nd-tile{box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .sk-line{margin:6px 0 0;font-size:.86rem;color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.3)}
+/* Distance, fuel and CO2; Calculators page (flightcalc.js) */
+.h-tools{margin-top:12px}.h-tools .row svg{width:22px;height:22px;color:var(--accent);flex:none}
+.rv-dist{padding:14px 16px 12px;margin:0 0 14px}
+#lb-dist{margin:14px 0}
+.dc-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.dc-top a{color:var(--accent);font-size:.88rem;text-decoration:none}
+.dc-big{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}.dc-big b{font-size:1.55rem;font-weight:700;letter-spacing:-.01em}.dc-big span{color:var(--text2);font-size:.9rem;margin-right:12px}
+.dc-sub{margin:2px 0 6px;color:var(--text2);font-size:.88rem}
+.dc-kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:.5px solid var(--sep);font-size:.92rem}.dc-kv span{color:var(--text2)}.dc-kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.dc-note,.fc-note{display:block;color:var(--text3);font-size:.78rem;margin-top:6px}
+.tc-card{padding:2px 0 8px;margin:0 0 8px}
+.tc-card .list{box-shadow:none;background:none;margin:0;border-radius:0}
+.tc-h{margin:14px 16px 2px;font-size:.95rem;font-weight:600}
+.tc-card .ctl select{flex:1;min-width:0;text-align:right;text-align-last:right;border:0;background:transparent;font:inherit;color:var(--accent);padding:6px 0}
+.tc-out{padding:0 16px}.tc-out:empty{display:none}
+.tc-out>b{display:inline-block;font-size:1.5rem;font-weight:700;margin:4px 10px 6px 0;font-variant-numeric:tabular-nums}.tc-out>span{color:var(--text2);font-size:.9rem}
+.tc-kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:.5px solid var(--sep);font-size:.95rem}.tc-kv span{color:var(--text2)}.tc-kv b{font-variant-numeric:tabular-nums}
+.tc-tot b{font-size:1.15rem}
+.tc-bad{color:var(--err);font-size:.9rem}
+.tc-foot{margin:8px 16px 4px}

@@ -1007,7 +1007,8 @@ function view(){
   const empty = !mine.length;
   $("rv-list").hidden = empty; $("rv-sum").hidden = empty; $("rv-tot").hidden = empty; $("rv-calc").hidden = empty; if ($("rv-stmt")) $("rv-stmt").hidden = $("rv-sfam").hidden = empty; $("rv-empty").hidden = !empty; $("rv-clear").closest(".list").hidden = empty;
   $("rv-clear").querySelector(".row-main").textContent = `Delete ${$("rv-mon").textContent} roster`;
-  if (window.__fatigue) window.__fatigue.month(empty ? null : rvMonth); // the month's fatigue calendar (fatigue.js)
+  if (window.__fatigue) window.__fatigue.month(empty ? null : rvMonth);
+  if (window.__fcalc) window.__fcalc.month(empty ? null : rvMonth); // distance, fuel and CO2 for the month (flightcalc.js) // the month's fatigue calendar (fatigue.js)
   if (empty){ $("rv-emptymsg").textContent = all.length ? `No roster saved for ${$("rv-mon").textContent}. Import that month's roster and it's kept here.` : "No roster saved yet. Import your roster (calendar file, calendar link or Schedule Summary PDF) and it's kept here, month by month."; $("rv-list").innerHTML = ""; return; }
   const fl = mine.filter(e => e.kind === "flight"), dh = fl.filter(e => /^DH/.test(e.role || "")).length;
   const offDays = new Set(mine.filter(e => e.kind === "off" && /^Off/.test(e.name)).map(e => +dayOf(e))).size;
@@ -1054,6 +1055,7 @@ function flightDetail(e){
   if (e.kind === "stay" && e.dep) h += row("Until", dt(e.dep));
   h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row(fl ? "Block time" : e.kind === "ground" ? "Duration" : "", e.kind === "off" || e.kind === "stay" ? "" : hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
+  if (fl && window.__fcalc) h += window.__fcalc.cardHTML(e); // distance, estimated fuel and CO2 (flightcalc.js)
   // Crew Access lists "LAST, FIRST": show "First Last"
   const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");

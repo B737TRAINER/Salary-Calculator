@@ -71,6 +71,7 @@
   <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
   <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
  </div>
+ <div class="list h-tools"><a class="row link" href="#tools"><svg aria-hidden="true"><use href="#i-calc"/></svg><span class="row-main"><span>Calculators</span><small>Fuel, hours, time zones, distance and CO₂</small></span><span class="chev" aria-hidden="true"></span></a></div>
 
  <h2 class="group-h con-only">Your contract</h2>
  <div class="list con-only"><a class="row link" href="#calc"><span class="row-main"><span>My contract · <span id="con-airline"></span></span><small id="ch-sub"></small></span><span class="chev" aria-hidden="true"></span></a></div>
@@ -291,6 +292,7 @@
  <p class="foot rv-smsg" id="rv-smsg" role="status" aria-live="polite"></p>
  <p class="lead" id="rv-sum"></p>
  <div class="card rv-fat" id="rv-fat" hidden></div>
+ <div class="card rv-dist" id="rv-dist" hidden></div>
  <div class="list" id="rv-list"></div>
  <div class="rv-empty" id="rv-empty" hidden>
   <p class="lead" id="rv-emptymsg"></p>
@@ -418,6 +420,7 @@
    <div class="tiles" id="lb-tiles"></div>
    <div class="mbars" id="lb-bars" role="img"></div>
   </div>
+  <div class="card rv-dist" id="lb-dist" hidden></div>
   <div id="lb-list"></div>
   <p class="foot"><span id="lb-when"></span> Times are UTC. Tap a sector to correct its night time, aircraft type or registration. These sectors also count in FDTL.</p>
  </div>
@@ -460,6 +463,12 @@
  </div>
  <div class="imp-actions"><button type="button" class="btn-tinted" data-doc-add><svg aria-hidden="true"><use href="#i-plus"/></svg>Add document</button></div>
  <p class="foot">A reminder only: check the dates against your licence, your medical and your company's training records.</p>
+</section>
+
+<section class="view" id="v-tools" data-view="tools" aria-labelledby="t-tools">
+ <header class="lt-head"><h1 id="t-tools">Calculators</h1></header>
+ <p class="lead">Hours, time zones and fuel, worked out on your phone. For quick checks: the OFP and your airline's figures are what count.</p>
+ <div id="tools-body"></div>
 </section>
 
 <section class="view" id="v-settings" data-view="settings" aria-labelledby="t-set">
@@ -524,7 +533,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 92</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 93</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -701,6 +710,7 @@
 <script src="fatigue.js"></script>
 <script src="now.js"></script>
 <script src="sky.js"></script>
+<script src="flightcalc.js"></script>
 <script src="statement.js"></script>
 <script src="account.js"></script>
 <script src="lib/qrcode.js"></script>

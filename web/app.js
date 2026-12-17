@@ -82,7 +82,7 @@ function dialog({title, text = "", input = null, placeholder = "", buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","docs","settings"];
+const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","docs","tools","settings"];
 const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
@@ -93,7 +93,7 @@ function route(){
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav.split(" ").includes(v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (v === "calc" || v === "breakdown") for (const a of qa('[data-nav="calc breakdown"]')) a.href = "#" + v; // the Salary tab opens the side used last
-  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",docs:"docs",settings:"set"}[v]}`).textContent + " · CrewVault Test";
+  document.title = v === "home" ? "CrewVault Test" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",docs:"docs",tools:"tools",settings:"set"}[v]}`).textContent + " · CrewVault Test";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);
@@ -507,7 +507,7 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const TEST_BUILD = "92"; // the test build number, filled in when the app is built (Android build and web copy)
+const TEST_BUILD = "93"; // the test build number, filled in when the app is built (Android build and web copy)
 // The test build number is the version: the web copy's sw.js reports the same number, so every new build is offered as an update.
 const APP_VERSION = /^\d+$/.test(TEST_BUILD) ? +TEST_BUILD : 0;
 const VERSION_NAME = "Test build " + (/^\d+$/.test(TEST_BUILD) ? TEST_BUILD : "dev"); // the same name as the banner and the web copy's sw.js
