@@ -23,7 +23,9 @@ function months(n){
   return out;
 }
 const WINGS = `<svg viewBox="0 0 48 20" aria-hidden="true" class="cv2-wings"><defs><linearGradient id="cv2g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E9D3A3"/><stop offset="1" stop-color="#B8925A"/></linearGradient></defs><path fill="url(#cv2g)" d="M24 6.5c1.6 0 2.8 1 2.8 2.4S25.6 11.4 24 11.4s-2.8-1.1-2.8-2.5S22.4 6.5 24 6.5zM20 8.2C14 6.6 7 5.4 1 5.6c3.4 1.6 7.4 3 11.8 4.1-3.2.2-6.2.1-8.8-.3 3.4 1.7 8.3 2.9 13.4 3.1 1.6.1 2.8-.3 3.4-1.1-.6-1-.9-2.1-.8-3.2zm8 0c6-1.6 13-2.8 19-2.6-3.4 1.6-7.4 3-11.8 4.1 3.2.2 6.2.1 8.8-.3-3.4 1.7-8.3 2.9-13.4 3.1-1.6.1-2.8-.3-3.4-1.1.6-1 .9-2.1.8-3.2z"/></svg>`;
-const initials = n => n.replace(/^(Capt\.?|Captain|F\/?O|SFO|First Officer|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "CV";
+// Initials in the round badge: the pilot's own choice (up to 4 letters) or the first letter of up to three names
+const ownInit = () => (localStorage.getItem("cv-initials") || "").replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase();
+const initials = n => ownInit() || n.replace(/^(Capt\.?|Captain|F\/?O|SFO|First Officer|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 3).map(w => w[0].toUpperCase()).join("") || "CV";
 function top(){
   const v = $("v-home"); if (!v) return;
   v.classList.add("cv2");
@@ -241,6 +243,12 @@ function settingsUI(){
     pc.onclick = () => { const d = [...v.querySelectorAll(":scope > details.pf-box")].find(x => /airline/i.test(x.textContent)); if (d){ d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); } }; }
   if (pc){ const name = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe";
     pc.innerHTML = `<span class="cv2-av st-av">${esc(initials(name))}</span><span class="st-pm"><b>${esc(name)}</b><small>${esc(($("pf-now") || {}).textContent || "")}</small></span><span class="chev" aria-hidden="true"></span>`; }
+  // Initials shown on Home, up to 4 letters
+  if (pc && !$("st-init")){ pc.insertAdjacentHTML("afterend", `<div class="list fields st-init"><div class="field"><label for="st-init">Initials on Home</label><div class="ctl"><input id="st-init" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${esc(initials((localStorage.getItem("cv-name") || "").trim() || "Capt John Doe"))}"></div></div></div><p class="foot">Up to 4 letters. Leave it empty to use the first letter of each name.</p>`);
+    const inp = $("st-init"); inp.value = ownInit();
+    inp.addEventListener("input", () => { const v = inp.value.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(); if (inp.value !== v) inp.value = v;
+      try { v ? localStorage.setItem("cv-initials", v) : localStorage.removeItem("cv-initials"); } catch(e){}
+      const n = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe"; const av = pc.querySelector(".st-av"); if (av) av.textContent = initials(n); top(); }); }
   // Section titles
   const acct = $("set-acct"); if (acct && !$("st-h-acct")) acct.insertAdjacentHTML("beforebegin", '<h2 class="group-h" id="st-h-acct">Account</h2>');
   const air = [...v.querySelectorAll(":scope > details.pf-box")].find(x => /airline/i.test(x.querySelector("summary").textContent));

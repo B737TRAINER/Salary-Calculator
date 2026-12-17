@@ -208,9 +208,6 @@ const pill = (ok, t) => `<span class="ftl-pill ${ok ? "ok" : "bad"}">${esc(t)}</
 function renderTimes(){
   const el = $("ftl-times"); if (!el) return; const T = times(), name = (AIRLINES.find(x => x[0] === T.a) || AIRLINES[4])[1];
   const f = (k, label, v, note) => `<div class="ftl-kv"><label for="ftl-t${k}">${label}</label><span class="ftl-in"><input id="ftl-t${k}" data-k="${k}" type="number" inputmode="numeric" min="0" max="240" value="${v}"> min</span></div>${note ? `<small class="ftl-why">${note}</small>` : ""}`;
-  const rows = [["dom", "Report, domestic"], ["intl", "Report, international"], ["big", "Report, intl from big airports"], ["post", "Post-flight, domestic"], ["postIntl", "Post-flight, international"], ["simRep", "Report before simulator"], ["simPost", "Post-duty after simulator"], ["sby", "Standby counted as duty (%)"]];
-  const cell = (a, k) => { const t = times(a); if (k === "big" && t.big == null) return "–"; const own = saved(a)[k] != null;
-    return `${t[k]}${own ? "<sup>*</sup>" : !TABLE_T[a].ok ? "<sup>†</sup>" : ""}`; };
   el.innerHTML = `<b class="ftl-tt">${esc(name)}</b>` +
     f("dom", "Report, domestic", T.dom) + f("intl", "Report, international", T.intl) +
     (T.big != null ? f("big", "International from big airports", T.big, "BOM, DEL, MAA, HYD, BLR, CCU and NMI") : "") +
@@ -218,10 +215,8 @@ function renderTimes(){
     f("simRep", "Report before the simulator", T.simRep) + f("simPost", "Post-duty after the simulator", T.simPost) +
     f("sby", "Standby counted as duty", T.sby, "Percent of the standby time. 100 counts all of it, as Crew Access does.").replace(' max="240"', ' max="100"').replace("> min</span>", "> %</span>") +
     `<small class="ftl-why">${T.set ? "Changed by you and saved on this phone. " : TABLE_T[T.a].ok ? "" : "Starting values: check them against your company manual and change them here. "}Where your roster gives report and release times, those are used.</small>` +
-    (T.set ? `<button type="button" class="ftl-reset" id="ftl-treset">Reset to the starting times</button>` : "") +
-    `<details class="ftl-tbl"><summary>Times for each airline</summary><div class="ftl-tw"><table><thead><tr><th>Minutes</th>${AIRLINES.map(([a, n]) => `<th${a === T.a ? ' class="me"' : ""}>${esc(n.replace(" airlines", "").replace("Air India Express", "AI Express"))}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map(([k, l]) => `<tr><th>${l}</th>${AIRLINES.map(([a]) => `<td${a === T.a ? ' class="me"' : ""}>${cell(a, k)}</td>`).join("")}</tr>`).join("") +
-    `</tbody></table></div><small class="ftl-why">* changed by you. † starting value, not yet confirmed for that airline. Your airline is highlighted; change it in Settings.</small></details>`;
+    (T.set ? `<button type="button" class="ftl-reset" id="ftl-treset">Reset to the starting times</button>` : "");
+
 }
 function saveTimes(ev){
   const i = ev.target; if (!i.dataset || !i.dataset.k) return;
