@@ -1018,7 +1018,8 @@ input.sw:checked::after{transform:translateX(20px)}
 .sw-soon{display:inline-block;font-size:.78rem;font-weight:700;padding:4px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:0 0 6px}
 
 /* ---------- Weather for a sector (weather.js) ---------- */
-.fd-wx{width:100%;margin:14px 0 4px}
+.fd-acts{display:flex;gap:8px;margin:14px 0 4px}.fd-acts>*{flex:1;min-width:0;white-space:nowrap;padding-left:8px;padding-right:8px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.fd-trn{margin:4px 2px 0;font-size:.8rem;color:var(--text2);text-align:center}
 .wx-sheet .sheet-head h2{flex:1;text-align:center}
 .wx-top{display:flex;justify-content:space-between;gap:10px;margin:0 2px 6px}.wx-top b{display:block;font-size:1.05rem}.wx-top span{font-size:.84rem;color:var(--text2)}
 .wx-sec{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text2);margin:20px 4px 4px;font-weight:600}

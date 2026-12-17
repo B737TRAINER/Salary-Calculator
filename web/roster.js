@@ -1023,6 +1023,15 @@ function view(){
   $("rv-list").innerHTML = h;
 }
 const utc = d => `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+// Flightradar24 for a flight: the aircraft's page by registration near the day of the flight (it shows where that aircraft is now),
+// otherwise the flight number's page (its recent and coming flights). Opens the Flightradar24 app instead where it's installed.
+function fr24(e){
+  const t = +new Date(e.start), soon = t - Date.now() < 36 * 36e5 && Date.now() - t < 24 * 36e5;
+  const reg = String(e.reg || "").toUpperCase().replace(/^VT-?/, "VT-"), fn = String(e.name || "").replace(/\s+/g, "").toLowerCase();
+  if (reg && /^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(reg) && soon) return {url: "https://www.flightradar24.com/data/aircraft/" + reg.toLowerCase(), what: reg};
+  if (/^[a-z0-9]{2}\d{1,4}[a-z]?$/.test(fn)) return {url: "https://www.flightradar24.com/data/flights/" + fn, what: fn.toUpperCase()};
+  return null;
+}
 function flightDetail(e){
   const fd = $("fd"), row = (k, v) => v ? `<div class="fd-row"><span>${esc(k)}</span><b>${v}</b></div>` : "";
   const dh = /^DH/.test(e.role || ""), arr = e.arr || (e.start ? new Date(+e.start + e.mins * 60000) : null);
@@ -1045,7 +1054,8 @@ function flightDetail(e){
   if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
   if (pilots.length) h += `<p class="foot fd-note" id="fd-acct-note" hidden></p>`;
   // Weather for this sector (weather.js): METAR and TAF for the airports at each end, around them and along the way.
-  if (fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || "")) h += `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Weather for ${esc(String(e.route).replace(/[–-]/g, " → "))}</button>`;
+  const wxOk = fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || ""), tr = fl ? fr24(e) : null;
+  if (wxOk || tr) h += `<div class="fd-acts">${wxOk ? `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Check weather</button>` : ""}${tr ? `<a class="btn-tinted fd-tr" href="${esc(tr.url)}" target="_blank" rel="noopener">Track flight</a>` : ""}</div>${tr ? `<p class="fd-trn">Track opens Flightradar24 for ${esc(tr.what)}.</p>` : ""}`;
   $("fd-body").innerHTML = h; fd.showModal();
   if ($("fd-wx")) $("fd-wx").onclick = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__cvWx.open(e); }; // closes the day card too, if the flight was opened from it
   if (PHONES_ON && pilots.length && getCode()) phones(pilots);
