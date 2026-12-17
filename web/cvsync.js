@@ -1,4 +1,4 @@
-// CrewVault Sync (build 99): reads your Crew Access roster in Safari and locks it with your sync code.
+// CrewVault Sync (build 100): reads your Crew Access roster in Safari and locks it with your sync code.
 (function(){
     var real = completion, te = new TextEncoder();
     var b64 = function(u8){ var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -17,7 +17,7 @@
         .catch(function(e){ real("CVSYNC-ERR " + ((e && e.message) || e)); });
     };
     (function(completion){ (function(){try{(function(){
-    var K = 'cvSyncState', B = '99';
+    var K = 'cvSyncState', B = '100';
     function give(o){ o.b = B; completion('CVCAE1:' + JSON.stringify(o)); }
     if (!/(^|\.)flightservices\.cae\.com$/i.test(location.hostname) || document.querySelector('input[type=password]')){
       give({err: 'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'}); return; }
@@ -177,5 +177,5 @@
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
 })(); window.__cvReadCAE();
-  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"99"}));}})(); })(lock);
+  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"100"}));}})(); })(lock);
   })();
