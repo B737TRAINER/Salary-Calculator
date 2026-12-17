@@ -1055,6 +1055,7 @@ function flightDetail(e){
   h += row("Aircraft", esc([e.ac, e.reg].filter(Boolean).join(" · "))) + row(fl ? "Block time" : e.kind === "ground" ? "Duration" : "", e.kind === "off" || e.kind === "stay" ? "" : hm(e.mins)) + row("Role", esc(dh ? "Deadhead" : fromFOseat(e) ? "Captain, flying from the FO seat (training flight)" : e.role || "")) + row("Instructor", e.instr ? "Yes" : "");
   if (e.codes && e.codes.length) h += row("Training", esc(e.codes.join(", ")));
   if ((fl || e.kind === "ground") && window.__fatigue) h += window.__fatigue.cardHTML(e); // Fatigue row next to Training; opens to the sleep plan (fatigue.js)
+  if (fl && window.__fcalc) h += window.__fcalc.cardHTML(e); // the Distance row (flightcalc.js)
   // Crew Access lists "LAST, FIRST": show "First Last"
   const crew = (list, title) => list && list.length ? `<h3 class="fd-h">${title}</h3>` + list.map((c, i) => `<div class="fd-row fd-crew"><span>${esc(c.pos)}</span><b>${esc(person(c.name))}${c.dh ? " <small>(Deadhead)</small>" : ""}${c.sid || c.staff ? ` <small class="fd-sid">SAP ${esc(c.sid || c.staff)}</small>` : ""}<span class="fd-ph" id="fd-ph-${i}"></span></b></div>`).join("") : "";
   if (e.crew) h += crew(e.crew.cockpit, "Cockpit crew");
