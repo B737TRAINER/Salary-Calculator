@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="festive.css">
 <link rel="stylesheet" href="routes.css">
+<link rel="stylesheet" href="cv2.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -26,7 +27,9 @@
  <div class="sb-title">CrewVault</div>
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
+ <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg>Flight</a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg>Salary</a>
+ <a href="#docs" data-nav="docs"><svg aria-hidden="true"><use href="#i-vault"/></svg>Vault</a>
  <a href="#friends" data-nav="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg>Friends</a>
  <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg>History</a>
  <a href="#settings" data-nav="settings"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
@@ -67,8 +70,8 @@
  <h2 class="group-h">Shortcuts</h2>
  <div class="shortcuts sc4">
   <button type="button" class="shortcut" data-open-import><svg aria-hidden="true"><use href="#i-import"/></svg><span>Import Roster</span></button>
-  <a class="shortcut" href="#fdtl"><svg aria-hidden="true"><use href="#i-fdtl"/></svg><span>FDTL</span></a>
-  <a class="shortcut" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>Logbook</span></a>
+  <a class="shortcut" href="#friends"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></a>
+  <a class="shortcut" id="sc-brief" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span>Flight Briefing</span></a>
   <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
  </div>
 
@@ -80,6 +83,17 @@
  <div id="h-recent-wrap" class="aig-only" hidden>
   <h2 class="group-h">Recently saved</h2>
   <div class="list" id="h-recent"></div>
+ </div>
+</section>
+
+<!-- FLIGHT: briefing, FDTL, logbook, weather -->
+<section class="view" id="v-flight" data-view="flight" aria-labelledby="t-flight">
+ <header class="lt-head"><h1 id="t-flight">Flight</h1></header>
+ <div id="fl-next"></div>
+ <div class="list fl-hub">
+  <a class="row link" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span class="row-main"><span>Flight Briefing</span><small>Upload the flight plan: fuel, weather, NOTAMs, threats</small></span><span class="chev" aria-hidden="true"></span></a>
+  <a class="row link" href="#fdtl"><svg aria-hidden="true"><use href="#i-fdtl"/></svg><span class="row-main"><span>FDTL</span><small>Duty and flight time against the limits</small></span><span class="chev" aria-hidden="true"></span></a>
+  <a class="row link" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span class="row-main"><span>Logbook</span><small>Every flight, hours by month, PDF logbook</small></span><span class="chev" aria-hidden="true"></span></a>
  </div>
 </section>
 
@@ -456,7 +470,7 @@
 </section>
 
 <section class="view" id="v-docs" data-view="docs" aria-labelledby="t-docs">
- <header class="lt-head"><h1 id="t-docs">Documents</h1><button type="button" class="icon-btn dc-add" data-doc-add aria-label="Add document"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></header>
+ <header class="lt-head"><h1 id="t-docs">Vault</h1><button type="button" class="icon-btn dc-add" data-doc-add aria-label="Add document"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></header>
  <p class="lead">Licence, medical, ratings, checks, training and passport, with when each one expires. Home shows them when they're due. Only names and dates are kept, on this phone.</p>
  <div class="dc-sum" id="docs-sum" hidden></div>
  <div id="docs-list"></div>
@@ -542,7 +556,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 101</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 102</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -579,11 +593,11 @@
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">
- <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+ <a href="#home" data-nav="home friends history"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
+ <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg><span>Flight</span></a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Salary</span></a>
- <a href="#friends" data-nav="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></a>
- <a href="#history" data-nav="history"><svg aria-hidden="true"><use href="#i-hist"/></svg><span>History</span></a>
+ <a href="#docs" data-nav="docs"><svg aria-hidden="true"><use href="#i-vault"/></svg><span>Vault</span></a>
 </nav>
 </div>
 
@@ -690,6 +704,8 @@
  <symbol id="i-friends" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><circle cx="17" cy="9.2" r="2.6"/><path d="M16.6 14.5c2.4.1 4.1 1.8 4.6 4.7"/></g></symbol>
  <symbol id="i-padd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20.5c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M19 7.5v6M16 10.5h6"/></g></symbol>
  <symbol id="i-brief" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M12 9.5v7M9 12.6l3-1.1 3 1.1M10.6 16.5l1.4-.6 1.4.6"/></g></symbol><symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.6 16c.5-1.5 1.6-2.2 2.9-2.2s2.4.7 2.9 2.2M14 10h4M14 13.5h3"/></g></symbol>
+ <symbol id="i-fly" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5V13z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+ <symbol id="i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="6" width="17" height="13.5" rx="2.5"/><path d="M7 6V4.5h10V6M3.5 10.5h17M10 14h4"/></g></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
  <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
@@ -728,5 +744,6 @@
 <script src="notam.js"></script>
 <script src="briefparse.js"></script>
 <script src="brief.js"></script>
+<script src="dash.js"></script>
 </body>
 </html>

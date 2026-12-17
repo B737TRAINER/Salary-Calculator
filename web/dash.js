@@ -1,0 +1,145 @@
+// CrewVault 2.0 home (test app): navy greeting header and a flying-hours trend card.
+// Reads only the roster already saved on this phone (srcdr-hist). Nothing is changed or sent.
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const two = n => String(n).padStart(2, "0"), hm = m => `${Math.floor(m / 60)}:${two(Math.round(m % 60))}`;
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let range = 6, sel = null;
+function roster(){ try { const a = JSON.parse(localStorage.getItem("srcdr-hist") || "[]"); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+function greet(h){ return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night"; }
+function months(n){
+  const now = new Date(), out = [];
+  for (let i = n - 1; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1); out.push({y: d.getFullYear(), m: d.getMonth(), flown: 0, plan: 0, sectors: 0}); }
+  const idx = new Map(out.map((o, i) => [o.y * 12 + o.m, i]));
+  for (const e of roster()){
+    if (e.kind !== "flight" || /^DH/.test(e.role || "") || !e.mins || !e.start) continue;
+    const s = new Date(e.start), i = idx.get(s.getFullYear() * 12 + s.getMonth()); if (i == null) continue;
+    const end = e.arr ? new Date(e.arr) : new Date(+s + e.mins * 6e4);
+    (end <= now ? (out[i].flown += e.mins) : (out[i].plan += e.mins)); out[i].sectors++;
+  }
+  return out;
+}
+const WINGS = `<svg viewBox="0 0 48 20" aria-hidden="true" class="cv2-wings"><defs><linearGradient id="cv2g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E9D3A3"/><stop offset="1" stop-color="#B8925A"/></linearGradient></defs><path fill="url(#cv2g)" d="M24 6.5c1.6 0 2.8 1 2.8 2.4S25.6 11.4 24 11.4s-2.8-1.1-2.8-2.5S22.4 6.5 24 6.5zM20 8.2C14 6.6 7 5.4 1 5.6c3.4 1.6 7.4 3 11.8 4.1-3.2.2-6.2.1-8.8-.3 3.4 1.7 8.3 2.9 13.4 3.1 1.6.1 2.8-.3 3.4-1.1-.6-1-.9-2.1-.8-3.2zm8 0c6-1.6 13-2.8 19-2.6-3.4 1.6-7.4 3-11.8 4.1 3.2.2 6.2.1 8.8-.3-3.4 1.7-8.3 2.9-13.4 3.1-1.6.1-2.8-.3-3.4-1.1.6-1 .9-2.1.8-3.2z"/></svg>`;
+const initials = n => n.replace(/^(Capt\.?|Captain|F\/?O|SFO|First Officer|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "CV";
+function top(){
+  const v = $("v-home"); if (!v) return;
+  v.classList.add("cv2");
+  let t = v.querySelector(".cv2-top");
+  if (!t){ t = document.createElement("div"); t.className = "cv2-top"; v.prepend(t); }
+  const now = new Date(), name = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe";
+  t.innerHTML = `<div class="cv2-bar">${WINGS}<b>CrewVault</b><span class="sp"></span><a href="#settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></a></div>
+   <div class="cv2-who"><div><div class="cv2-hi">${greet(now.getHours())},</div><div class="cv2-name">${esc(name)}</div></div><a class="cv2-av" href="#settings" aria-label="Profile and settings">${esc(initials(name))}</a></div>`;
+}
+// ---------- Next duty, in the style of a boarding pass ----------
+const AC = c => ({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","73H":"B737-800","B738":"B737-800","32N":"A320neo","A20N":"A320neo","32Q":"A321neo","A21N":"A321neo"})[String(c || "").toUpperCase()] || (c || "");
+const tm = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
+const dayWord = d => { const a = new Date(); a.setHours(0,0,0,0); const b = new Date(d); b.setHours(0,0,0,0); const n = Math.round((b - a) / 864e5);
+  return n === 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"}); };
+function saved(){ try { return (window.__roster && window.__roster.saved && window.__roster.saved()) || []; } catch(e){ return []; } }
+function dutyList(){ try { return window.__fdtl ? window.__fdtl.duties(saved()) : []; } catch(e){ return []; } }
+function nextDutyCard(){
+  const box = $("h-glance"); if (!box) return;
+  let c = $("cv2-next"); if (!c){ c = document.createElement("div"); c.id = "cv2-next"; } const tp = document.querySelector("#v-home .cv2-top"); if (tp && tp.nextElementSibling !== c) tp.after(c);
+  const now = new Date(), d = dutyList().find(x => x.end > now);
+  if (!d){ c.innerHTML = ""; c.hidden = true; return; } c.hidden = false;
+  const fl = d.items.filter(e => e.kind === "flight"), f = fl.find(e => !/^DH/.test(e.role || "")) || fl[0];
+  const on = d.start <= now, pill = on ? "On duty" : dayWord(d.start);
+  if (!f){ // simulator or ground training
+    const g = d.items[0];
+    c.innerHTML = `<button type="button" class="card cv2-nd" data-cv2nd="0"><div class="nd-h"><span class="nd-k"><svg><use href="#i-fdtl"/></svg>Next duty</span><span class="nd-p">${esc(pill)}</span></div>
+      <div class="nd-g"><div><div class="nd-no">${esc(d.label)}</div><div class="nd-sub">${esc(g.stn || "")} · Training</div></div>
+      <div class="nd-t"><small>Starts</small><b>${tm(d.start)}</b><small>Ends</small><b>${tm(d.end)}</b></div></div></button>`;
+    c.firstChild.onclick = () => window.__roster && window.__roster.flightDetail && window.__roster.flightDetail(g); return;
+  }
+  const st = d.label.split("–"), A = st[0], B = st[st.length - 1];
+  const sub = [AC(f.ac), f.reg].filter(Boolean).join(" · ") || (fl.length > 1 ? `${fl.length} sectors` : "");
+  const left = on ? `` : (() => { const m = Math.round((d.start - now) / 6e4), h = Math.floor(m / 60); return h >= 48 ? "" : h ? `in ${h}h ${two(m % 60)}m` : `in ${m}m`; })();
+  c.innerHTML = `<button type="button" class="card cv2-nd"><div class="nd-h"><span class="nd-k"><svg><use href="#i-fly"/></svg>Next duty</span><span class="nd-p">${esc(pill)}</span></div>
+    <div class="nd-g"><div><div class="nd-no">${esc(f.name)}</div><div class="nd-rt">${esc(A)} <span aria-label="to">⟶</span> ${esc(B)}${st.length > 2 ? ` <small>via ${esc(st.slice(1, -1).join(", "))}</small>` : ""}</div><div class="nd-sub">${esc(sub)}</div></div>
+    <div class="nd-t"><small>Report</small><b>${tm(d.start)}</b><small>Dep</small><b>${tm(new Date(f.start))}</b></div></div>
+    <div class="nd-arc" aria-hidden="true"><svg viewBox="0 0 300 46" preserveAspectRatio="none"><path d="M6 40 Q150 -8 294 40" fill="none" stroke="var(--gold)" stroke-width="1.6" stroke-dasharray="3 4"/><circle cx="6" cy="40" r="3.5" fill="var(--gold)"/><circle cx="294" cy="40" r="3.5" fill="var(--gold)"/></svg><svg class="nd-pl"><use href="#i-fly"/></svg></div>
+    <div class="nd-ends"><b>${esc(A)}</b><span>${esc(left)}</span><b>${esc(B)}</b></div></button>`;
+  c.firstChild.onclick = () => window.__roster && window.__roster.flightDetail && window.__roster.flightDetail(f);
+}
+// ---------- Three tiles: flying hours, duty hours, earnings ----------
+function tiles(){
+  const box = $("h-glance"); if (!box) return;
+  let c = $("cv2-tiles"); if (!c){ c = document.createElement("div"); c.id = "cv2-tiles"; c.className = "cv2-tiles"; } const nx = $("cv2-next"); if (nx && nx.nextElementSibling !== c) nx.after(c);
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), inM = d => d.getFullYear() === y && d.getMonth() === m;
+  const ds = dutyList().filter(d => inM(d.start));
+  const fly = ds.reduce((t, d) => t + (d.ft || 0), 0), duty = ds.reduce((t, d) => t + Math.max(0, d.len || 0), 0);
+  const con = document.body.classList.contains("con"), net = ($(con ? "ch-net" : "h-net") || {}).textContent || "";
+  const mon = now.toLocaleDateString("en-GB", {month: "short"});
+  c.innerHTML = `<a class="cv2-tile" href="#logbook"><svg><use href="#i-fly"/></svg><small>Flying hours</small><b class="num">${hm(fly)}</b><i>${mon} roster</i></a>
+   <a class="cv2-tile" href="#fdtl"><svg><use href="#i-fdtl"/></svg><small>Duty hours</small><b class="num">${hm(duty)}</b><i>${mon} roster</i></a>
+   <a class="cv2-tile" href="#calc"><svg><use href="#i-calc"/></svg><small>Earnings</small><b class="num">${esc(net.replace(/\s/g, "") || "—")}</b><i>Est. take-home</i></a>`;
+}
+function trend(){
+  const v = $("v-home"); if (!v) return;
+  let c = $("cv2-trend");
+  const ms = months(range), any = ms.some(o => o.flown || o.plan);
+  if (!any){ if (c) c.hidden = true; return; }
+  if (!c){ c = document.createElement("div"); c.id = "cv2-trend"; c.className = "card cv2-trend"; const t = $("cv2-tiles"); t ? t.after(c) : v.append(c); }
+  c.hidden = false;
+  const cur = ms[ms.length - 1]; if (sel == null || sel >= ms.length) sel = ms.length - 1;
+  const s = ms[sel], max = Math.max(60, ...ms.map(o => o.flown + o.plan));
+  const label = `${MON[s.m]} ${s.y}`, tot = s.flown + s.plan;
+  const prev = ms[sel - 1], diff = prev && (prev.flown + prev.plan) ? Math.round((tot - prev.flown - prev.plan) / (prev.flown + prev.plan) * 100) : null;
+  c.innerHTML = `<div class="cv2-th"><div><div class="k">Block hours · ${label}</div><div class="v num">${hm(tot)}</div>
+    <div class="d">${s.sectors} sector${s.sectors === 1 ? "" : "s"}${s.plan ? ` · ${hm(s.flown)} flown · ${hm(s.plan)} to fly` : ""}${diff != null ? ` · ${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs ${MON[prev.m]}` : ""}</div></div>
+    <div class="cv2-seg" role="group" aria-label="Period"><button type="button" data-r="6" aria-pressed="${range === 6}">6M</button><button type="button" data-r="12" aria-pressed="${range === 12}">1Y</button></div></div>
+   <div class="cv2-chart" role="img" aria-label="${esc(ms.map(o => `${MON[o.m]} ${hm(o.flown + o.plan)}`).join(", "))}">${ms.map((o, i) => {
+     const hf = o.flown / max * 100, hp = o.plan / max * 100;
+     return `<button type="button" class="cv2-b${o === cur ? " now" : ""}${i === sel ? " sel" : ""}" data-i="${i}" aria-label="${MON[o.m]} ${o.y}: ${hm(o.flown + o.plan)}">${o.plan ? `<i class="r" style="height:${hp}%"></i>` : ""}<i class="f" style="height:${hf}%"></i><span>${range === 12 ? MON[o.m][0] : MON[o.m]}</span></button>`; }).join("")}</div>
+   <div class="cv2-key"><span><i></i>Flown</span><span><i class="r"></i>Rostered</span><span><i class="p"></i>Earlier months</span></div>
+   <p class="foot" style="margin:8px 0 0">From your saved roster: operating sectors only, deadhead left out.</p>`;
+}
+
+// ---------- Flight tab: the next operating flight ----------
+function nextFlight(){
+  const box = $("fl-next"); if (!box) return;
+  const now = Date.now();
+  const fl = roster().filter(e => e.kind === "flight" && e.start && !/^DH/.test(e.role || "") && +new Date(e.arr || e.start) > now).sort((a, b) => new Date(a.start) - new Date(b.start));
+  const e = fl[0];
+  if (!e){ box.innerHTML = `<div class="card fl-card"><div class="k">Next flight</div><p class="foot" style="margin:6px 0 0">No upcoming flight in your saved roster. Import your roster to see it here.</p></div>`; return; }
+  const s = new Date(e.start), a = e.arr ? new Date(e.arr) : null, st = String(e.route || "").split(/[–-]/);
+  const t = d => d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+  const air = s <= now;
+  box.innerHTML = `<div class="card fl-card"><div class="fl-top"><span class="k">${air ? "In the air" : "Next flight"} · ${esc(s.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"}))}</span>${e.reg ? `<span class="fl-reg">${esc(e.reg)}</span>` : ""}</div>
+   <div class="fl-no">${esc(e.name)}</div>
+   <div class="fl-route"><div><b>${esc(st[0] || "")}</b><small>${t(s)}</small></div><div class="fl-line" aria-hidden="true"><svg><use href="#i-fly"/></svg></div><div class="r"><b>${esc(st[st.length - 1] || "")}</b><small>${a ? t(a) : ""}</small></div></div>
+   <p class="foot" style="margin:2px 0 14px">Local times on this phone · block ${hm(e.mins || 0)}</p>
+   <div class="fl-acts"><button type="button" class="btn-tinted" id="fl-wx">Weather</button><a class="btn-tinted" href="#brief">Briefing</a></div></div>`;
+  $("fl-wx").onclick = () => window.__cvWx && window.__cvWx.open(e);
+}
+// ---------- Vault: records kept alongside the documents ----------
+function vault(){
+  const v = $("v-docs"); if (!v || $("vt-rec")) return;
+  v.insertAdjacentHTML("beforeend", `<div id="vt-rec"><h2 class="group-h">Records</h2><div class="list">
+   <a class="row link" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span class="row-main"><span>Logbook</span><small>Flights, hours and the PDF logbook</small></span><span class="chev" aria-hidden="true"></span></a>
+   <button type="button" class="row link" id="vt-stmt"><svg aria-hidden="true"><use href="#i-hist"/></svg><span class="row-main"><span>Monthly statement</span><small>Flights, pay, FDTL and layovers as a PDF</small></span><span class="chev" aria-hidden="true"></span></button>
+  </div></div>`);
+  $("vt-stmt").onclick = () => { const b = $("rv-stmt"); if (b) b.click(); };
+}
+document.addEventListener("click", e => {
+  const r = e.target.closest(".cv2-seg button"); if (r){ range = +r.dataset.r; sel = null; trend(); return; }
+  const b = e.target.closest(".cv2-b"); if (b){ sel = +b.dataset.i; trend(); }
+});
+// Roster tab: the month calendar, for the month the Roster page shows
+function rosterCal(){
+  const v = $("v-roster"), nav = v && v.querySelector(".rv-nav"); if (!nav || !window.__glance || !window.__glance.cal) return;
+  let c = $("cv2-rcal"); if (!c){ c = document.createElement("div"); c.id = "cv2-rcal"; nav.after(c); }
+  const mon = (window.__roster && window.__roster.month && window.__roster.month()) || new Date();
+  c.innerHTML = window.__glance.cal(new Date(mon.getFullYear(), mon.getMonth(), 1));
+}
+// Home: History as the last shortcut, after Flight & Leave Swap
+function histShortcut(){ const g = document.querySelector(".shortcuts"); if (!g || $("sc-hist")) return;
+  g.insertAdjacentHTML("beforeend", `<a class="shortcut" id="sc-hist" href="#history"><svg aria-hidden="true"><use href="#i-hist"/></svg><span>History</span></a>`); }
+function run(){ histShortcut(); try { top(); nextDutyCard(); tiles(); trend(); rosterCal(); } catch(e){ console.log(e); } try { nextFlight(); vault(); } catch(e){} }
+addEventListener("hashchange", () => { const h = location.hash; if (!h || h === "#home") run(); if (h === "#flight") nextFlight(); if (h === "#roster") setTimeout(rosterCal, 60); });
+document.addEventListener("click", e => { if (e.target.closest("#rv-prev, #rv-next")) setTimeout(rosterCal, 60); });
+addEventListener("storage", run);
+document.readyState === "loading" ? addEventListener("DOMContentLoaded", run) : run();
+setTimeout(run, 400);
+})();

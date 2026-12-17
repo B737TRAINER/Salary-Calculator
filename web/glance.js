@@ -78,8 +78,8 @@ const lastStnOf = list => { const fl = list.filter(e => e.kind === "flight" && e
   if (fl.length) return codes(fl[fl.length - 1]).slice(-1)[0]; const g = list.find(e => e.kind === "ground" && e.stn); return g ? g.stn : ""; };
 const carries = (o, d) => !!o.stay || [...o.fl, ...o.gr].some(e => { const a = e.rel || endOf(e); return a && key(a) > +d; });
 
-function glance(all, now){
-  const today = day0(now), Y = today.getFullYear(), M = today.getMonth();
+function glance(all, now, mon){
+  const today = day0(now), ref = mon || today, Y = ref.getFullYear(), M = ref.getMonth();
   const by = new Map(); for (const e of all){ const k = key(dayOf(e)); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
   const first = new Date(Y, M, 1), last = new Date(Y, M + 1, 0);
   const inMonth = e => { const d = dayOf(e); return d >= first && d <= last; };
@@ -230,12 +230,12 @@ function openDay(d){
   if (dayItems.length) $("gl-dlg-b").insertAdjacentHTML("beforeend", '<p class="foot dd-note">Tap a duty for its details: aircraft, registration and crew for flights.</p>');
   dlg.showModal();
 }
-document.addEventListener("click", e => { const b = e.target.closest(".gl-d"); if (!b || !b.closest("#h-glance")) return; openDay(new Date(+b.dataset.day)); });
+document.addEventListener("click", e => { const b = e.target.closest(".gl-d"); if (!b || !b.closest("#h-glance, #cv2-rcal")) return; openDay(new Date(+b.dataset.day)); });
 const onHome = () => !location.hash || location.hash === "#home";
 addEventListener("hashchange", () => { if (onHome()) draw(); });
 addEventListener("storage", draw);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && onHome()) draw(); });
 setInterval(() => { if (!document.hidden && onHome()) draw(); }, 60000); // the countdown keeps up
-window.__glance = {draw};
+window.__glance = {draw, cal: mon => glance(load(), new Date(), mon)};
 draw();
 })();
