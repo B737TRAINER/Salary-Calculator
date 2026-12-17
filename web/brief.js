@@ -133,75 +133,84 @@ function routeMap(r){
 }
 
 // ---------- Intelligence ----------
+// Every part of this tab folds: sections, then groups, then items. What's open is remembered while the app is open.
+const OPEN = new Set(["sec-threats"]);
+const dd = `<span class="bf-dd" aria-hidden="true"></span>`;
+function fold(k, head, body, cls = ""){ return `<details class="bf-f ${cls}" data-k="${esc(k)}"${OPEN.has(k) ? " open" : ""}><summary>${head}${dd}</summary><div class="bf-fb">${body}</div></details>`; }
+const worst = L => L.some(x => x.pri === "high") ? "high" : L.some(x => x.pri === "medium") ? "medium" : "low";
+const count = (L, word) => `<span class="bf-n">${L.length} ${word}${L.length === 1 ? "" : "s"}</span>`;
 function intel(){
-  const r = cur.r;
-  const groups = ["Departure", "En route", "ATC and airspace", "Navigation", "Destination", "Alternate", "Weather", "Aircraft", "Fuel and performance"];
   const TH = cur.TH;
-  let h = `<h2 class="group-h">Threats</h2><p class="bf-sub">Ranked from the package. Each one needs checking against the source.</p>`;
-  for (const g of groups){ const L = TH.filter(t => t.group === g); if (!L.length) continue;
-    h += `<h3 class="bf-gh">${esc(g)}</h3><div class="bf-ths">${L.map(t => `<details class="bf-th ${t.pri}"><summary>${pri(t.pri)}<span>${esc(t.title)}</span><span class="chev" aria-hidden="true"></span></summary>
-      <p>${esc(t.detail)}</p>${t.consider && t.consider.length ? `<p class="bf-con"><b>Consider</b> ${t.consider.map(esc).join(" · ")}</p>` : ""}
-      <p class="bf-srcs">${kindTag("interp")} ${t.src.map(s => srcBtn(s)).join(" ")}</p></details>`).join("")}</div>`; }
-  if (!TH.length) h += `<p class="bf-empty">Nothing stood out in the package.</p>`;
-  h += weatherPane() + notamPane() + melPane() + altPane();
-  return h;
+  const groups = ["Departure", "En route", "ATC and airspace", "Navigation", "Destination", "Alternate", "Weather", "Aircraft", "Fuel and performance"];
+  let t = `<p class="bf-sub">Ranked from the package. Each one needs checking against the source.</p>`;
+  for (const g of groups){ const L = TH.filter(x => x.group === g); if (!L.length) continue;
+    t += fold("th-" + g, `${pri(worst(L))}<span class="bf-ft">${esc(g)}</span>${count(L, "threat")}`, L.map((x, i) => fold(`th-${g}-${i}-${x.title}`, `${pri(x.pri)}<span class="bf-ft">${esc(x.title)}</span>`,
+      `<p>${esc(x.detail)}</p>${x.consider && x.consider.length ? `<p class="bf-con"><b>Consider</b> ${x.consider.map(esc).join(" · ")}</p>` : ""}<p class="bf-srcs">${kindTag("interp")} ${x.src.map(s => srcBtn(s)).join(" ")}</p>`, `bf-th ${x.pri}`)).join(""), "bf-g"); }
+  if (!TH.length) t += `<p class="bf-empty">Nothing stood out in the package.</p>`;
+  const hi = TH.filter(x => x.pri === "high").length, me = TH.filter(x => x.pri === "medium").length;
+  return fold("sec-threats", `<span class="bf-st1">Threats</span><span class="bf-n">${[hi && hi + " high", me && me + " medium"].filter(Boolean).join(" · ") || TH.length + " low"}</span>`, t, "bf-s")
+    + weatherPane() + notamPane() + melPane() + altPane();
 }
+const catTag = c => c ? `<span class="wx-cat wx-${c.toLowerCase()}">${c}</span>` : "";
 function wxCard(w, label){
   if (!w) return "";
-  const cat = c => c ? `<span class="wx-cat wx-${c.toLowerCase()}">${c}</span>` : "";
-  return `<div class="card bf-card bf-wx"><div class="bf-wxh"><b>${esc(w.icao)}</b><span>${esc(label)} · ${esc(w.name || "")}</span></div>
-    <div class="bf-row"><span>At ${zt(w.T)} (forecast)</span><b>${cat(w.cat)} ${esc(w.words || "—")}</b></div>
-    ${w.temps.map(t => `<div class="bf-row sub"><span>${esc(t.type)} ${zt(t.from)}–${zt(t.to)}</span><b>${cat(t.cat)} ${esc(t.words)}</b></div>`).join("")}
+  const body = `<div class="bf-row"><span>At ${zt(w.T)} (forecast)</span><b>${catTag(w.cat)} ${esc(w.words || "—")}</b></div>
+    ${w.win && w.win.vis < (w.vis == null ? 1e9 : w.vis) ? `<div class="bf-row stale"><span>Within an hour</span><b>${catTag(w.win.cat)} ${esc(w.win.words)} · ${esc(w.win.type)}</b></div>` : ""}
+    ${w.temps.map(t => `<div class="bf-row sub"><span>${esc(t.type)} ${zt(t.from)}–${zt(t.to)}</span><b>${catTag(t.cat)} ${esc(t.words)}</b></div>`).join("")}
     ${w.M ? `<div class="bf-row${w.stale ? " stale" : ""}"><span>METAR ${zt(w.M.at)}${w.stale ? ` · ${Math.round(w.obsAge)} h old` : ""}</span><b>${esc(w.nowWords || "")}</b>${srcBtn(w.metar)}</div>` : ""}
     ${!w.tafCovers ? `<p class="bf-warn">No TAF in the package covers ${zt(w.T)}.</p>` : ""}
-    <details class="wx-raw"><summary>Original text</summary><pre>${esc([w.metar && "METAR " + w.metar.raw, w.taf && "TAF " + w.taf.raw].filter(Boolean).join("\n\n"))}</pre>${srcBtn(w.taf, "TAF p." + (w.taf ? w.taf.page : ""))}</details></div>`;
+    ${fold("raw-" + label + w.icao, `<span class="bf-ft">Original text</span>`, `<pre class="bf-pre">${esc([w.metar && "METAR " + w.metar.raw, w.taf && "TAF " + w.taf.raw].filter(Boolean).join("\n\n"))}</pre>${srcBtn(w.taf, "TAF p." + (w.taf ? w.taf.page : ""))}`, "bf-raw")}`;
+  return fold("wx-" + label + w.icao, `${catTag(w.cat)}<span class="bf-ft"><b>${esc(w.icao)}</b> ${esc(label)} · ${zt(w.T)}<small>${esc(w.words || "")}</small></span>`, body, "bf-g");
 }
 function weatherPane(){
-  const W = cur.W; if (!W) return `<h2 class="group-h">Weather</h2><p class="bf-empty">The weather reader isn't loaded.</p>`;
-  let h = `<h2 class="group-h">Weather</h2><p class="bf-sub">From the MET pages of the package, at your times. It doesn't check minima: compare with your approach and approval.</p>`;
+  const W = cur.W; if (!W) return fold("sec-wx", `<span class="bf-st1">Weather</span>`, `<p class="bf-empty">The weather reader isn't loaded.</p>`, "bf-s");
+  let h = `<p class="bf-sub">From the MET pages of the package, at your times. It doesn't check minima: compare with your approach and approval.</p>`;
   h += wxCard(W.dep, "Departure") + wxCard(W.dest, "Destination") + W.alts.map(a => wxCard(a, "Alternate")).join("");
   if (W.timeline.length){
-    const n = W.timeline[0].cells.length, etd = cur.r.F.etd && cur.r.F.etd.v, eta = cur.r.F.eta && cur.r.F.eta.v;
-    const col = t => ((t - W.t0) / (W.t1 - W.t0) * 100).toFixed(1);
-    h += `<div class="card bf-card bf-tl"><b>Forecast category through the flight</b><div class="bf-tlg">${W.timeline.map(x => `<span>${esc(x.icao)}</span><div class="bf-tlr">${x.cells.map(c => `<i class="${c.cat ? "wx-" + c.cat.toLowerCase() : "none"}${c.temp ? " t" : ""}" title="${zt(c.t)} ${c.cat || "no forecast"}"></i>`).join("")}</div>`).join("")}
+    const etd = cur.r.F.etd && cur.r.F.etd.v, eta = cur.r.F.eta && cur.r.F.eta.v, col = t => ((t - W.t0) / (W.t1 - W.t0) * 100).toFixed(1);
+    h += fold("wx-tl", `<span class="bf-ft">Forecast through the flight</span>`, `<div class="bf-tlg">${W.timeline.map(x => `<span>${esc(x.icao)}</span><div class="bf-tlr">${x.cells.map(c => `<i class="${c.cat ? "wx-" + c.cat.toLowerCase() : "none"}${c.temp ? " t" : ""}" title="${zt(c.t)} ${c.cat || "no forecast"}"></i>`).join("")}</div>`).join("")}
       <span></span><div class="bf-tlx"><em style="left:${col(etd)}%">ETD</em><em style="left:${col(eta)}%">ETA</em><small>${zt(W.t0)}</small><small>${zt(W.t1)}</small></div></div>
-      <p class="bf-how"><span class="wx-cat wx-vfr">VFR</span> <span class="wx-cat wx-mvfr">MVFR</span> <span class="wx-cat wx-ifr">IFR</span> <span class="wx-cat wx-lifr">LIFR</span> Striped: a TEMPO or PROB period. Half-hour steps.</p></div>`;
+      <p class="bf-how"><span class="wx-cat wx-vfr">VFR</span> <span class="wx-cat wx-mvfr">MVFR</span> <span class="wx-cat wx-ifr">IFR</span> <span class="wx-cat wx-lifr">LIFR</span> Striped: a TEMPO or PROB period. Half-hour steps.</p>`, "bf-g");
   }
-  return h;
+  const n = [W.dep, W.dest, ...W.alts].filter(Boolean).length;
+  return fold("sec-wx", `<span class="bf-st1">Weather</span><span class="bf-n">${n} airport${n === 1 ? "" : "s"}</span>`, h, "bf-s");
 }
 function notamCard(n){
   const geo = n.geo ? `<p class="bf-geo">${n.geo.inside ? `Your route goes through this area near ${esc(n.geo.wp.join(", "))}.` : `Your route passes about ${n.geo.nm} NM from this area (near ${esc(n.geo.wp.join(", "))}).`} ${kindTag("calc")}</p>` : "";
-  return `<details class="bf-nt ${n.pri}"><summary>${pri(n.pri)}<span class="bf-ntid">${esc(n.id)}</span><span class="bf-ntc">${esc(n.cat.label)}</span><span class="bf-st ${n.status.k}">${esc(n.status.t)}</span><span class="bf-ntp">${esc(n.short || n.plain.split(". ")[0].slice(0, 140))}</span></summary>
-    <p>${esc(n.plain)}</p>${geo}${n.impact ? `<p class="bf-con"><b>Impact</b> ${esc(n.impact)}</p>` : ""}
+  return fold("nt-" + n.id + n.where, `${pri(n.pri)}<span class="bf-ft"><span class="bf-ntid">${esc(n.id)}</span> <span class="bf-ntc">${esc(n.cat.label)}</span><small>${esc(n.short || n.plain.split(". ")[0].slice(0, 140))}</small><span class="bf-st ${n.status.k}">${esc(n.status.t)}</span></span>`,
+    `<p>${esc(n.plain)}</p>${geo}${n.impact ? `<p class="bf-con"><b>Impact</b> ${esc(n.impact)}</p>` : ""}
     <p class="bf-v">${esc(n.validText || "")}${n.sched ? " · " + esc(n.sched.replace(/"/g, "")) : ""}${n.lo || n.hi ? ` · ${esc(n.lo || "?")}–${esc(n.hi || "?")}` : ""}${n.firs && n.firs.length > 1 ? ` · listed for ${esc(n.firs.join(", "))}` : ""}${n.also && n.also.length ? ` · also on ${esc([...new Set(n.also.map(x => (x.from || "page") + " p." + x.page))].join(", "))}` : ""}</p>
-    <details class="wx-raw"><summary>Original text</summary><pre>${esc(n.text)}</pre></details>
-    <p class="bf-srcs">${kindTag("interp")} ${srcBtn(n, (n.srcKind || "Briefing") + " p." + n.page)}</p></details>`;
+    ${fold("ntraw-" + n.id + n.where, `<span class="bf-ft">Original text</span>`, `<pre class="bf-pre">${esc(n.text)}</pre>`, "bf-raw")}
+    <p class="bf-srcs">${kindTag("interp")} ${srcBtn(n, (n.srcKind || "Briefing") + " p." + n.page)}</p>`, `bf-nt ${n.pri}`);
 }
 function notamPane(){
-  const N = cur.r.N; if (!N.length) return `<h2 class="group-h">NOTAMs</h2><p class="bf-empty">No NOTAM briefing pages in the package.</p>`;
+  const N = cur.r.N; if (!N.length) return fold("sec-nt", `<span class="bf-st1">NOTAMs</span>`, `<p class="bf-empty">No NOTAM briefing pages in the package.</p>`, "bf-s");
   const show = nFilter === "rel" ? N.filter(n => n.active && n.pri !== "low") : nFilter === "act" ? N.filter(n => n.active) : N;
-  const roles = [["dep", "Departure"], ["enroute", "En route"], ["dest", "Destination"], ["altn", "Alternates"], ["altn2", "Other airports"], ["other", "Other"]];
-  let h = `<h2 class="group-h">NOTAMs</h2><p class="bf-sub">${N.length} in the package · ${N.filter(n => n.active).length} in force at your times. Wording made plain by CrewVault: the original is under each one.</p>
+  const roles = [["dep", "Departure"], ["enroute", "En route"], ["dest", "Destination"], ["altn", "Alternates"], ["altn2", "Other airports"], ["other", "Other"]], order = {high: 0, medium: 1, low: 2};
+  let h = `<p class="bf-sub">${N.length} in the package · ${N.filter(n => n.active).length} in force at your times. Wording made plain by CrewVault: the original is under each one.</p>
     <div class="seg bf-nf" role="radiogroup" aria-label="NOTAMs to show">${[["rel", "Relevant"], ["act", "In force"], ["all", "All"]].map(([k, l]) => `<button type="button" role="radio" data-nf="${k}" aria-checked="${nFilter === k}">${l}</button>`).join("")}</div>`;
   for (const [k, l] of roles){ const L = show.filter(n => n.role === k); if (!L.length) continue;
-    const order = {high: 0, medium: 1, low: 2};
-    h += `<h3 class="bf-gh">${l}${k !== "enroute" && k !== "other" ? " · " + esc([...new Set(L.map(n => n.where))].join(", ")) : ""}</h3><div class="bf-nts">${L.sort((a, b) => order[a.pri] - order[b.pri]).map(notamCard).join("")}</div>`; }
+    h += fold("ntg-" + k, `${pri(worst(L))}<span class="bf-ft">${l}${k !== "enroute" && k !== "other" ? `<small>${esc([...new Set(L.map(n => n.where))].join(", "))}</small>` : ""}</span>${count(L, "NOTAM")}`, L.sort((a, b) => order[a.pri] - order[b.pri]).map(notamCard).join(""), "bf-g"); }
   if (!show.length) h += `<p class="bf-empty">None.</p>`;
-  return h;
+  return fold("sec-nt", `<span class="bf-st1">NOTAMs</span><span class="bf-n">${N.filter(n => n.active && n.pri !== "low").length} relevant</span>`, h, "bf-s");
 }
 function melPane(){
   const M = cur.r.MEL;
-  return `<h2 class="group-h">MEL / CDL</h2>` + (M.length ? `<div class="list">${M.map(m => `<div class="row"><span class="row-main"><span>${esc(m.type)} ${esc(m.ref)} · ${esc(m.desc)}</span><small>${esc(m.reg)}. Check the approved ${esc(m.type)} for limits, performance and fuel penalties.${cur.r.FU.extraWhy && /MEL|CDL|PENALTY/i.test(cur.r.FU.extraWhy.v) ? " OFP extra fuel: " + esc(cur.r.FU.extraWhy.v.toLowerCase()) + "." : ""}</small></span>${srcBtn(m)}</div>`).join("")}</div><p class="bf-how">CrewVault lists what the package shows. It doesn't decide whether the aircraft can be dispatched.</p>` : `<p class="bf-empty">No MEL/CDL items listed in the package.</p>`);
+  const body = M.length ? M.map((m, i) => fold("mel-" + i, `<span class="bf-pri info">${esc(m.type)}</span><span class="bf-ft">${esc(m.ref)}<small>${esc(m.desc)}</small></span>`,
+    `<p>${esc(m.reg)}. Check the approved ${esc(m.type)} for limits, performance and fuel penalties.${cur.r.FU.extraWhy && /MEL|CDL|PENALTY/i.test(cur.r.FU.extraWhy.v) ? " OFP extra fuel: " + esc(cur.r.FU.extraWhy.v.toLowerCase()) + "." : ""}</p><p class="bf-srcs">${srcBtn(m)}</p>`, "bf-g")).join("") + `<p class="bf-how">CrewVault lists what the package shows. It doesn't decide whether the aircraft can be dispatched.</p>`
+    : `<p class="bf-empty">No MEL/CDL items listed in the package.</p>`;
+  return fold("sec-mel", `<span class="bf-st1">MEL / CDL</span><span class="bf-n">${M.length || "none"}</span>`, body, "bf-s");
 }
 function altPane(){
   const A = cur.AL; if (!A.length) return "";
-  return `<h2 class="group-h">Alternates side by side</h2><div class="bf-alts">${A.map(a => `<div class="card bf-card bf-alt"><div class="bf-wxh"><b>${esc(a.icao)}</b><span>${a.planned ? "Planned alternate" : a.isDest ? "Destination alternate" : "Other alternate"}</span>${srcBtn(a.src)}</div>
-    ${row("Distance", `${a.dist} NM`)}${row("Fuel", `${kg(a.fuel)} kg`)}${row("Time", esc(a.time))}${row("Level", "FL" + esc(a.fl))}
-    ${row("Weather", a.wx ? `${a.wx.cat ? `<span class="wx-cat wx-${a.wx.cat.toLowerCase()}">${a.wx.cat}</span> ` : ""}${esc(a.wx.words)}` : "—")}
+  const body = A.map(a => fold("alt-" + a.icao, `${catTag(a.wx && a.wx.cat)}<span class="bf-ft"><b>${esc(a.icao)}</b> ${a.planned ? "Planned alternate" : a.isDest ? "Destination alternate" : "Other alternate"}<small>${a.dist} NM · ${kg(a.fuel)} kg · ${esc(a.time)}</small></span>`,
+    `${row("Distance", `${a.dist} NM`)}${row("Fuel", `${kg(a.fuel)} kg`)}${row("Time", esc(a.time))}${row("Level", "FL" + esc(a.fl))}
+    ${row("Weather", a.wx ? `${catTag(a.wx.cat)} ${esc(a.wx.words)}` : "—")}
     ${a.rwys ? row("Runways", esc(a.rwys.replace(/\s+\d{4,5}(?=\s|$)/g, "").trim())) : ""}
     ${row("NOTAMs", [a.runway.length && a.runway.length + " runway", a.approach.length && a.approach.length + " approach", a.other.length && a.other.length + " other"].filter(Boolean).join(" · ") || "none relevant")}
-    ${a.missing.length ? `<p class="bf-warn">Missing: ${esc(a.missing.join(", "))}</p>` : ""}</div>`).join("")}</div>
-    <p class="bf-how">Side by side for your decision. CrewVault doesn't choose an alternate.</p>`;
+    ${a.missing.length ? `<p class="bf-warn">Missing: ${esc(a.missing.join(", "))}</p>` : ""}<p class="bf-srcs">${srcBtn(a.src)}</p>`, "bf-g")).join("")
+    + `<p class="bf-how">Side by side for your decision. CrewVault doesn't choose an alternate.</p>`;
+  return fold("sec-alt", `<span class="bf-st1">Alternates</span><span class="bf-n">${A.length}</span>`, body, "bf-s");
 }
 
 // ---------- Commander's Briefing ----------
@@ -312,6 +321,7 @@ function wire(){
   });
   v.addEventListener("change", async e => { const c = e.target.closest("[data-rev]"); if (!c) return; cur.reviewed = {...cur.reviewed, [c.dataset.rev]: c.checked};
     cur.reviewedAll = cur.BR.every(s => cur.reviewed[s.k]); await save(); c.closest(".bf-sec").classList.toggle("done", c.checked); const h = v.querySelector(".bf-bh span"); if (h) h.textContent = `${cur.BR.filter(s => cur.reviewed[s.k]).length} of ${cur.BR.length} reviewed`; });
+  v.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.bf-f[data-k]")) d.open ? OPEN.add(d.dataset.k) : OPEN.delete(d.dataset.k); }, true);
   v.addEventListener("focusout", e => { if (e.target.matches("[data-sec],#bf-notes")){ grab(); save(); } });
   v.addEventListener("submit", async e => { e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
     if (f.id === "bf-shear"){ cur.shear = d.v ? {v: d.v.replace(/\D/g, ""), at: d.at.toUpperCase().trim()} : null; }

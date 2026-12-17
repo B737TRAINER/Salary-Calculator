@@ -553,7 +553,7 @@ function threats(r, W){
   // Weather
   const wxThreat = (w, group, phase, label) => { if (!w || w.minVis == null) return;
     const v = w.minVis, s = w.taf ? [{doc: w.taf.doc, page: w.taf.page, text: "TAF " + w.taf.raw.slice(0, 160)}] : [];
-    const win = w.win && w.win.vis <= v ? ` Worst within an hour of ${zt(w.T)}: ${w.win.words} (${w.win.type.replace(/^./, c => c.toLowerCase())}, ${zt(w.win.t)}).` : "", fog = w.win && w.win.fog ? " Fog in the forecast." : "";
+    const win = w.win && w.win.vis < (w.vis == null ? 1e9 : w.vis) ? ` Worst within an hour of ${zt(w.T)}: ${w.win.words} (${w.win.type.replace(/^./, c => c.toLowerCase())}, ${zt(w.win.t)}).` : "", fog = w.win && w.win.fog ? " Fog in the forecast." : "";
     if (v < 800) add({group, phase, pri: "high", title: `Low visibility at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.${win}${fog}`, consider: ["Low-visibility procedures and taxi routes", "RVR against your take-off or landing minima and your approval", "Alternates and fuel"], src: s});
     else if (v < 3000) add({group, phase, pri: v <= 1500 || fog ? "medium" : "low", title: `${fog ? "Fog or mist" : "Reduced visibility"} at ${label}: ${vtxt(v)}`, detail: `TAF at ${zt(w.T)}: ${w.words}${w.temps.length ? "; " + w.temps.map(t => `${t.type} ${t.words}`).join("; ") : ""}.${win}${fog}`, consider: ["The latest METAR, ATIS and RVR before you go", "Your minima for the approach or take-off you plan"], src: s});
     if (w.stale) stale.push(w);
