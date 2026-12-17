@@ -34,6 +34,8 @@
 
 /* Holly sprig after the CrewVault title */
 .fx-holly{display:inline-block;width:.8em;height:.8em;margin-left:.18em;vertical-align:.05em}
+.fx-tree{width:.72em;height:.84em;vertical-align:-.02em;margin-left:.22em}
+.fx-tstar{transform-box:fill-box;transform-origin:50% 50%;animation:fx-tw 2.4s ease-in-out infinite;color:#ffca28}
 
 /* The aircraft in a Santa hat crossing the home card, banking in 3D */
 .fx-stage{position:absolute;inset:0;pointer-events:none;perspective:600px;overflow:hidden}
@@ -50,6 +52,6 @@
 .fx-set{margin-top:8px}
 
 @media (prefers-reduced-motion:reduce){
-  .fx-bulb{animation:none}
+  .fx-bulb,.fx-tstar{animation-duration:4.5s} /* gentler twinkle */
   .festive .hero-card.fx-tilt{transform:none}
 }
