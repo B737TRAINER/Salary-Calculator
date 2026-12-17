@@ -1044,7 +1044,10 @@ function flightDetail(e){
   const pilots = (e.crew && e.crew.cockpit) || [];
   if (PHONES_ON && pilots.length) h += `<p class="foot fd-note" id="fd-note">${getCode() ? "Looking up phone numbers…" : "Add the crew code in Settings to see the pilots' phone numbers."}</p>`;
   if (pilots.length) h += `<p class="foot fd-note" id="fd-acct-note" hidden></p>`;
+  // Weather for this sector (weather.js): METAR and TAF for the airports at each end, around them and along the way.
+  if (fl && window.__cvWx && /^[A-Z]{3}[–-][A-Z]{3}/.test(e.route || "")) h += `<button type="button" class="btn-tinted fd-wx" id="fd-wx">Weather for ${esc(String(e.route).replace(/[–-]/g, " → "))}</button>`;
   $("fd-body").innerHTML = h; fd.showModal();
+  if ($("fd-wx")) $("fd-wx").onclick = () => { fd.close(); window.__cvWx.open(e); };
   if (PHONES_ON && pilots.length && getCode()) phones(pilots);
   // Pilots on this flight who shared their number with CrewVault (only when both rostered on it, and you shared yours too).
   const title = $("fd-t").textContent;
