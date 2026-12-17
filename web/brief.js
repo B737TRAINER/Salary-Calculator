@@ -334,6 +334,13 @@ async function onRoute(){
   try { list = await dbAll(); } catch (e){ list = []; }
   render();
 }
+// Home: a shortcut beside Flight & Leave Swap
+function homeShortcut(){
+  const g = document.querySelector(".shortcuts"); if (!g || document.getElementById("sc-brief")) return;
+  if (g.classList.contains("sc4")){ g.classList.remove("sc4"); g.classList.add("sc5"); }
+  g.insertAdjacentHTML("beforeend", `<a class="shortcut" id="sc-brief" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span>Flight Briefing</span></a>`);
+}
+homeShortcut();
 addEventListener("hashchange", onRoute);
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onRoute); else onRoute();
 window.__brief = {render, fromPages: async docs => { cur = {id: "b" + Date.now().toString(36), created: Date.now(), docs, files: [], edits: {}, notes: "", reviewed: {}, texts: {}}; compute(); cur.dateShow = cur.r.F.date ? cur.r.F.date.show : ""; await save(); tab = "over"; render(); }};

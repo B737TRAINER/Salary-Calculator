@@ -1213,7 +1213,6 @@ input.sw:checked::after{transform:translateX(20px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nt-pr{background:rgba(255,69,58,.22);color:#ff6961}:root:not([data-theme=light]) .nt-pa{background:rgba(255,159,10,.22);color:#ffb340}:root:not([data-theme=light]) .nt-pg{background:rgba(48,209,88,.2);color:#30d158}}
 :root[data-theme=dark] .nt-pr{background:rgba(255,69,58,.22);color:#ff6961}:root[data-theme=dark] .nt-pa{background:rgba(255,159,10,.22);color:#ffb340}:root[data-theme=dark] .nt-pg{background:rgba(48,209,88,.2);color:#30d158}
 /* ---------- Flight Briefing ---------- */
-.h-brief{margin-top:12px}.h-brief .row svg{width:22px;height:22px;color:var(--accent);flex:none;margin-right:12px}
 .bf-card{padding:14px 16px;margin-bottom:12px}
 .bf-upc b{display:block;margin-bottom:4px}.bf-upc .btn-tinted{margin-top:6px}
 .bf-status{margin-top:10px}.bf-status.err{color:var(--err)}
