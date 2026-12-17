@@ -449,7 +449,11 @@ dialog.fd h2{font-size:1.2rem;text-align:left;margin-bottom:10px}
 .fd-row span{color:var(--text2)}
 .fd-row b{font-weight:500;font-variant-numeric:tabular-nums}
 dialog.fd .btn-tinted{width:100%;margin-top:14px}
-.rv-calc{width:100%;margin:2px 0 14px}
+.rv-calc{width:100%;margin:2px 0 8px}
+.rv-stmt{width:100%;margin:0 0 4px;display:flex;align-items:center;justify-content:center;gap:8px}.rv-stmt svg{width:18px;height:18px}
+.rv-stmt[hidden]{display:none}
+.rv-sfam{display:block;width:100%;background:none;border:0;color:var(--accent,#0a66d6);font:inherit;font-size:.9rem;padding:10px 0 2px;cursor:pointer}.rv-sfam[hidden]{display:none}
+.rv-smsg{margin:2px 0 12px;text-align:center}.rv-smsg:empty{display:none}
 .rv-ctl{gap:0 12px;margin:0 0 6px}
 .rv-ctl .chk{min-height:32px;font-size:.8rem;color:var(--text2)}
 .rv-ctl .chk input{width:18px;height:18px}
