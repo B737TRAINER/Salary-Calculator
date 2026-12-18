@@ -1206,7 +1206,7 @@ function monthData(Y, M){
     return {all, items, s, trg: trgOn()};
   } finally { RANGE = null; }
 }
-window.__roster = {monthData, month: () => rvMonth, isIndia, loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail, fr24};
+window.__roster = {goMonth: d => { rvMonth = new Date(d.getFullYear(), d.getMonth(), 1); if (location.hash === "#roster") view(); else location.hash = "roster"; }, monthData, month: () => rvMonth, isIndia, loadCAE, parseCAE, parse, parseCAcal, parseCA2, isCAcal, parseLoose, parseICS, parseGenericICS, parseAR, loadText, render, view, pdfLines, saved, flightDetail, fr24};
 if (location.hash === "#roster") view(); // the app opened on this tab before this file loaded // for testing
 })();
 

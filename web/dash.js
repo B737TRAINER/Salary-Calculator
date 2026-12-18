@@ -10,16 +10,26 @@ function roster(){ try { const a = JSON.parse(localStorage.getItem("srcdr-hist")
 function greet(h){ return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night"; }
 const weekOf = e => { try { return window.__glance && window.__glance.week ? window.__glance.week(e) : 0; } catch(x){ return 0; } };
 const endAt = e => e.arr ? new Date(e.arr) : e.start && e.mins ? new Date(+new Date(e.start) + e.mins * 6e4) : new Date(e.start || e.date);
+// Hours by month and by kind: flights (operating), simulator, deadhead. Each split into done and still to come.
+const isDH = e => e.kind === "flight" && /^DH/i.test(e.role || "");
+const dhMins = e => isDH(e) ? (e.mins || (e.start && e.arr ? Math.round((new Date(e.arr) - new Date(e.start)) / 6e4) : 0)) : 0;
+const KINDS = [["fl", "Flights"], ["sim", "Simulator"], ["dh", "Deadhead"]];
+let hide = (() => { try { return new Set(JSON.parse(localStorage.getItem("cv-trend-hide") || "[]")); } catch(e){ return new Set(); } })();
+const on = k => !hide.has(k);
 function months(n){
   const now = new Date(), out = [];
-  for (let i = n - 1; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1); out.push({y: d.getFullYear(), m: d.getMonth(), flown: 0, plan: 0, sectors: 0, sim: 0}); }
+  for (let i = n - 1; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({y: d.getFullYear(), m: d.getMonth(), done: {fl: 0, sim: 0, dh: 0}, todo: {fl: 0, sim: 0, dh: 0}, sectors: 0, dhSectors: 0}); }
   const idx = new Map(out.map((o, i) => [o.y * 12 + o.m, i]));
   for (const e of saved()){
-    const v = weekOf(e); if (!v) continue;
+    const k = isDH(e) ? "dh" : e.kind === "flight" ? "fl" : "sim";
+    const v = k === "dh" ? dhMins(e) : weekOf(e); if (!v) continue;
     const s = new Date(e.start || e.date), i = idx.get(s.getFullYear() * 12 + s.getMonth()); if (i == null) continue;
-    (endAt(e) <= now ? (out[i].flown += v) : (out[i].plan += v));
-    if (e.kind === "flight") out[i].sectors++; else out[i].sim += v;
+    const o = out[i]; (endAt(e) <= now ? o.done : o.todo)[k] += v;
+    if (k === "fl") o.sectors++; else if (k === "dh") o.dhSectors++;
   }
+  for (const o of out){ const sum = t => KINDS.reduce((x, [k]) => x + (on(k) ? t[k] : 0), 0);
+    o.flown = sum(o.done); o.plan = sum(o.todo); o.all = {fl: o.done.fl + o.todo.fl, sim: o.done.sim + o.todo.sim, dh: o.done.dh + o.todo.dh}; }
   return out;
 }
 const WINGS = `<svg viewBox="0 0 48 20" aria-hidden="true" class="cv2-wings"><defs><linearGradient id="cv2g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E9D3A3"/><stop offset="1" stop-color="#B8925A"/></linearGradient></defs><path fill="url(#cv2g)" d="M24 6.5c1.6 0 2.8 1 2.8 2.4S25.6 11.4 24 11.4s-2.8-1.1-2.8-2.5S22.4 6.5 24 6.5zM20 8.2C14 6.6 7 5.4 1 5.6c3.4 1.6 7.4 3 11.8 4.1-3.2.2-6.2.1-8.8-.3 3.4 1.7 8.3 2.9 13.4 3.1 1.6.1 2.8-.3 3.4-1.1-.6-1-.9-2.1-.8-3.2zm8 0c6-1.6 13-2.8 19-2.6-3.4 1.6-7.4 3-11.8 4.1 3.2.2 6.2.1 8.8-.3-3.4 1.7-8.3 2.9-13.4 3.1-1.6.1-2.8-.3-3.4-1.1.6-1 .9-2.1.8-3.2z"/></svg>`;
@@ -119,22 +129,33 @@ function tiles(){
 function trend(){
   const v = $("v-home"); if (!v) return;
   let c = $("cv2-trend");
-  const ms = months(range), any = ms.some(o => o.flown || o.plan);
+  const ms = months(range), any = ms.some(o => KINDS.some(([k]) => o.all[k]));
   if (!any){ if (c) c.hidden = true; return; }
   if (!c){ c = document.createElement("div"); c.id = "cv2-trend"; c.className = "card cv2-trend"; const t = $("cv2-tiles"); t ? t.after(c) : v.append(c); }
   c.hidden = false;
   const cur = ms[ms.length - 1]; if (sel == null || sel >= ms.length) sel = ms.length - 1;
-  const s = ms[sel], max = Math.max(60, ...ms.map(o => o.flown + o.plan));
-  const label = `${MON[s.m]} ${s.y}`, tot = s.flown + s.plan;
-  const prev = ms[sel - 1], diff = prev && (prev.flown + prev.plan) ? Math.round((tot - prev.flown - prev.plan) / (prev.flown + prev.plan) * 100) : null;
-  c.innerHTML = `<div class="cv2-th"><div><div class="k">Total hours · ${label}</div><div class="v num">${hm(tot)}</div>
-    <div class="d">${s.sectors} sector${s.sectors === 1 ? "" : "s"}${s.sim ? ` · sim ${hm(s.sim)}` : ""}${s.plan ? ` · ${hm(s.flown)} flown · ${hm(s.plan)} to fly` : ""}${diff != null ? ` · ${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs ${MON[prev.m]}` : ""}</div></div>
-    <div class="cv2-seg" role="group" aria-label="Period"><button type="button" data-r="6" aria-pressed="${range === 6}">6M</button><button type="button" data-r="12" aria-pressed="${range === 12}">1Y</button></div></div>
-   <div class="cv2-chart" role="img" aria-label="${esc(ms.map(o => `${MON[o.m]} ${hm(o.flown + o.plan)}`).join(", "))}">${ms.map((o, i) => {
-     const hf = o.flown / max * 100, hp = o.plan / max * 100;
-     return `<button type="button" class="cv2-b${o === cur ? " now" : ""}${i === sel ? " sel" : ""}" data-i="${i}" aria-label="${MON[o.m]} ${o.y}: ${hm(o.flown + o.plan)}">${o.plan ? `<i class="r" style="height:${hp}%"></i>` : ""}<i class="f" style="height:${hf}%"></i><span>${range === 12 ? MON[o.m][0] : MON[o.m]}</span></button>`; }).join("")}</div>
-   <div class="cv2-key"><span><i></i>Flown</span><span><i class="r"></i>Rostered</span><span><i class="p"></i>Earlier months</span></div>
-   <p class="foot" style="margin:8px 0 0">Total hours as pay counts them: flights plus simulator time, from your saved roster. Deadhead and briefings left out.</p>`;
+  const s = ms[sel], tot = o => o.flown + o.plan, max = Math.max(60, ...ms.map(tot));
+  const prev = ms[sel - 1], diff = prev && tot(prev) ? Math.round((tot(s) - tot(prev)) / tot(prev) * 100) : null;
+  // Average of the months before this one that have hours (the current month is still running)
+  const past = ms.filter(o => o !== cur && tot(o) > 0), avg = past.length ? past.reduce((x, o) => x + tot(o), 0) / past.length : 0;
+  const what = KINDS.filter(([k]) => on(k)).map(([k, n]) => k === "dh" ? "deadhead (SOD)" : n.toLowerCase());
+  // Original colours: navy for this month's hours done, striped for still to come, beige for earlier months;
+  // deadhead (SOD) in light royal blue on top of the hours done.
+  const bar = (o, i) => {
+    const h = m => `height:${m / max * 100}%`;
+    const dh = on("dh") ? o.done.dh : 0, main = o.flown - dh;
+    const fut = o.plan ? `<i class="r" style="${h(o.plan)}"></i>` : "";
+    return `<button type="button" class="cv2-b${o === cur ? " now" : ""}${i === sel ? " sel" : ""}" data-i="${i}" aria-label="${MON[o.m]} ${o.y}: ${hm(tot(o))}">${fut}${dh ? `<i class="dh" style="${h(dh)}"></i>` : ""}${main > 0 || !(fut || dh) ? `<i class="f" style="${h(Math.max(0, main))}"></i>` : ""}<span>${range === 12 ? MON[o.m][0] : MON[o.m]}</span></button>`; };
+  const cell = (k, n) => `<button type="button" class="cv2-k${on(k) ? "" : " off"}" data-k="${k}" aria-pressed="${on(k)}"><i class="k-${k}"></i><span>${n}</span><b class="num">${hm(s.all[k])}</b></button>`;
+  c.innerHTML = `<div class="cv2-th"><div><div class="k">Total hours · ${MON[s.m]} ${s.y}</div><div class="v num">${hm(tot(s))}</div>
+    <div class="d">${s.sectors} sector${s.sectors === 1 ? "" : "s"}${s.dhSectors ? ` + ${s.dhSectors} deadhead` : ""}${s.plan ? ` · ${hm(s.flown)} done · ${hm(s.plan)} to come` : ""}${diff != null ? ` · ${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs ${MON[prev.m]}` : ""}</div></div>
+    <div class="cv2-seg" role="group" aria-label="Period"><button type="button" data-r="3" aria-pressed="${range === 3}">3M</button><button type="button" data-r="6" aria-pressed="${range === 6}">6M</button><button type="button" data-r="12" aria-pressed="${range === 12}">1Y</button></div></div>
+   <div class="cv2-chart" role="img" aria-label="${esc(ms.map(o => `${MON[o.m]} ${hm(tot(o))}`).join(", "))}">${avg ? `<div class="cv2-avg" style="bottom:${(22 + avg / max * 110).toFixed(1)}px"><span>avg ${hm(avg)}</span></div>` : ""}${ms.map(bar).join("")}</div>
+   <div class="cv2-kinds" role="group" aria-label="Show or hide">${KINDS.map(([k, n]) => cell(k, n)).join("")}</div>
+   <div class="cv2-key"><span><i></i>Flown</span><span><i class="r"></i>Rostered</span><span><i class="p"></i>Earlier months</span><span><i class="dh"></i>Deadhead (SOD)</span></div>
+   <p class="foot cv2-tip">Tap a month for its hours · tap a type to leave it out</p>
+   <div class="cv2-ta"><a href="#roster" id="cv2-open">Open ${MON[s.m]} in Roster</a></div>
+   <p class="foot" style="margin:8px 0 0">Total hours from your saved roster: ${esc(what.join(", ") || "nothing selected")}. Briefings left out.</p>`;
 }
 
 // ---------- Flight tab: the next operating flight ----------
@@ -168,7 +189,10 @@ function vault(){
 }
 document.addEventListener("click", e => {
   const r = e.target.closest(".cv2-seg button"); if (r){ range = +r.dataset.r; sel = null; trend(); return; }
-  const b = e.target.closest(".cv2-b"); if (b){ sel = +b.dataset.i; trend(); }
+  const b = e.target.closest(".cv2-b"); if (b && b.closest("#cv2-trend")){ sel = +b.dataset.i; trend(); return; }
+  const k = e.target.closest(".cv2-k"); if (k){ const x = k.dataset.k; hide.has(x) ? hide.delete(x) : hide.add(x);
+    if (hide.size === KINDS.length) hide.delete(x); try { localStorage.setItem("cv-trend-hide", JSON.stringify([...hide])); } catch(err){} trend(); return; }
+  const o = e.target.closest("#cv2-open"); if (o){ const m = months(range)[sel == null ? range - 1 : sel]; if (m && window.__roster && window.__roster.goMonth){ e.preventDefault(); window.__roster.goMonth(new Date(m.y, m.m, 1)); } return; }
 });
 // Roster tab: the month calendar, for the month the Roster page shows
 function rosterCal(){
