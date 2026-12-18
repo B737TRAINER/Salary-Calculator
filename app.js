@@ -507,8 +507,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 74; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v70"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 75; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v71"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
@@ -560,7 +560,7 @@ if ("serviceWorker" in navigator){
 } else $("ver-state").textContent = "Updates aren't available in this browser.";
 // Opening the app online already loads the newest files, so an update is usually in place before the check above runs.
 // Tell the pilot once, the first time a new version opens. (A first install is not an update: nothing is shown.)
-const WHATS_NEW = "Total hours chart on Home: deadhead (SOD) hours now count, in light blue. Choose 3M, 6M or 1Y, tap a month for its hours, or tap Flights, Simulator or Deadhead to leave it out.";  // one short line about this release, or "" for none
+const WHATS_NEW = "FDTL for the next flight duty on Home: that duty's flight duty period, flight time and landings against the limits, and your 7 and 28 day totals.";  // one short line about this release, or "" for none
 // This release's news: none (the Auto Roster Sync news was shown with Beta v57).
 const NEWS = null;
 let justUpdated = false;
