@@ -626,13 +626,23 @@ function render(){
   $("lb-tiles").innerHTML = [["Block hours, last 12 months", hm(S(last, "m")), "big"], ["Sectors", String(last.length)], ["Night", hm(S(last, "n"))],
     ["PIC", hm(S(last, "pic"))], ["Instructional", S(last, "ins") ? hm(S(last, "ins")) : ""]].filter(t => t[1]).concat(toDate(d, fl, S))
     .map(([k, v, c]) => `<div${c ? ` class="${c}"` : ""}><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+  // Three headline figures and the latest flights, each with a date block (CrewVault 2.0 look)
+  const TD = toDate(d, fl, S)[0], past = fl.filter(f => f.d <= ymdNow());
+  let top3 = $("lb-stat3"); if (!top3){ top3 = document.createElement("div"); top3.id = "lb-stat3"; top3.className = "lb-stat3"; body.prepend(top3); }
+  top3.innerHTML = [["i-fly", TD[0].replace(", all saved", ""), TD[1]], ["i-list", "Sectors", String(fl.length)], ["i-moon", "Night", hm(S(fl, "n"))]]
+    .map(([ic, k, v]) => `<div><svg aria-hidden="true"><use href="#${ic}"/></svg><span>${esc(k)}</span><b class="num">${esc(v)}</b></div>`).join("");
+  const recent = past.slice(-6).reverse();
+  const recentHTML = recent.length ? `<h2 class="group-h lb-hh">Flight history<small>Latest ${recent.length}</small></h2><div class="list lb-recent">` + recent.map(f => {
+    const dt = new Date(f.d + "T00:00:00");
+    return `<button type="button" class="row link lb-fr" data-k="${esc(sKey(f))}"><span class="lb-db"><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></span>` +
+      `<span class="row-main"><span><b>${esc(f.no || "")}</b> ${esc(f.f)} → ${esc(f.to)}</span><small>${esc([({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","B738":"B737-800","73H":"B737-800","32N":"A320neo","A20N":"A320neo"})[String(f.t || "").toUpperCase()] || f.t, f.r].filter(Boolean).join(" · ") || (f.src === "roster" ? "From roster" : "Logbook"))}</small><small>Block ${hm(f.m)}${f.n ? ` · Night ${hm(f.n)}` : ""}</small></span><span class="chev" aria-hidden="true"></span></button>`; }).join("") + `</div><h2 class="group-h">All flights by month</h2>` : "";
   // Bars: the last twelve calendar months.
   const twelve = Array.from({length: 12}, (_, i) => { const t = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; });
   const tot = k => S(months.get(k) || [], "m"), max = Math.max(60, ...twelve.map(tot));
   $("lb-bars").innerHTML = twelve.map(k => { const v = tot(k); return `<div class="c${v ? "" : " none"}"><div class="b" style="height:${Math.max(2, v / max * 100)}%"></div><span class="m">${MON[+k.slice(5) - 1][0]}</span></div>`; }).join("");
   $("lb-bars").setAttribute("aria-label", "Block hours by month: " + twelve.map(k => `${mLabel(k)} ${hm(tot(k))}`).join(", "));
   let yr = "";
-  $("lb-list").innerHTML = keys.map(k => {
+  $("lb-list").innerHTML = recentHTML + keys.map(k => {
     const head = k.slice(0, 4) !== yr ? `${yr ? "</div>" : ""}<h2 class="group-h">${(yr = k.slice(0, 4))}</h2><div class="list">` : "";
     const l = months.get(k), parts = [["Night", S(l, "n")], ["PIC", S(l, "pic")], ["Co-pilot", S(l, "sic")], ["P1 U/S", S(l, "p1")], ["Instructional", S(l, "ins")], ["Instrument", S(l, "ifa")]].filter(p => p[1]);
     return head + `<details class="lb-m" data-m="${k}"><summary class="row"><span class="row-main"><span>${mLabel(k)}</span><small>${l.length} ${l.length === 1 ? "sector" : "sectors"}${parts.length ? " · " + parts.map(p => `${p[0]} ${hm(p[1])}`).join(" · ") : ""}</small></span><b class="num">${hm(S(l, "m"))}</b></summary>
@@ -899,7 +909,7 @@ function priorSave(){
 function start(){
   const inp = $("lb-file");
   if (inp) inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; if (f) onFile(f); inp.value = ""; });
-  $("lb-list").addEventListener("click", e => { const r = e.target.closest("tr[data-k]"); if (r) openEdit(r.dataset.k); });
+  $("lb-list").addEventListener("click", e => { const r = e.target.closest("[data-k]"); if (r) openEdit(r.dataset.k); });
   $("lb-ed-f").addEventListener("submit", e => { e.preventDefault(); saveEdit(); });
   $("lb-ed-x").addEventListener("click", () => $("lb-ed").close());
   $("lb-ed-undo").addEventListener("click", () => { const E = edits(); if (CUR) delete E[sKey(CUR)]; try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}

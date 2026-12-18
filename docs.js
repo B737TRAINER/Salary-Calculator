@@ -45,6 +45,17 @@ function left(d){
   if (d < 730) return `${Math.round(d / 30.4)} months left`;
   return `${Math.floor(d / 365.25)} years left`;
 }
+// Icons for the Vault rows, in CrewVault's line style
+const G = p => `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+const DICON = {
+  licence: G('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3"/>'),
+  medical: G('<path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v4M10 12.5h4"/>'),
+  rating: G('<path d="M12 3.5 3.5 8 12 12.5 20.5 8zM3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16"/>'),
+  check: G('<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.5 2.5 5-5.3"/>'),
+  training: G('<path d="M12 4 2 9l10 5 10-5-10-5zM6 11.2V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.8"/>'),
+  travel: G('<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10.5" r="3.3"/><path d="M8.7 10.5h6.6M12 7.2c-1.2 1.6-1.2 5 0 6.6M12 7.2c1.2 1.6 1.2 5 0 6.6M9 17h6"/>'),
+  other: G('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>')
+};
 const BADGE = {exp: "Expired", due: "Due soon", ok: "Valid", none: ""};
 const sortKey = o => o.expires || "9999";
 
@@ -62,9 +73,11 @@ function render(){
     return `<h2 class="group-h">${esc(name)}</h2><div class="list">` + g.map(o => {
       const s = status(o, now);
       const sub = o.expires ? `${s.days < 0 ? "Expired" : "Expires"} ${nice(o.expires)}` : "No expiry";
-      return `<button type="button" class="row link dc-row" data-doc="${esc(o.id)}"><span class="dc-dot dc-${s.k}" aria-hidden="true"></span>` +
-        `<span class="row-main"><span>${esc(o.name)}</span><small>${esc(sub)}</small></span>` +
-        (o.expires ? `<span class="dc-cap dc-${s.k}">${esc(s.k === "exp" ? "Expired" : s.txt.replace(" left", ""))}</span>` : "") +
+      const sub2 = o.expires ? `${s.days < 0 ? "Expired" : "Valid till"} ${nice(o.expires)}` : "No expiry";
+      const cap = s.k === "ok" ? "Valid" : s.k === "exp" ? "Expired" : s.k === "due" ? s.txt.replace(" left", " left") : "";
+      return `<button type="button" class="row link dc-row" data-doc="${esc(o.id)}"><span class="dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${DICON[TNAME[o.type] ? o.type : "other"] || DICON.other}</svg></span>` +
+        `<span class="row-main"><span>${esc(o.name)}</span><small>${esc(sub2)}${s.k !== "none" && s.k !== "exp" ? " · " + esc(s.txt) : ""}</small></span>` +
+        (cap ? `<span class="dc-cap dc-${s.k}">${s.k === "ok" ? "✓ " : s.k === "exp" ? "! " : ""}${esc(cap)}</span>` : "") +
         `<span class="chev" aria-hidden="true"></span></button>`; }).join("") + `</div>`;
   }).join("");
   home();

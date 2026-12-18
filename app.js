@@ -82,7 +82,7 @@ function dialog({title, text = "", input = null, placeholder = "", buttons}){
 }
 
 // ---------- Navigation ----------
-const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","docs","settings"];
+const VIEWS = ["home","calc","breakdown","roster","friends","history","fdtl","logbook","docs","settings","flight"];
 const ALIAS = {compare: "history", planner: "history", saved: "history"}; // earlier addresses (the Planner is now under History)
 function route(){
   let v = location.hash.slice(1);
@@ -93,7 +93,7 @@ function route(){
   for (const s of qa(".view")) s.classList.toggle("on", s.dataset.view === v);
   for (const a of qa("[data-nav]")) a.dataset.nav.split(" ").includes(v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (v === "calc" || v === "breakdown") for (const a of qa('[data-nav="calc breakdown"]')) a.href = "#" + v; // the Salary tab opens the side used last
-  document.title = v === "home" ? "CrewVault" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",docs:"docs",settings:"set"}[v]}`).textContent + " · CrewVault";
+  document.title = v === "home" ? "CrewVault" : $(`t-${{calc:"calc",breakdown:"bd",roster:"rost",friends:"friends",history:"hist",fdtl:"fdtl",logbook:"logbook",docs:"docs",settings:"set",flight:"flight"}[v]}`).textContent + " · CrewVault";
   window.scrollTo(0, 0); render(); if (v === "roster") window.__roster?.view();
 }
 addEventListener("hashchange", route);
@@ -507,8 +507,8 @@ $("p-target").value = store.raw("aix-target") || "";
 renderRanks(); loadInputs(); route();
 // ---------- App version and updates ----------
 // A new version is downloaded in the background; it is used once the pilot taps Update.
-const APP_VERSION = 71; // keep the same as the version in sw.js; used only to spot updates
-const VERSION_NAME = "Beta v67"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
+const APP_VERSION = 72; // keep the same as the version in sw.js; used only to spot updates
+const VERSION_NAME = "Beta v68"; // the name pilots see: keep NAME in sw.js the same. Raise it with every release (Beta v32, v33…), together with APP_VERSION.
 window.APP_VERSION_NUM = APP_VERSION; // for error reports
 let swReg = null, waitingSW = null, newVer = null, wantReload = false, updHidden = false;
 // The page and the code must be the same version. If this phone has an older copy of the page
@@ -560,7 +560,7 @@ if ("serviceWorker" in navigator){
 } else $("ver-state").textContent = "Updates aren't available in this browser.";
 // Opening the app online already loads the newest files, so an update is usually in place before the check above runs.
 // Tell the pilot once, the first time a new version opens. (A first install is not an update: nothing is shown.)
-const WHATS_NEW = "NOTAMs button on each flight card: the NOTAMs that matter for your departure, destination and alternate. Coming soon while it is being set up.";  // one short line about this release, or "" for none
+const WHATS_NEW = "A new look: a Home page with your next duty, total and duty hours, a Flight tab with FDTL and your logbook, and the Vault for your documents. Duty hours now count standby, and simulator report and post-duty times.";  // one short line about this release, or "" for none
 // This release's news: none (the Auto Roster Sync news was shown with Beta v57).
 const NEWS = null;
 let justUpdated = false;

@@ -67,6 +67,7 @@ function lightsSVG(){
     pts.map((x, i) => `<g class="fx-bulb" style="color:${cols[i % cols.length]}"><rect x="${x - .5}" y="7" width="1" height="2.2" fill="#556b55"/><ellipse cx="${x}" cy="12.5" rx="1.25" ry="3.2" fill="currentColor"/></g>`).join("") + `</svg>`;
 }
 function decorate(){
+  return; // New look (test app): only the snowfall stays; no lights, flying aircraft or Christmas tree
   for (const card of document.querySelectorAll("#v-home .hero-card")){
     if (card.querySelector(".fx-lights")) continue;
     const sky = document.createElement("div"); sky.className = "fx-sky fx-el";
@@ -77,7 +78,7 @@ function decorate(){
     card.classList.add("fx-tilt");
   }
   const tag = document.querySelector("#v-home .tagline");
-  if (tag && !document.querySelector(".fx-greet")){ const g = document.createElement("div"); g.className = "fx-greet fx-el"; g.innerHTML = STAR + `<span>${greeting()} from CrewVault</span>`; tag.after(g); }
+  // The "Season's greetings from CrewVault" line under the header is no longer shown (test app).
   const h1 = document.getElementById("t-home");
   if (h1 && !h1.querySelector(".fx-holly")) h1.insertAdjacentHTML("beforeend", HOLLY);
 }
@@ -123,7 +124,7 @@ let on = false;
 function apply(){
   const want = active();
   if (want && !on){ on = true; H.classList.add("festive"); decorate(); startSnow(); addEventListener("scroll", tilt, {passive: true});
-    fly(); }
+ }
   else if (!want && on){ on = false; H.classList.remove("festive"); undecorate(); if (snow) snow.stop(); removeEventListener("scroll", tilt); land(); }
 }
 function start(){
