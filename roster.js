@@ -332,7 +332,7 @@ function parseCAE(d){
       ev.push(f); continue; }
     if (!type && /CHECK/.test(all)) continue;
     const offWord = /^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE|PRIV)\b|LEAVE/.test(type) ? "Leave" : /SBY|STBY|STANDBY|RESERVE|^RES$|^RSV/.test(type) ? "Standby" : /OFF\b|^OFF|^DO$|W-?OFF/.test(type) ? "Off" : null;
-    if (offWord){ const o = Object.assign(offItem(offWord, /^W-?OFF$|^OFF$/.test(type) ? "" : a.type), {date: day, start: day, stn: a.from || "", mins, time});
+    if (offWord){ const o = Object.assign(offItem(offWord, /^W-?OFF$|^OFF$/.test(type) ? "" : a.type), {date: day, start: Ls ? new Date(Ls.y, Ls.mo, Ls.d, Ls.h, Ls.mi) : s, stn: a.from || "", mins, time}); // starts at its own time (a standby from 18:45), not at midnight
       for (const x of offDays(o, Ls ? Ls.h * 60 + Ls.mi : 0, mins, day)) ev.push(x); continue; }
     if (/HOTEL|HTL|LAYOVER/.test(all)){ ev.push({kind: "hotel", name: "Hotel", stn: a.from || a.to || "", mins: 0, cat: "lay", date: day, time, codes: [], instr: false, role: "", route: ""}); continue; }
     if (/REPORT|RELEASE|CHECK|^REST$/.test(type) || /^(CHECK|REST)\b/.test(String(a.act || "").toUpperCase())) continue; // check-in, release and rest periods aren't items
@@ -968,7 +968,8 @@ function saved(){
   let a = []; try { a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch(e){}
   a = a.map(o => Object.assign(o, {date: new Date(o.date), start: o.start ? new Date(o.start) : undefined, arr: o.arr ? new Date(o.arr) : undefined, dep: o.dep ? new Date(o.dep) : undefined, rep: o.rep ? new Date(o.rep) : undefined, rel: o.rel ? new Date(o.rel) : undefined}));
   // Duties saved by an earlier reader of the month calendar PDF had no start: take it from their time ("23:00–03:00 +1")
-  for (const o of a) if (!o.start && (o.kind === "ground" || (o.kind === "off" && o.mins > 0)) && /^\d{1,2}:\d{2}/.test(o.time || "")){ const [h, m] = o.time.split(/[:–-]/).map(Number); o.start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), h, m); }
+  // and standbys saved by an earlier Crew Access reader started at midnight instead of their own time
+  for (const o of a) if ((!o.start || (o.kind === "off" && !o.start.getHours() && !o.start.getMinutes() && !/^00:00/.test(o.time || ""))) && (o.kind === "ground" || (o.kind === "off" && o.mins > 0)) && /^\d{1,2}:\d{2}/.test(o.time || "")){ const [h, m] = o.time.split(/[:–-]/).map(Number); o.start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), h, m); }
   return a.length ? rules(a) : a; // ticks and fixed block as on the import screen
 }
 let rvAll = [];
