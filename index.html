@@ -26,7 +26,7 @@
  <div class="sb-title">CrewVault</div>
  <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
- <a href="#flight" data-nav="flight fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg>Flight</a>
+ <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg>Flight</a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg>Salary</a>
  <a href="#docs" data-nav="docs"><svg aria-hidden="true"><use href="#i-vault"/></svg>Vault</a>
  <a href="#friends" data-nav="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg>Friends</a>
@@ -69,6 +69,7 @@
  <div class="shortcuts sc4">
   <button type="button" class="shortcut" data-open-import><svg aria-hidden="true"><use href="#i-import"/></svg><span>Import Roster</span></button>
   <a class="shortcut" href="#friends"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></a>
+  <a class="shortcut" id="sc-brief" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span>Flight Briefing</span></a>
   <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
  </div>
 
@@ -83,14 +84,31 @@
  </div>
 </section>
 
-<!-- FLIGHT: next flight, FDTL, logbook -->
+<!-- FLIGHT: next flight, briefing, FDTL, logbook -->
 <section class="view" id="v-flight" data-view="flight" aria-labelledby="t-flight">
  <header class="lt-head"><h1 id="t-flight">Flight</h1></header>
  <div id="fl-next"></div>
  <div class="list fl-hub">
+  <a class="row link" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span class="row-main"><span>Flight Briefing</span><small>Upload the flight plan: fuel, weather, NOTAMs, threats</small></span><span class="chev" aria-hidden="true"></span></a>
   <a class="row link" href="#fdtl"><svg aria-hidden="true"><use href="#i-fdtl"/></svg><span class="row-main"><span>FDTL</span><small>Duty and flight time against the limits</small></span><span class="chev" aria-hidden="true"></span></a>
   <a class="row link" href="#logbook"><svg aria-hidden="true"><use href="#i-logbook"/></svg><span class="row-main"><span>Logbook</span><small>Every flight, hours by month, PDF logbook</small></span><span class="chev" aria-hidden="true"></span></a>
  </div>
+</section>
+
+<!-- FLIGHT BRIEFING -->
+<section class="view" id="v-brief" data-view="brief" aria-labelledby="t-brief">
+ <header class="lt-head"><h1 id="t-brief">Flight Briefing</h1></header>
+ <div id="bf-up">
+  <p class="lead">Upload your flight package and get a quick briefing: fuel, weights, the most fuel you can carry, maximum shear, weather and NOTAMs at your times, MEL/CDL items and threats. Each fact links to the page of the PDF it came from.</p>
+  <div class="card bf-card bf-upc">
+   <b>Choose the flight plan PDF</b>
+   <p class="foot">OFP, release, weather and NOTAM pages, in one PDF or several. It is read on this phone: the PDF is not uploaded.</p>
+   <button type="button" class="btn-tinted" id="bf-btn">Choose PDF</button>
+   <input type="file" id="bf-file" accept="application/pdf,.pdf" multiple hidden>
+   <p class="foot bf-status" id="bf-status" role="status" hidden></p>
+  </div>
+ </div>
+ <div id="bf-body"></div>
 </section>
 
 <!-- CALCULATOR -->
@@ -535,7 +553,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Beta v68</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Beta v69</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -574,7 +592,7 @@
 <nav class="tabbar" aria-label="Sections">
  <a href="#home" data-nav="home friends history"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
- <a href="#flight" data-nav="flight fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg><span>Flight</span></a>
+ <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg><span>Flight</span></a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Salary</span></a>
  <a href="#docs" data-nav="docs"><svg aria-hidden="true"><use href="#i-vault"/></svg><span>Vault</span></a>
 </nav>
@@ -682,6 +700,7 @@
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
  <symbol id="i-friends" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><circle cx="17" cy="9.2" r="2.6"/><path d="M16.6 14.5c2.4.1 4.1 1.8 4.6 4.7"/></g></symbol>
  <symbol id="i-padd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20.5c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M19 7.5v6M16 10.5h6"/></g></symbol>
+ <symbol id="i-brief" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M12 9.5v7M9 12.6l3-1.1 3 1.1M10.6 16.5l1.4-.6 1.4.6"/></g></symbol><symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.6 16c.5-1.5 1.6-2.2 2.9-2.2s2.4.7 2.9 2.2M14 10h4M14 13.5h3"/></g></symbol>
  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5V13z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
  <symbol id="i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="6" width="17" height="13.5" rx="2.5"/><path d="M7 6V4.5h10V6M3.5 10.5h17M10 14h4"/></g></symbol>
  <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.6 16c.5-1.5 1.6-2.2 2.9-2.2s2.4.7 2.9 2.2M14 10h4M14 13.5h3"/></g></symbol>
@@ -719,6 +738,8 @@
 <script src="swap.js"></script>
 <script src="weather.js"></script>
 <script src="notam.js"></script>
+<script src="briefparse.js"></script>
+<script src="brief.js"></script>
 <script src="dash.js"></script>
 </body>
 </html>

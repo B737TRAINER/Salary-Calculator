@@ -600,4 +600,5 @@ function make(mode){
 function start(){ loadIcon(); const b = $("rv-stmt"), f = $("rv-sfam"); if (b) b.addEventListener("click", () => make()); if (f) f.addEventListener("click", () => make("family")); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 window.__statement = {work, build, make};
+window.__pdfw = {PDF, C, ascii, tw, saveFile}; // the PDF writer, for the Flight Briefing export (brief.js)
 })();

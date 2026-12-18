@@ -26,14 +26,16 @@ const WINGS = `<svg viewBox="0 0 48 20" aria-hidden="true" class="cv2-wings"><de
 // Initials in the round badge: the pilot's own choice (up to 4 letters) or the first letter of up to three names
 const ownInit = () => (localStorage.getItem("cv-initials") || "").replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase();
 const initials = n => ownInit() || n.replace(/^(Capt\.?|Captain|F\/?O|SFO|First Officer|Mr\.?|Ms\.?|Mrs\.?)\s+/i, "").split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 3).map(w => w[0].toUpperCase()).join("") || "CV";
+// The pilot's own name: the one saved in this app (family, swap or Settings), else the CrewVault account name. No made-up default.
+const myName = () => { let n = ""; try { n = (localStorage.getItem("cv-name") || "").trim(); if (!n){ const s = JSON.parse(localStorage.getItem("cv-acct") || "{}"); n = String((s && s.pname) || "").trim(); } } catch(e){} return n; };
 function top(){
   const v = $("v-home"); if (!v) return;
   v.classList.add("cv2");
   let t = v.querySelector(".cv2-top");
   if (!t){ t = document.createElement("div"); t.className = "cv2-top"; v.prepend(t); }
-  const now = new Date(), name = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe";
+  const now = new Date(), name = myName();
   t.innerHTML = `<div class="cv2-bar"><img src="cv-logo.png" alt="" class="cv2-logo"><b>CrewVault</b><span class="sp"></span><a href="#settings" aria-label="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></a></div>
-   <div class="cv2-who"><div><div class="cv2-hi">${greet(now.getHours())},</div><div class="cv2-name">${esc(name)}</div></div><a class="cv2-av" href="#settings" aria-label="Profile and settings">${esc(initials(name))}</a></div>`;
+   <div class="cv2-who"><div><div class="cv2-hi">${greet(now.getHours())}${name ? "," : ""}</div>${name ? `<div class="cv2-name">${esc(name)}</div>` : `<a class="cv2-name cv2-addname" href="#settings">Add your name</a>`}</div><a class="cv2-av" href="#settings" aria-label="Profile and settings">${esc(initials(name))}</a></div>`;
 }
 // ---------- Next duty, in the style of a boarding pass ----------
 const AC = c => ({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","73H":"B737-800","B738":"B737-800","32N":"A320neo","A20N":"A320neo","32Q":"A321neo","A21N":"A321neo"})[String(c || "").toUpperCase()] || (c || "");
@@ -241,14 +243,18 @@ function settingsUI(){
   let pc = $("st-prof"); const head = v.querySelector(":scope > .lt-head");
   if (!pc && head){ pc = document.createElement("button"); pc.type = "button"; pc.id = "st-prof"; pc.className = "card st-prof"; head.after(pc);
     pc.onclick = () => { const d = [...v.querySelectorAll(":scope > details.pf-box")].find(x => /airline/i.test(x.textContent)); if (d){ d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); } }; }
-  if (pc){ const name = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe";
-    pc.innerHTML = `<span class="cv2-av st-av">${esc(initials(name))}</span><span class="st-pm"><b>${esc(name)}</b><small>${esc(($("pf-now") || {}).textContent || "")}</small></span><span class="chev" aria-hidden="true"></span>`; }
+  if (pc){ const name = myName();
+    pc.innerHTML = `<span class="cv2-av st-av">${esc(initials(name))}</span><span class="st-pm"><b>${esc(name || "Your name")}</b><small>${esc(($("pf-now") || {}).textContent || "")}</small></span><span class="chev" aria-hidden="true"></span>`; }
   // Initials shown on Home, up to 4 letters
-  if (pc && !$("st-init")){ pc.insertAdjacentHTML("afterend", `<div class="list fields st-init"><div class="field"><label for="st-init">Initials on Home</label><div class="ctl"><input id="st-init" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${esc(initials((localStorage.getItem("cv-name") || "").trim() || "Capt John Doe"))}"></div></div></div><p class="foot">Up to 4 letters. Leave it empty to use the first letter of each name.</p>`);
+  if (pc && !$("st-init")){ pc.insertAdjacentHTML("afterend", `<div class="list fields st-init"><div class="field"><label for="st-name">Your name</label><div class="ctl"><input id="st-name" maxlength="40" autocomplete="name" placeholder="As crew will see it"></div></div><div class="field"><label for="st-init">Initials on Home</label><div class="ctl"><input id="st-init" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${esc(initials(myName()))}"></div></div></div><p class="foot">Up to 4 letters. Leave it empty to use the first letter of each name.</p>`);
+    const nm = $("st-name"); nm.value = myName();
+    nm.addEventListener("change", () => { const v = nm.value.replace(/\s+/g, " ").trim().slice(0, 40); nm.value = v;
+      try { v ? localStorage.setItem("cv-name", v) : localStorage.removeItem("cv-name"); } catch(e){}
+      const av = pc.querySelector(".st-av"); if (av) av.textContent = initials(v); const b = pc.querySelector(".st-pm b"); if (b) b.textContent = v || "Your name"; top(); });
     const inp = $("st-init"); inp.value = ownInit();
     inp.addEventListener("input", () => { const v = inp.value.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(); if (inp.value !== v) inp.value = v;
       try { v ? localStorage.setItem("cv-initials", v) : localStorage.removeItem("cv-initials"); } catch(e){}
-      const n = (localStorage.getItem("cv-name") || "").trim() || "Capt John Doe"; const av = pc.querySelector(".st-av"); if (av) av.textContent = initials(n); top(); }); }
+      const n = myName(); const av = pc.querySelector(".st-av"); if (av) av.textContent = initials(n); top(); }); }
   // Section titles
   const acct = $("set-acct"); if (acct && !$("st-h-acct")) acct.insertAdjacentHTML("beforebegin", '<h2 class="group-h" id="st-h-acct">Account</h2>');
   const air = [...v.querySelectorAll(":scope > details.pf-box")].find(x => /airline/i.test(x.querySelector("summary").textContent));

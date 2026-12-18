@@ -106,21 +106,21 @@ function words(c){
   if (!c.cavok && c.clouds) p.push(c.clouds.length ? c.clouds.map(x => x.cover === "VV" ? (x.base != null ? `sky obscured, vertical visibility ${x.base.toLocaleString("en-US")} ft` : "sky obscured") : `${x.cover}${x.base != null ? " " + x.base.toLocaleString("en-US") + " ft" : ""}${x.cb ? " " + x.cb : ""}`).join(", ") : "no significant cloud");
   return p.join(" · ");
 }
-function readMetar(raw){
+function readMetar(raw, ref){ // ref: read the day and hour against this time (an older flight package); now when left out
   const t = raw.replace(/=$/, "").split(" "), i0 = t.findIndex(x => /^\d{6}Z$/.test(x));
   let end = t.findIndex((x, i) => i > i0 && /^(NOSIG|BECMG|TEMPO|RMK)$/.test(x)); if (end < 0) end = t.length;
   const c = cond(t.slice(i0 + 1, end)), m = (t[i0] || "").match(/^(\d{2})(\d{2})(\d{2})Z$/);
-  const now = new Date(); let at = null;
-  if (m){ at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]); if (at > Date.now() + 864e5) at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, +m[1], +m[2], +m[3]); }
+  const now = ref ? new Date(ref) : new Date(); let at = null;
+  if (m){ at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]); if (at > +now + 864e5) at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, +m[1], +m[2], +m[3]); }
   return {...c, at, trend: t.slice(end).filter(x => x !== "RMK").join(" ").split(" RMK")[0]};
 }
 // A TAF: the base conditions, then FM, BECMG, TEMPO and PROB groups, each with its times.
-function readTaf(raw){
+function readTaf(raw, at0){ // at0: read the day and hour against this time (an older flight package); now when left out
   const t = raw.replace(/=$/, "").split(" ").filter(Boolean), iss = t.findIndex(x => /^\d{6}Z$/.test(x)), vi = t.findIndex(x => /^\d{4}\/\d{4}$/.test(x));
   if (vi < 0) return null;
-  const m = (t[iss] || "").match(/^(\d{2})(\d{2})(\d{2})Z$/), now = new Date();
-  let issued = m ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]) : Date.now();
-  if (issued > Date.now() + 864e5) issued = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, +m[1], +m[2], +m[3]);
+  const m = (t[iss] || "").match(/^(\d{2})(\d{2})(\d{2})Z$/), now = at0 ? new Date(at0) : new Date();
+  let issued = m ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]) : +now;
+  if (issued > +now + 864e5) issued = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, +m[1], +m[2], +m[3]);
   const ref = new Date(issued);
   const when = (dd, hh, mi) => { let x = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), +dd, 0, 0) + (+hh) * 36e5 + (+mi || 0) * 6e4; if (x < issued - 5 * 864e5) x = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth() + 1, +dd) + (+hh) * 36e5 + (+mi || 0) * 6e4; return x; };
   const span = s => { const q = s.match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/); return q ? [when(q[1], q[2]), when(q[3], q[4])] : null; };

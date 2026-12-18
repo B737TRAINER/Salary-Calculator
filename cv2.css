@@ -259,3 +259,4 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 .ftl-tbl sup{color:var(--gold-ink);font-weight:700}
 .ftl-tbl th{text-transform:none;letter-spacing:0}.ftl-tbl tbody th{font-size:.76rem;min-width:110px}.ftl-tbl table{min-width:520px}
 .st-init{margin-top:10px}
+.cv2-addname{display:inline-block;color:inherit;text-decoration:underline;text-decoration-color:var(--gold,#C6A46A);text-underline-offset:4px;font-size:1.2rem}
