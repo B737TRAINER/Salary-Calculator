@@ -260,3 +260,28 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 .ftl-tbl th{text-transform:none;letter-spacing:0}.ftl-tbl tbody th{font-size:.76rem;min-width:110px}.ftl-tbl table{min-width:520px}
 .st-init{margin-top:10px}
 .cv2-addname{display:inline-block;color:inherit;text-decoration:underline;text-decoration-color:var(--gold,#C6A46A);text-underline-offset:4px;font-size:1.2rem}
+/* Total hours chart: original colours, deadhead (SOD) in light royal blue, average line, type boxes */
+:root{--cv-dh:#7B9BF0}
+:root[data-theme=dark]{--cv-dh:#8FAAF7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--cv-dh:#8FAAF7}}
+#cv2-trend .cv2-b i.dh{background:var(--cv-dh);border-radius:0;opacity:.55}
+#cv2-trend .cv2-b.now i.dh,#cv2-trend .cv2-b.sel i.dh{opacity:1}
+#cv2-trend .cv2-b i.r + i.dh,#cv2-trend .cv2-b i.r + i.f{border-radius:0 0 2px 2px}
+#cv2-trend .cv2-b i.dh:first-child{border-radius:5px 5px 0 0}
+.cv2-key i.dh{background:var(--cv-dh)}
+.cv2-th .cv2-seg{flex-shrink:0}
+.cv2-avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--text3);pointer-events:none;z-index:1}
+.cv2-avg span{position:absolute;left:0;top:-17px;font-size:.66rem;color:var(--text2);background:var(--card);padding:0 4px;border-radius:4px}
+.cv2-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:30px}
+.cv2-k{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;border-radius:12px;background:var(--fill);padding:9px 10px;cursor:pointer;color:var(--text);text-align:left;font:inherit}
+.cv2-k i{width:10px;height:10px;border-radius:3px;display:block}
+.cv2-k i.k-fl{background:var(--navy-800)}.cv2-k i.k-sim{background:var(--gold-soft);border:1px solid var(--gold-line)}.cv2-k i.k-dh{background:var(--cv-dh)}
+:root[data-theme=dark] .cv2-k i.k-fl{background:var(--accent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cv2-k i.k-fl{background:var(--accent)}}
+.cv2-k span{font-size:.74rem;color:var(--text2);margin-top:3px;white-space:nowrap}
+.cv2-k b{font-size:1.02rem;font-weight:700}
+.cv2-k.off{opacity:.45}.cv2-k.off b{text-decoration:line-through}
+.cv2-tip{margin:6px 0 0!important;font-size:.74rem}
+.cv2-ta{margin-top:8px}.cv2-ta a{font-size:.86rem;font-weight:600;color:var(--gold-ink,#8A6A33);text-decoration:none}
+:root[data-theme=dark] .cv2-key i:not([class]){background:var(--accent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cv2-key i:not([class]){background:var(--accent)}}
