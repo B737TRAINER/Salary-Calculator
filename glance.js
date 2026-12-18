@@ -30,7 +30,10 @@ const flyType = f => { const h = f.start.getHours(); return h >= 22 || h < 4 ? "
 // A day takes red-eye colours over any other, then early, then its own.
 const timed = e => !!e.start && ((e.kind === "flight" && !isDH(e)) || isSim(e));
 const redEye = e => timed(e) && flyType(e) === "red", early = e => timed(e) && flyType(e) === "early";
-const dutyT = e => redEye(e) ? "red" : early(e) ? "early" : "";
+// Simulator sessions take the duty colours like a flight (Day, Early, Red-eye): instructors and examiners fly mostly sims.
+// Other training (classroom, ground school) keeps the Training colour.
+const simDay = e => timed(e) && isSim(e);
+const dutyT = e => redEye(e) ? "red" : early(e) ? "early" : simDay(e) ? "day" : "";
 const TYPE_NAME = {day: "Day flight", early: "Early flight", red: "Red-eye flight", dh: "Deadhead"};
 
 function load(){ try { return (window.__roster && window.__roster.saved && window.__roster.saved()) || []; } catch(e){ return []; } }
@@ -48,7 +51,7 @@ function dayInfo(list){
     const ch = [codes(fl[0])[0]]; for (const f of fl){ const c = codes(f); if (c[0] !== ch[ch.length - 1]) ch.push(c[0]); ch.push(c[c.length - 1]); }
     o.chain = ch.filter(Boolean);
     o.plus = fl.some(f => { const a = endOf(f); return a && key(a) > key(f.start); });
-  } else if (gr.length){ o.k = "trg"; o.label = gshort(gr[0]); o.tt = gr.some(redEye) ? "red" : gr.some(early) ? "early" : ""; }
+  } else if (gr.length){ o.k = "trg"; o.label = gshort(gr[0]); o.tt = gr.some(redEye) ? "red" : gr.some(early) ? "early" : gr.some(simDay) ? "day" : ""; }
   else if (offs.length){ o.k = offWord(offs[0]); }
   return o;
 }
