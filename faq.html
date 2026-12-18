@@ -1,293 +1,57 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="cv-icon-192.png">
-<title>CrewVault FAQ</title>
-<style>
-:root{--bg:#f2f2f7;--card:#fff;--ink:#1c1c1e;--mute:#6b6b73;--acc:#0a5bd3;--soft:#e6efff;--line:#e3e3e8}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a8;--acc:#4c8dff;--soft:#132a4d;--line:#2c2c30}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
-h1{font-size:34px;margin:0 0 4px;letter-spacing:-.02em}.lede{color:var(--mute);margin:0 0 22px}
-.toc{background:var(--card);border-radius:14px;padding:8px 0;margin:0 0 26px}
-.toc a{display:flex;justify-content:space-between;padding:10px 18px;color:var(--ink);text-decoration:none;border-top:1px solid var(--line)}
-.toc a:first-child{border-top:0}.toc a span{color:var(--acc)}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:34px 6px 8px;font-weight:600}
-details{scroll-margin-top:64px;background:var(--card);border-radius:14px;margin:0 0 12px;overflow:hidden}
-summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:600;font-size:17px;display:flex;justify-content:space-between;gap:12px}
-summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--acc);font-size:22px;line-height:1}
-details[open] summary:after{content:"–"}
-.body{padding:0 18px 18px}
-ol{padding-left:22px;margin:6px 0 14px}li{margin:4px 0}
-.shots{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x mandatory}
-figure{margin:0;flex:0 0 220px;scroll-snap-align:start}
-figure img{width:220px;border-radius:18px;border:1px solid var(--line);display:block;background:#fff}
-figure.wide{flex-basis:420px}figure.wide img{width:420px;border-radius:8px}
-.vshots figure{margin:0 0 16px;max-width:420px}.vshots img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}.vshots figure.tall{max-width:300px}
-figcaption{font-size:13px;color:var(--mute);margin-top:6px}
-figcaption b{color:var(--acc)}
-.note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
-.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--soft);color:var(--acc);vertical-align:middle;margin-left:6px}
-.tag.soon{background:#fff1d6;color:#9a5b00}
-.back{position:sticky;top:0;z-index:5;display:block;padding:calc(env(safe-area-inset-top) + 12px) 18px 12px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--acc);text-decoration:none;font-weight:600;font-size:17px}
+<meta name="theme-color" content="#172B43"><title>CrewVault Guide</title><style>
+:root{--bg:#F6F4EF;--card:#fff;--ink:#172B43;--mute:#5F6B7A;--line:#E7E1D6;--navy:#172B43;--navy2:#101C2C;--gold:#C6A46A;--gold-ink:#8A6A33;--soft:#F3EBDD;--note:#FBF6EC}
+@media(prefers-color-scheme:dark){:root{--bg:#0A121D;--card:#121E2D;--ink:#EEF2F7;--mute:#9AA6B5;--line:#223246;--soft:#1B2A3C;--gold-ink:#D4B77F;--note:#172536}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.top{background:linear-gradient(180deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 18px 64px}
+.bar{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.back{color:#fff;text-decoration:none;font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px;opacity:.92}
+.brand{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:650}.brand img{width:26px;height:26px;border-radius:7px}
+.hero{max-width:860px;margin:22px auto 0}
+.hero h1{font-size:32px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+.hero p{margin:0;color:rgba(255,255,255,.78);font-size:15.5px}
+.wrap{max-width:860px;margin:-44px auto 0;padding:0 16px 60px}
+.toc{background:var(--card);border-radius:18px;padding:6px 0;box-shadow:0 6px 24px rgba(16,28,44,.08)}
+.toc h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--gold-ink);margin:12px 18px 4px}
+.toc a{display:flex;justify-content:space-between;gap:12px;padding:10px 18px;color:var(--ink);text-decoration:none;border-top:1px solid var(--line);font-size:15.5px}
+.toc h3+a{border-top:0}.toc a span{color:var(--gold)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--gold-ink);margin:34px 6px 10px;font-weight:700}
+details{scroll-margin-top:12px;background:var(--card);border-radius:18px;margin:0 0 12px;overflow:hidden;box-shadow:0 1px 3px rgba(16,28,44,.06)}
+summary{cursor:pointer;list-style:none;padding:17px 18px;font-weight:650;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";flex:none;width:9px;height:9px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg);margin:-4px 4px 0;transition:transform .2s}
+details[open] summary:after{transform:rotate(-135deg);margin-top:4px}
+.body{padding:0 18px 18px}.body>p{margin:4px 0 10px}
+h4{font-size:15px;margin:16px 0 4px}
+ol{padding-left:0;margin:6px 0 14px;list-style:none;counter-reset:s}
+ol li{counter-increment:s;position:relative;padding:5px 0 5px 36px;margin:2px 0}
+ol li:before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+@media(prefers-color-scheme:dark){ol li:before{background:var(--gold);color:#101C2C}}
+.shots{display:flex;gap:14px;overflow-x:auto;padding:8px 2px 12px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+figure{margin:0;flex:0 0 210px;scroll-snap-align:start}
+figure img{width:210px;border-radius:22px;border:1px solid var(--line);display:block;background:#fff;box-shadow:0 4px 14px rgba(16,28,44,.10)}
+.wide figure{flex-basis:380px}.wide figure img{width:380px;border-radius:10px}
+figcaption{font-size:13px;color:var(--mute);margin-top:7px;line-height:1.35}
+.note{background:var(--note);border-left:3px solid var(--gold);border-radius:10px;padding:10px 14px;font-size:14.5px;margin:10px 0 2px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;background:var(--soft);color:var(--gold-ink);vertical-align:middle;margin-left:6px;white-space:nowrap}
+.tag.soon{background:#fff1d6;color:#9a5b00}.tag.new{background:#E7EDFF;color:#3557C8}
+@media(prefers-color-scheme:dark){.tag.new{background:#1E2C52;color:#A9BCFF}.tag.soon{background:#3A2A10;color:#F3C77A}}
 .foot{color:var(--mute);font-size:13px;margin-top:30px;text-align:center}
-</style></head><body><a class="back" href="./#settings">‹ Back to CrewVault</a><div class="wrap">
-<h1>CrewVault FAQ</h1>
-<p class="lede">Every feature, step by step, with pictures. All screenshots use made-up sample data. Tap a question to open it.</p>
-
-<nav class="toc">
-<a href="#home">How do I add CrewVault to my Home Screen? <span>›</span></a>
-<a href="#ics">How do I import my roster from an .ics file? <span>›</span></a>
-<a href="#cal">How do I sync my roster from a calendar link? <span>›</span></a>
-<a href="#cae">How do I sync from Crew Access on Android? <span>›</span></a>
-<a href="#autosync">How do I use Auto Roster Sync on iPhone? <span>›</span></a>
-<a href="#contract">How do I upload my own contract and check it? <span>›</span></a>
-<a href="#history">How do I use Save and Add to History? <span>›</span></a>
-<a href="#logbook">How do I import my logbook and see past flights? <span>›</span></a>
-<a href="#pdf">How do I make a logbook PDF? <span>›</span></a>
-<a href="#docs">How do I track document expiry and get alerts? <span>›</span></a>
-<a href="#friends">How do I share with friends and family? <span>›</span></a>
-<a href="#privacy">What stays on my phone? <span>›</span></a>
-</nav>
-
-<h2>Getting started</h2>
-<details id="home" open><summary>How do I add CrewVault to my Home Screen?</summary><div class="body">
-<p>Add CrewVault to your Home Screen and it opens full screen like an app, without the browser bars.</p>
-<p><b>iPhone (Safari)</b></p>
-<ol>
-<li>Open <b>crewvault.pages.dev</b> in Safari.</li>
-<li>Tap the <b>menu button</b> (☰) at the left of the address bar.</li>
-<li>Tap <b>Share</b>.</li>
-<li>Tap <b>View More</b> if needed, then scroll down and tap <b>Add to Home Screen</b>.</li>
-<li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>. The CrewVault icon appears on your Home Screen.</li>
-</ol>
-<div class="vshots">
-<figure><img src="faq/hs1.jpg" alt=""><figcaption><b>1</b> Tap the menu button</figcaption></figure>
-<figure><img src="faq/hs2.jpg" alt=""><figcaption><b>2</b> Tap Share</figcaption></figure>
-<figure class="tall"><img src="faq/hs3.jpg" alt=""><figcaption><b>3</b> Tap Add to Home Screen</figcaption></figure>
+</style></head>
+<body>
+<div class="top"><div class="bar"><a class="back" href="./#settings">‹ Back to CrewVault</a><span class="brand"><img src="cv-logo.png" alt="">CrewVault</span></div>
+<div class="hero"><h1>CrewVault guide</h1><p>Set up CrewVault and use every feature, step by step with pictures. Tap a question to open it. All pictures use made-up sample data.</p></div></div>
+<div class="wrap">
+<nav class="toc"><h3>Getting started</h3><a href="#start">Quick start: set up CrewVault in 5 minutes<span>›</span></a><a href="#home">How do I add CrewVault to my Home Screen?<span>›</span></a><a href="#setup">What do the first questions ask, and how do I change them?<span>›</span></a><a href="#tour">Where is everything? The tabs and shortcuts<span>›</span></a><h3>Home</h3><a href="#homecards">What does Home show, and what can I tap?<span>›</span></a><a href="#chart">How do I use the Total hours chart?<span>›</span></a><h3>Roster</h3><a href="#ics">How do I import my roster from a file?<span>›</span></a><a href="#cal">How do I keep my roster up to date with a calendar link?<span>›</span></a><a href="#cae">How do I sync from Crew Access on Android?<span>›</span></a><a href="#autosync">How do I use Auto Roster Sync on iPhone?<span>›</span></a><a href="#stmt">How do I make a monthly statement PDF?<span>›</span></a><h3>Flight</h3><a href="#flight">What&#x27;s on the Flight tab? Weather and Track flight<span>›</span></a><a href="#brief">How do I use Flight Briefing?<span>›</span></a><a href="#fdtl">How do I check FDTL limits?<span>›</span></a><a href="#logbook">How do I import my logbook and see past flights?<span>›</span></a><a href="#pdf">How do I make a logbook PDF?<span>›</span></a><h3>Salary</h3><a href="#pay">How do I see my pay for the month and the year?<span>›</span></a><a href="#contract">How do I upload my own contract and check it?<span>›</span></a><a href="#history">How do I use Save and Add to History?<span>›</span></a><h3>Vault</h3><a href="#docs">How do I track document expiry and get alerts?<span>›</span></a><h3>Settings and updates</h3><a href="#settings">What can I change in Settings?<span>›</span></a><a href="#update">How do I get the newest version?<span>›</span></a><h3>Sharing</h3><a href="#friends">How do Friends, Family and Swap work?<span>›</span></a><a href="#privacy">What stays on my phone?<span>›</span></a></nav>
+<h2>Getting started</h2><details id="start"><summary><span>Quick start: set up CrewVault in 5 minutes <span class="tag new">Start here</span></span></summary><div class="body"><p>Do these once and every page of CrewVault fills in by itself.</p><ol><li><b>Add CrewVault to your Home Screen</b> (next question) and always open it from that icon.</li><li><b>Answer the first questions</b>: your airline, rank, Line Captain or Trainer, and base.</li><li><b>Add your name</b> in <b>Settings → Your name</b>, and your initials if you want them shown your way.</li><li><b>Import your roster</b>: Home → <b>Import Roster</b>, then a file, your calendar link or Crew Access sync.</li><li><b>Add your documents</b> in <b>Vault</b> and, if you like, your <b>logbook</b> in Flight → Logbook.</li><li>Check your pay in <b>Salary</b>, and your limits in <b>Flight → FDTL</b>.</li></ol><div class="note">Everything you add stays on your phone. Pictures in this guide use made-up sample data.</div></div></details><details id="home"><summary><span>How do I add CrewVault to my Home Screen?</span></summary><div class="body"><p>On the Home Screen CrewVault opens full screen like an app, without the browser bars.</p><h4>iPhone (Safari)</h4><ol><li>Open <b>crewvault.pages.dev</b> in Safari.</li><li>Tap the menu button (☰) at the left of the address bar.</li><li>Tap <b>Share</b>.</li><li>Tap <b>View More</b> if needed, scroll down and tap <b>Add to Home Screen</b>.</li><li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>. The CrewVault icon appears on your Home Screen.</li></ol><div class="shots wide"><figure><img src="faq/hs1.jpg" alt="1 Tap the menu button" loading="lazy"><figcaption>1 Tap the menu button</figcaption></figure><figure><img src="faq/hs2.jpg" alt="2 Tap Share" loading="lazy"><figcaption>2 Tap Share</figcaption></figure><figure><img src="faq/hs3.jpg" alt="3 Tap Add to Home Screen" loading="lazy"><figcaption>3 Tap Add to Home Screen</figcaption></figure></div><h4>Android (Chrome)</h4><ol><li>Open <b>crewvault.pages.dev</b> in Chrome.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li></ol><div class="note">Always open CrewVault from the Home Screen icon: your data is kept with that icon, on this phone.</div></div></details><details id="setup"><summary><span>What do the first questions ask, and how do I change them?</span></summary><div class="body"><ol><li><b>Which airline do you fly for?</b> Air India, Air India Express, Akasa Air, IndiGo or Others. It sets your pay rules and your FDTL report times.</li><li><b>What's your rank?</b> Used for your pay rates.</li><li><b>Line Captain or Trainer?</b> (captains) Trainer covers TRI, TRE, LTC and DE: simulator duties and training flights then count as training, with the trainer allowance.</li><li><b>What's your base?</b> Pick it and tap <b>Continue</b>.</li><li>Open <b>Settings</b> (the gear on Home) to add <b>Your name</b> and, if you like, <b>Initials on Home</b> (up to 4 letters). Leave initials empty to use the first letter of each name.</li></ol><div class="shots"><figure><img src="faq/g1-airline.jpg" alt="1 Your airline" loading="lazy"><figcaption>1 Your airline</figcaption></figure><figure><img src="faq/g2-rank.jpg" alt="2 Your rank" loading="lazy"><figcaption>2 Your rank</figcaption></figure><figure><img src="faq/g3-role.jpg" alt="3 Line Captain or Trainer" loading="lazy"><figcaption>3 Line Captain or Trainer</figcaption></figure><figure><img src="faq/g4-base.jpg" alt="4 Base, then Continue" loading="lazy"><figcaption>4 Base, then Continue</figcaption></figure><figure><img src="faq/g5-name.jpg" alt="5 Settings: your name and initials" loading="lazy"><figcaption>5 Settings: your name and initials</figcaption></figure></div><div class="note">Change any of these later in <b>Settings → Airline, rank and base</b>.</div></div></details><details id="tour"><summary><span>Where is everything? The tabs and shortcuts</span></summary><div class="body"><p>Five tabs at the bottom (on iPad, on the left):</p><ol><li><b>Home</b>: your next duty, total hours, duty hours and earnings, the hours chart, FDTL for the next duty, documents due and shortcuts.</li><li><b>Roster</b>: your month day by day, the calendar, monthly statement and route map.</li><li><b>Flight</b>: your next flight with Weather and Track flight, then Flight Briefing, FDTL and Logbook.</li><li><b>Salary</b>: Calculator and Breakdown, with Monthly and Yearly earnings.</li><li><b>Vault</b>: licence, medical, checks, training and passport with expiry, plus your Logbook and Monthly statement.</li></ol><p>On Home, <b>Shortcuts</b> open Import Roster, Friends, Flight Briefing, Documents, Flight &amp; Leave Swap and History. The gear at the top right opens <b>Settings</b>.</p><div class="shots"><figure><img src="faq/hm1-top.jpg" alt="Home" loading="lazy"><figcaption>Home</figcaption></figure><figure><img src="faq/hm2-shortcuts.jpg" alt="Shortcuts" loading="lazy"><figcaption>Shortcuts</figcaption></figure></div></div></details><h2>Home</h2><details id="homecards"><summary><span>What does Home show, and what can I tap?</span></summary><div class="body"><ol><li><b>Next duty</b>: flight number, route, aircraft and registration, report and departure times, and how long until it starts. Tap it for the flight's details.</li><li><b>Total hours</b>: this month's flight plus simulator hours. Tap to open Roster.</li><li><b>Duty hours</b>: duty time this month, standby included. Tap it for every duty with its report and off times.</li><li><b>Earnings</b>: this month's estimated take-home. Tap to open Salary.</li><li><b>FDTL for the next flight duty</b>: that duty's flight duty period, flight time and landings against the limits, and your 7- and 28-day totals. Tap the arrow for the full FDTL page.</li></ol><div class="shots"><figure><img src="faq/hm3-next.jpg" alt="1 Next duty" loading="lazy"><figcaption>1 Next duty</figcaption></figure><figure><img src="faq/hm4-tiles.jpg" alt="2–4 The three tiles" loading="lazy"><figcaption>2–4 The three tiles</figcaption></figure><figure><img src="faq/hm5-duty.jpg" alt="3 Duty hours: every duty" loading="lazy"><figcaption>3 Duty hours: every duty</figcaption></figure><figure><img src="faq/hm9-ftl.jpg" alt="5 FDTL for the next duty" loading="lazy"><figcaption>5 FDTL for the next duty</figcaption></figure></div><div class="note">Duty hours count report time before each flight (60 min; 75 min from the big airports), 15 min after a domestic and 30 min after an international flight, 60 min before and 30 min after a simulator, and standby in full. Change these in <b>Flight → FDTL → Report and post-flight times</b>.</div></div></details><details id="chart"><summary><span>How do I use the Total hours chart? <span class="tag new">New</span></span></summary><div class="body"><ol><li>Choose <b>3M</b>, <b>6M</b> or <b>1Y</b> at the top right.</li><li><b>Navy</b> is flown this month, <b>gold stripes</b> are still to come on your roster, <b>beige</b> is earlier months and <b>light blue</b> is deadhead (SOD).</li><li>Tap a <b>month</b> to see its hours, sectors and deadhead at the top.</li><li>Tap <b>Flights</b>, <b>Simulator</b> or <b>Deadhead</b> to leave that type out of the total; tap again to bring it back.</li><li>The dashed line is your <b>average</b> month. Tap <b>Open … in Roster</b> to see that month.</li></ol><div class="shots"><figure><img src="faq/hm6-chart.jpg" alt="Total hours" loading="lazy"><figcaption>Total hours</figcaption></figure><figure><img src="faq/hm7-range.jpg" alt="1 3M · 6M · 1Y" loading="lazy"><figcaption>1 3M · 6M · 1Y</figcaption></figure><figure><img src="faq/hm8-kinds.jpg" alt="4 Tap a type to leave it out" loading="lazy"><figcaption>4 Tap a type to leave it out</figcaption></figure></div></div></details><h2>Roster</h2><details id="ics"><summary><span>How do I import my roster from a file?</span></summary><div class="body"><h4>In your airline&#x27;s roster app</h4><ol><li>Tap <b>Schedule</b> at the bottom.</li><li>Tap the <b>Share</b> (export) button at the top right.</li><li>Pick the dates in <b>From</b> and <b>To</b>, then tap <b>Email Schedule (.ics)</b> and save the attachment to Files, or <b>Download PDF</b> for the Schedule Summary PDF.</li></ol><div class="shots wide"><figure><img src="faq/rs1.jpg" alt="1 Tap Schedule" loading="lazy"><figcaption>1 Tap Schedule</figcaption></figure><figure><img src="faq/rs2.jpg" alt="2 Tap Share" loading="lazy"><figcaption>2 Tap Share</figcaption></figure><figure><img src="faq/rs3.jpg" alt="3 Email Schedule (.ics) or Download PDF" loading="lazy"><figcaption>3 Email Schedule (.ics) or Download PDF</figcaption></figure></div><h4>Then in CrewVault</h4><ol><li>On Home tap <b>Import Roster</b> in Shortcuts.</li><li>Tap <b>Choose file</b> and pick the file. Use <b>From</b> and <b>To</b> to limit the dates if you want.</li><li>CrewVault lists every flight it found. For each one check <b>Actual</b> or <b>Fixed</b> block time, and tick <b>Block</b> or <b>SOD</b> (deadhead). Layovers and international days are found by themselves.</li><li>Tap <b>Open in Roster</b> to see the month, or <b>Use these in the calculator</b> to fill your pay.</li><li>In <b>Roster</b>, tap a day in the calendar for that day's duties, report and release times. Tap a flight for local and UTC times, block time, fatigue, distance, <b>Check weather</b>, <b>Track flight</b> and <b>NOTAMs</b>.</li></ol><div class="shots"><figure><img src="faq/r1-home.jpg" alt="1 Home → Import Roster" loading="lazy"><figcaption>1 Home → Import Roster</figcaption></figure><figure><img src="faq/r2-sheet.jpg" alt="2 Choose file" loading="lazy"><figcaption>2 Choose file</figcaption></figure><figure><img src="faq/r3-read.jpg" alt="3 Items found" loading="lazy"><figcaption>3 Items found</figcaption></figure><figure><img src="faq/r4-list.jpg" alt="3 Check each flight" loading="lazy"><figcaption>3 Check each flight</figcaption></figure><figure><img src="faq/r4b-open.jpg" alt="4 Open in Roster" loading="lazy"><figcaption>4 Open in Roster</figcaption></figure><figure><img src="faq/r5-roster.jpg" alt="Your month" loading="lazy"><figcaption>Your month</figcaption></figure><figure><img src="faq/r6-day.jpg" alt="5 Tap a day" loading="lazy"><figcaption>5 Tap a day</figcaption></figure><figure><img src="faq/r7-detail.jpg" alt="5 Tap a flight" loading="lazy"><figcaption>5 Tap a flight</figcaption></figure></div><div class="note">Earlier days are kept on the phone, so a whole month adds up even after old days drop off the file.</div></div></details><details id="cal"><summary><span>How do I keep my roster up to date with a calendar link?</span></summary><div class="body"><ol><li>Get your roster's calendar subscription link (for example the Apple Calendar option in Crew Access) and copy it.</li><li>Open <b>Settings → Calendar link</b>, paste the link and tap <b>Save link</b>. It is saved only on this phone.</li><li>From then on the roster updates by itself each time you open the app. To update now, open <b>Import Roster</b> and tap <b>Update from calendar</b>.</li></ol><div class="shots"><figure><img src="faq/c1-link.jpg" alt="1–2 Settings → Calendar link → Save link" loading="lazy"><figcaption>1–2 Settings → Calendar link → Save link</figcaption></figure><figure><img src="faq/c2-update.jpg" alt="3 Update from calendar" loading="lazy"><figcaption>3 Update from calendar</figcaption></figure></div><div class="note">Keep your calendar link private: anyone with it can see your roster.</div></div></details><details id="cae"><summary><span>How do I sync from Crew Access on Android? <span class="tag">Android app</span></span></summary><div class="body"><ol><li>Install the CrewVault Android app and open <b>Import Roster</b>.</li><li>In <b>Sign in to Crew Access on this phone</b>, check the Crew Access address and tap <b>Open Crew Access</b>.</li><li>Sign in on the airline's own page with your ID, password and Authenticator approval. These go only to the airline; CrewVault never sees or keeps them.</li><li>Once you're signed in, CrewVault finds your Crew Access calendar link and saves it on the phone.</li><li>After that your roster updates by itself every time you open the app.</li></ol><div class="shots"><figure><img src="faq/a1-card.jpg" alt="Import Roster: Sign in to Crew Access" loading="lazy"><figcaption>Import Roster: Sign in to Crew Access</figcaption></figure></div><div class="note">If the sign-in page doesn't show, tap <b>Open in Chrome instead</b>.</div></div></details><details id="autosync"><summary><span>How do I use Auto Roster Sync on iPhone? <span class="tag">iPhone</span></span></summary><div class="body"><p>Auto Roster Sync brings your Crew Access roster into CrewVault: duties, training and the pilots on each flight. It uses a free Apple Shortcut called <b>CrewVault Sync</b>. For Crew Access airlines; IndiGo pilots use the iCrew card instead.</p><h4>Set up once (about a minute)</h4><ol><li>Open <b>Import Roster</b>. In <b>Sync from Crew Access on iPhone</b>, tap <b>Set up iPhone sync</b>.</li><li>Apple's Shortcuts app opens. Tap <b>Add Shortcut</b>. There is nothing to type or paste.</li><li>In the iPhone's <b>Settings → Apps → Shortcuts → Advanced</b>, turn on <b>Allow Running Scripts</b>.</li></ol><div class="shots"><figure><img src="faq/u2.jpg" alt="1 Set up iPhone sync" loading="lazy"><figcaption>1 Set up iPhone sync</figcaption></figure><figure><img src="faq/u3.jpg" alt="2 Add Shortcut" loading="lazy"><figcaption>2 Add Shortcut</figcaption></figure><figure><img src="faq/u4.jpg" alt="3 Allow Running Scripts" loading="lazy"><figcaption>3 Allow Running Scripts</figcaption></figure></div><h4>Each time you want your roster</h4><ol><li>In Import Roster, tap <b>Open Crew Access in Safari</b> and sign in. Wait until your roster shows. The first time, always start from this button: it hands the shortcut your sync code.</li><li>Tap Safari's <b>Share</b> button, then <b>CrewVault Sync</b>. The first time, tap <b>Always Allow</b>.</li><li>Wait about 25 seconds until it says <b>Roster Sent to CrewVault</b>.</li><li>Switch back to CrewVault: your duties, training and the pilots on each flight are imported by themselves.</li></ol><div class="shots"><figure><img src="faq/u5.jpg" alt="1 Open Crew Access in Safari" loading="lazy"><figcaption>1 Open Crew Access in Safari</figcaption></figure><figure><img src="faq/u6.jpg" alt="2 Share → CrewVault Sync" loading="lazy"><figcaption>2 Share → CrewVault Sync</figcaption></figure><figure><img src="faq/u7.jpg" alt="2 First time: Always Allow" loading="lazy"><figcaption>2 First time: Always Allow</figcaption></figure><figure><img src="faq/u8.jpg" alt="3 Roster Sent to CrewVault" loading="lazy"><figcaption>3 Roster Sent to CrewVault</figcaption></figure></div><div class="note">Your ID, password and Authenticator approval stay with the airline. Your roster is locked with your own sync code before it is sent, waits at most 15 minutes and is deleted as soon as CrewVault collects it. If it doesn't arrive, open <b>Sync code and other ways</b> and tap <b>Check now</b>.</div></div></details><details id="stmt"><summary><span>How do I make a monthly statement PDF?</span></summary><div class="body"><ol><li>Open <b>Roster</b> and go to the month.</li><li>Tap <b>Monthly statement (PDF)</b> for flights, pay, FDTL and layovers, or <b>Family version, without pay (PDF)</b> to share with family.</li><li>The PDF is made on your phone; save or share it. It is also in <b>Vault → Records → Monthly statement</b>.</li></ol><div class="shots"><figure><img src="faq/r8-stmt.jpg" alt="Roster → Monthly statement (PDF)" loading="lazy"><figcaption>Roster → Monthly statement (PDF)</figcaption></figure></div></div></details><h2>Flight</h2><details id="flight"><summary><span>What&#x27;s on the Flight tab? Weather and Track flight</span></summary><div class="body"><ol><li><b>Next flight</b>: date, flight number, route, local times and block time.</li><li>Tap <b>Weather</b> for the departure, destination and en-route airports at your times (METAR and TAF, in plain words, with IFR/VFR colours) and the INSAT satellite picture with your route.</li><li>Tap <b>Track flight</b> to follow the aircraft by its registration. If the roster has no registration, the flight's card opens so you can add it.</li><li>Below are <b>Flight Briefing</b>, <b>FDTL</b> and <b>Logbook</b>.</li></ol><div class="shots"><figure><img src="faq/fl1-tab.jpg" alt="Flight tab" loading="lazy"><figcaption>Flight tab</figcaption></figure><figure><img src="faq/fl2-wx.jpg" alt="2 Weather" loading="lazy"><figcaption>2 Weather</figcaption></figure><figure><img src="faq/fl3-track.jpg" alt="3 Track flight" loading="lazy"><figcaption>3 Track flight</figcaption></figure></div></div></details><details id="brief"><summary><span>How do I use Flight Briefing? <span class="tag new">New</span></span></summary><div class="body"><ol><li>Open <b>Flight → Flight Briefing</b> (or the Flight Briefing shortcut on Home).</li><li>Tap <b>Choose PDF</b> and pick your flight package: OFP, release, weather and NOTAM pages, in one PDF or several.</li><li>CrewVault reads it on the phone and gives a quick briefing: fuel, weights, the most fuel you can carry, weather and NOTAMs at your times, MEL/CDL items and threats.</li><li>Each fact links to the page of the PDF it came from. You can export the briefing as a PDF, and earlier briefings stay in the list.</li></ol><div class="shots"><figure><img src="faq/b1-row.jpg" alt="1 Flight → Flight Briefing" loading="lazy"><figcaption>1 Flight → Flight Briefing</figcaption></figure><figure><img src="faq/b2-upload.jpg" alt="2 Choose PDF" loading="lazy"><figcaption>2 Choose PDF</figcaption></figure></div><div class="note">The flight plan is read on this phone and is not uploaded. Always brief from the official documents.</div></div></details><details id="fdtl"><summary><span>How do I check FDTL limits?</span></summary><div class="body"><ol><li>Open <b>Flight → FDTL</b>. Your roster is checked against the flight and duty time limits (DGCA CAR Section 7, Series J, Part III).</li><li><b>Report and post-flight times</b>: your airline's times, used for duty periods. Change any value if your company uses different ones; <b>Standby counted as duty</b> is a percentage (100 counts all of it).</li><li><b>Fatigue and sleep: next duty</b>: a sleep and nap plan around your next duty.</li><li><b>Flight time and duty period</b>: 7, 14, 28 and 90 days and the year, with how much is used and left.</li><li><b>Weekly rest and night duty</b>, then <b>Next 14 days</b> and <b>Last 14 days</b>, each duty with FDP, flight time, landings and rest, marked OK or not.</li></ol><div class="shots"><figure><img src="faq/ft1-times.jpg" alt="2 Report and post-flight times" loading="lazy"><figcaption>2 Report and post-flight times</figcaption></figure><figure><img src="faq/ft2-sleep.jpg" alt="3 Fatigue and sleep" loading="lazy"><figcaption>3 Fatigue and sleep</figcaption></figure><figure><img src="faq/ft3-limits.jpg" alt="4 Limits used and left" loading="lazy"><figcaption>4 Limits used and left</figcaption></figure><figure><img src="faq/ft4-rest.jpg" alt="5 Weekly rest and night duty" loading="lazy"><figcaption>5 Weekly rest and night duty</figcaption></figure><figure><img src="faq/ft5-next.jpg" alt="5 Next 14 days" loading="lazy"><figcaption>5 Next 14 days</figcaption></figure></div><div class="note">A guide from your roster, not an official record. Always check against your company's records.</div></div></details><details id="logbook"><summary><span>How do I import my logbook and see past flights?</span></summary><div class="body"><ol><li>Open <b>Flight → Logbook</b> and tap <b>Add logbook</b>.</li><li>Pick your file: the DGCA eGCA e-Log Book PDF, the EBS logbook PDF, Wingman and other logbook PDFs, CSV or Excel exports, or a photo of a printed page. Any length of time.</li><li>CrewVault shows how many sectors it read. <b>Total</b>, <b>Sectors</b> and <b>Night</b> show at the top, with block hours for the last 12 months.</li><li><b>Flight history</b> lists your latest flights. Below, <b>All flights by month</b>: tap a month for every sector with route, times, aircraft, registration and who you flew with.</li><li>Tap a sector to correct the aircraft type, registration or night time.</li><li>Older hours in a paper logbook? Open <b>Hours before this logbook</b>, enter the totals and the date, and tap <b>Save</b>.</li></ol><div class="shots"><figure><img src="faq/l0-row.jpg" alt="1 Flight → Logbook" loading="lazy"><figcaption>1 Flight → Logbook</figcaption></figure><figure><img src="faq/l1-empty.jpg" alt="1 Add logbook" loading="lazy"><figcaption>1 Add logbook</figcaption></figure><figure><img src="faq/l2-read.jpg" alt="3 Sectors read" loading="lazy"><figcaption>3 Sectors read</figcaption></figure><figure><img src="faq/l2b-stats.jpg" alt="3 Totals" loading="lazy"><figcaption>3 Totals</figcaption></figure><figure><img src="faq/l3-recent.jpg" alt="4 Flight history" loading="lazy"><figcaption>4 Flight history</figcaption></figure><figure><img src="faq/l3-list.jpg" alt="4 Every month" loading="lazy"><figcaption>4 Every month</figcaption></figure><figure><img src="faq/l4-month.jpg" alt="4 A month&#x27;s flights" loading="lazy"><figcaption>4 A month&#x27;s flights</figcaption></figure><figure><img src="faq/l5-edit.jpg" alt="5 Correct a sector" loading="lazy"><figcaption>5 Correct a sector</figcaption></figure><figure><img src="faq/l6-prior.jpg" alt="6 Hours before this logbook" loading="lazy"><figcaption>6 Hours before this logbook</figcaption></figure></div><div class="note">Roster flights after the logbook's last date are added by themselves. Files are read on the phone and never uploaded.</div></div></details><details id="pdf"><summary><span>How do I make a logbook PDF?</span></summary><div class="body"><ol><li>In <b>Logbook</b>, scroll to <b>Download logbook</b>.</li><li>Choose <b>From</b> and <b>To</b> dates.</li><li>Tap <b>Download logbook PDF</b>. It is made on the phone in the standard logbook layout.</li><li>Left pages: date, aircraft, PIC, co-pilot, route and times. Right pages: day/night, PIC, co-pilot, instrument and totals, with page totals and totals to date.</li></ol><div class="shots"><figure><img src="faq/l7-dl.jpg" alt="1–3 Pick dates, Download" loading="lazy"><figcaption>1–3 Pick dates, Download</figcaption></figure></div><div class="shots wide"><figure><img src="faq/pdf2.jpg" alt="Left page: flights and pilots" loading="lazy"><figcaption>Left page: flights and pilots</figcaption></figure><figure><img src="faq/pdf3.jpg" alt="Right page: hours and totals" loading="lazy"><figcaption>Right page: hours and totals</figcaption></figure></div><div class="note">Deadhead and simulator duties are not included. Night time is worked out from the route and times.</div></div></details><h2>Salary</h2><details id="pay"><summary><span>How do I see my pay for the month and the year?</span></summary><div class="body"><ol><li>Import your roster, then in <b>Roster</b> tap <b>Calculate</b> (or open <b>Salary</b>).</li><li><b>Earnings → Monthly</b>: this month's estimated take-home, with a bar for each month and the change from last month.</li><li><b>Earnings → Yearly</b>: the financial year so far (April to March), from the months you saved in History.</li><li>Scroll down to <b>This month</b> to check block hours, SOD hours, layovers and international days, and to set adjustments and tax.</li><li>Open <b>Breakdown</b> for every earning and deduction line.</li></ol><div class="shots"><figure><img src="faq/k0-roster.jpg" alt="1 Roster → Calculate" loading="lazy"><figcaption>1 Roster → Calculate</figcaption></figure><figure><img src="faq/e1-month.jpg" alt="2 Monthly" loading="lazy"><figcaption>2 Monthly</figcaption></figure><figure><img src="faq/e2-year.jpg" alt="3 Yearly" loading="lazy"><figcaption>3 Yearly</figcaption></figure><figure><img src="faq/e3-calc.jpg" alt="4 This month" loading="lazy"><figcaption>4 This month</figcaption></figure></div><div class="note">Pay figures are estimates, not an official airline statement.</div></div></details><details id="contract"><summary><span>How do I upload my own contract and check it? <span class="tag">Akasa · IndiGo · Others</span></span></summary><div class="body"><ol><li>Open <b>Salary → Calculator</b>. Under <b>My contract</b>, tap <b>Choose photos or PDF</b> and pick clear photos of your salary annexure (several pages is fine) or its PDF.</li><li>CrewVault reads it on the phone, lists every pay item it found and checks the annexure's own total against the items (✓ means they match).</li><li>Check each item: name, how it is paid (per month, per block hour, per sector, per layover night, per year ÷ 12, deduction) and the amount. For hourly items set <b>Paid from</b> and <b>up to</b> hours.</li><li>Tap <b>×</b> to remove an item or <b>Add pay item</b> to add one. Set your <b>Tax estimate</b>.</li><li>Fill <b>This month</b> (or import your roster) and open <b>Breakdown</b> for every earning line and the take-home.</li></ol><div class="shots"><figure><img src="faq/k1-calc.jpg" alt="1 Choose photos or PDF" loading="lazy"><figcaption>1 Choose photos or PDF</figcaption></figure><figure><img src="faq/k2-read.jpg" alt="2 Items found, total checked" loading="lazy"><figcaption>2 Items found, total checked</figcaption></figure><figure><img src="faq/k3-items.jpg" alt="3 Check each item" loading="lazy"><figcaption>3 Check each item</figcaption></figure><figure><img src="faq/k4-edit.jpg" alt="3 Correct an amount" loading="lazy"><figcaption>3 Correct an amount</figcaption></figure><figure><img src="faq/k5-pay.jpg" alt="5 Every earning line" loading="lazy"><figcaption>5 Every earning line</figcaption></figure></div><div class="note">The photo is read on the phone: it is not uploaded or saved. Only the items you keep are stored, on this phone.</div></div></details><details id="history"><summary><span>How do I use Save and Add to History? <span class="tag">Air India · AI Express</span></span></summary><div class="body"><ol><li>Work out a month, then open <b>Salary → Breakdown</b>.</li><li><b>Save</b> (top right) keeps this calculation as a named scenario. Find it in <b>History → Saved</b>.</li><li><b>Add to History</b> adds the month to your year. Pick the month it is for.</li><li>Open <b>History</b> (Home shortcut) → <b>Months</b> for the financial year: take-home, gross, tax, average a month and block hours, with a bar for each month.</li></ol><div class="shots"><figure><img src="faq/h1-bd.jpg" alt="1 Save and Add to History" loading="lazy"><figcaption>1 Save and Add to History</figcaption></figure><figure><img src="faq/h2-save.jpg" alt="2 Name the scenario" loading="lazy"><figcaption>2 Name the scenario</figcaption></figure><figure><img src="faq/h4-adddlg.jpg" alt="3 Choose the month" loading="lazy"><figcaption>3 Choose the month</figcaption></figure><figure><img src="faq/h5-hist.jpg" alt="4 History → Months" loading="lazy"><figcaption>4 History → Months</figcaption></figure><figure><img src="faq/h6-saved.jpg" alt="History → Saved" loading="lazy"><figcaption>History → Saved</figcaption></figure></div><div class="note">Figures are kept as they were when you added them, so later changes don't alter past months.</div></div></details><h2>Vault</h2><details id="docs"><summary><span>How do I track document expiry and get alerts?</span></summary><div class="body"><ol><li>Open the <b>Vault</b> tab. Tap one of the usual ones (ATPL, Class 1 medical, IR, PPC/LPC, Line check, ELP, CRM, DGR, SEP, Passport) or <b>Add document</b> (or + at the top).</li><li>Pick the <b>Type</b> and <b>Name</b>, enter <b>Date done</b> and <b>Valid for</b> (CrewVault works out the expiry) or the <b>Expires</b> date. Turn on <b>No expiry</b> if it never expires.</li><li>Choose <b>Show on Home</b>: how many days before expiry it starts showing. Tap <b>Save</b>.</li><li>The list shows <b>Expired</b>, <b>Due soon</b> and <b>Valid</b> counts, and each document with ✓ Valid, days left or ! Expired.</li><li>Due documents show on Home under <b>Documents to Renew</b>, and the Documents shortcut gets a red badge.</li><li>After a renewal, open the document and tap <b>Renewed today</b>.</li><li><b>Records</b> at the bottom opens your Logbook and Monthly statement.</li></ol><div class="shots"><figure><img src="faq/d1-empty.jpg" alt="1 Start with the usual ones" loading="lazy"><figcaption>1 Start with the usual ones</figcaption></figure><figure><img src="faq/d2-quick.jpg" alt="2 Add document" loading="lazy"><figcaption>2 Add document</figcaption></figure><figure><img src="faq/d3-editor.jpg" alt="2 Dates" loading="lazy"><figcaption>2 Dates</figcaption></figure><figure><img src="faq/d4-list.jpg" alt="4 Valid · Due soon · Expired" loading="lazy"><figcaption>4 Valid · Due soon · Expired</figcaption></figure><figure><img src="faq/d5-edit.jpg" alt="6 Edit or Renewed today" loading="lazy"><figcaption>6 Edit or Renewed today</figcaption></figure><figure><img src="faq/d6-home.jpg" alt="5 Alerts on Home" loading="lazy"><figcaption>5 Alerts on Home</figcaption></figure><figure><img src="faq/d7-records.jpg" alt="7 Records" loading="lazy"><figcaption>7 Records</figcaption></figure></div><div class="note">Only names and dates are kept, on this phone. It is a reminder: always check against your licence, medical and company records.</div></div></details><h2>Settings and updates</h2><details id="settings"><summary><span>What can I change in Settings?</span></summary><div class="body"><ol><li>Tap the gear on Home. At the top: your profile card, <b>Your name</b> and <b>Initials on Home</b>.</li><li><b>Account</b>: CrewVault account (for Friends and Family).</li><li><b>Preferences</b>: <b>Appearance</b> (Automatic, Light or Dark).</li><li><b>Roster and pay</b>: <b>Airline, rank and base</b>, <b>Calendar link</b> and pilots' phone numbers.</li><li><b>Data and privacy</b>: <b>Data on this device</b> to import a roster or logbook, reset or delete your data.</li><li><b>Help</b>: this guide. <b>App version</b>: your version and <b>Check for updates</b>.</li></ol><div class="shots"><figure><img src="faq/st1-top.jpg" alt="1 Name and initials" loading="lazy"><figcaption>1 Name and initials</figcaption></figure><figure><img src="faq/st2-mid.jpg" alt="3–5 Preferences, Roster and pay" loading="lazy"><figcaption>3–5 Preferences, Roster and pay</figcaption></figure><figure><img src="faq/st3-low.jpg" alt="6 Help and App version" loading="lazy"><figcaption>6 Help and App version</figcaption></figure></div></div></details><details id="update"><summary><span>How do I get the newest version?</span></summary><div class="body"><ol><li>CrewVault updates itself when you open it online. After an update it tells you what's new.</li><li>To check now: <b>Settings → App version → Check for updates</b>, then <b>Install the new version</b> if offered.</li><li>If a page still looks old, close CrewVault completely (swipe it away) and open it again.</li></ol></div></details><h2>Sharing</h2><details id="friends"><summary><span>How do Friends, Family and Swap work? <span class="tag soon">Coming soon</span></span></summary><div class="body"><p>Friends, Family and Flight &amp; Leave Swap need a CrewVault account, which is switched on soon. Until then they show “Coming soon”. The pictures show how they will work.</p><h4>Family view: a read-only link to your roster for up to 10 family members</h4><ol><li>Tap <b>Share roster with family</b> on Home (or <b>Family</b> on Roster). Sign in with your email if asked.</li><li>Tap <b>Add family member</b>. The first time, enter the name your family will see.</li><li>Enter who it is for (for example “Mom”) and tap <b>Add</b>.</li><li>Tap <b>Share link</b> to send it. They can also open the family page and type the code. Tap <b>Remove</b> to stop sharing.</li></ol><div class="shots"><figure><img src="faq/f1-homecard.jpg" alt="1 Share roster with family" loading="lazy"><figcaption>1 Share roster with family</figcaption></figure><figure><img src="faq/f2-famsection.jpg" alt="2 Add family member" loading="lazy"><figcaption>2 Add family member</figcaption></figure><figure><img src="faq/f3-name.jpg" alt="2 Your name for family" loading="lazy"><figcaption>2 Your name for family</figcaption></figure><figure><img src="faq/f4-who.jpg" alt="3 Who is it for?" loading="lazy"><figcaption>3 Who is it for?</figcaption></figure><figure><img src="faq/f5-link.jpg" alt="4 Share the link" loading="lazy"><figcaption>4 Share the link</figcaption></figure><figure><img src="faq/f7-family.jpg" alt="What family sees" loading="lazy"><figcaption>What family sees</figcaption></figure></div><h4>Friends: crew friends&#x27; rosters side by side</h4><ol><li>Open <b>Friends</b> from Home. Send a request or share your friend code.</li><li>Your rosters show day by day; days you fly together are marked <b>Together</b>, and you're told when a friend's roster changes.</li></ol><h4>Flight &amp; Leave Swap</h4><ol><li>Open <b>Flight &amp; Leave Swap</b> from Home to offer a flight, a pattern, sims or leave, and see what crew at your base offer. Set your base now so it's ready.</li></ol><div class="shots"><figure><img src="faq/f6-friends.jpg" alt="Friends" loading="lazy"><figcaption>Friends</figcaption></figure><figure><img src="faq/sw1-swap.jpg" alt="Flight &amp; Leave Swap" loading="lazy"><figcaption>Flight &amp; Leave Swap</figcaption></figure></div><div class="note">Friends and family see your duties, flights, times, layovers and the pilots' names. Never your SAP or staff ID, pay, contract or logbook.</div></div></details><details id="privacy"><summary><span>What stays on my phone?</span></summary><div class="body"><p>Rosters, contracts, pay figures, logbook, documents and flight plans are stored only on your phone and are not collected by CrewVault. Annexure photos, logbook files, roster files and flight plan PDFs are read on the phone and never uploaded. Only when you turn on Friends or Family is your roster shared, with the people you choose. Pay figures are estimates, not an official airline statement.</p></div></details>
+<p class="foot">CrewVault · crewvault.pages.dev · Pictures use made-up sample data</p>
 </div>
-<p><b>Android (Chrome)</b></p>
-<ol>
-<li>Open <b>crewvault.pages.dev</b> in Chrome.</li>
-<li>Tap the <b>⋮</b> menu at the top right.</li>
-<li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li>
-</ol>
-<div class="note">Always open CrewVault from the Home Screen icon: your data is kept with the icon's app, on this phone.</div>
-</div></details>
-
-<h2>Roster</h2>
-<details id="ics"><summary>How do I import my roster from an .ics file?</summary><div class="body">
-<p><b>In your airline's roster app</b></p>
-<ol>
-<li>Tap <b>Schedule</b> at the bottom.</li>
-<li>Tap the <b>Share</b> (export) button at the top right.</li>
-<li>Pick the dates in <b>From</b> and <b>To</b>, then tap <b>Email Schedule (.ics)</b>. Open the email on your phone and save the .ics attachment to Files. (Or tap <b>Download PDF</b> to save the Schedule Summary PDF.)</li>
-</ol>
-<div class="vshots">
-<figure><img src="faq/rs1.jpg" alt=""><figcaption><b>1</b> Tap Schedule</figcaption></figure>
-<figure><img src="faq/rs2.jpg" alt=""><figcaption><b>2</b> Tap Share</figcaption></figure>
-<figure class="tall"><img src="faq/rs3.jpg" alt=""><figcaption><b>3</b> Tap Email Schedule (.ics) or Download PDF</figcaption></figure>
-</div>
-<p><b>Then in CrewVault</b></p>
-<ol start="4">
-<li>In CrewVault, open <b>Home</b> and tap <b>Import Roster</b> in Shortcuts (or <b>Import Roster</b> on the Next duty card).</li>
-<li>Tap <b>Choose file</b> and pick the file. Use <b>From</b> and <b>To</b> to limit the dates if you want.</li>
-<li>CrewVault lists every flight it found. For each one, check <b>Actual</b> or <b>Fixed</b> block time, and tick <b>Block</b> or <b>SOD</b> (deadhead). Layovers and international days are found by themselves.</li>
-<li>Tap <b>Use these in the calculator</b> to fill block hours, sectors and layovers in Salary, or <b>Open in Roster</b> to see the month.</li>
-<li>In <b>Roster</b>, tap any flight for its date, local and UTC times and block time.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/r1-home.jpg" alt=""><figcaption><b>4</b> Home → Import Roster</figcaption></figure>
-<figure><img src="faq/r2-sheet.jpg" alt=""><figcaption><b>5</b> Tap Choose file</figcaption></figure>
-<figure><img src="faq/r3-read.jpg" alt=""><figcaption><b>6</b> Flights found</figcaption></figure>
-<figure><img src="faq/r4-list.jpg" alt=""><figcaption><b>7</b> Check each flight</figcaption></figure>
-<figure><img src="faq/r5-roster.jpg" alt=""><figcaption><b>8</b> Roster month: hours and routes</figcaption></figure>
-<figure><img src="faq/r7-detail.jpg" alt=""><figcaption><b>9</b> Tap a flight for details</figcaption></figure>
-</div>
-<div class="note">Earlier days are kept on the phone, so a whole month adds up even after old days drop off the file.</div>
-</div></details>
-
-<details id="cal"><summary>How do I sync my roster from a calendar link?</summary><div class="body">
-<ol>
-<li>Get your roster's calendar subscription link (for example the Apple Calendar option in Crew Access). Copy it.</li>
-<li>Open <b>Settings</b> → <b>Calendar link</b>, paste the link and tap <b>Save link</b>. It is saved only on this phone.</li>
-<li>From now on open <b>Import Roster</b> and tap <b>Update from calendar</b>. The roster also updates by itself each time you open the app.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/c1-link.jpg" alt=""><figcaption><b>1</b> Settings → Calendar link → Save link</figcaption></figure>
-<figure><img src="faq/r2-sheet.jpg" alt=""><figcaption><b>2</b> Import Roster → Update from calendar</figcaption></figure>
-</div>
-<div class="note">Keep your calendar link private: anyone with it can see your roster.</div>
-</div></details>
-
-<details id="cae"><summary>How do I sync from Crew Access on Android? <span class="tag">Android app</span></summary><div class="body">
-<ol>
-<li>Install the CrewVault Android app and open <b>Import Roster</b>.</li>
-<li>In <b>Sign in to Crew Access on this phone</b>, check the Crew Access address and tap <b>Open Crew Access</b>.</li>
-<li>Sign in on the airline's own page with your ID, password and Authenticator approval. These go only to the airline; CrewVault never sees or keeps them.</li>
-<li>Once you're signed in, CrewVault finds your Crew Access calendar link and saves it on the phone.</li>
-<li>After that your roster updates by itself every time you open the app, with no need to sign in again.</li>
-</ol>
-<div class="shots"><figure><img src="faq/a1-card.jpg" alt=""><figcaption>Import Roster on Android: Sign in to Crew Access</figcaption></figure></div>
-<div class="note">If the sign-in page doesn't show, tap <b>Open in Chrome instead</b>. On iPhone, use <a href="#autosync">Auto Roster Sync</a>, the calendar link or a file.</div>
-</div></details>
-
-<details id="autosync"><summary>How do I use Auto Roster Sync on iPhone? <span class="tag">iPhone</span></summary><div class="body">
-<p>Auto Roster Sync brings your Crew Access roster into CrewVault by itself: duties, training and the pilots on each flight. It works through a free Apple Shortcut called <b>CrewVault Sync</b>. For Crew Access airlines; IndiGo pilots use the iCrew card instead.</p>
-<p><b>Set up once (about a minute)</b></p>
-<ol>
-<li>Open <b>Import Roster</b> (or tap <b>Set Up Now</b> on the <i>Auto Roster Sync Is Now Live</i> message). In <b>Sync from Crew Access on iPhone</b>, tap <b>Set up iPhone sync</b>.</li>
-<li>Apple's Shortcuts app opens. Tap <b>Add Shortcut</b>. There is nothing to type or paste.</li>
-<li>In the iPhone's <b>Settings → Apps → Shortcuts → Advanced</b>, turn on <b>Allow Running Scripts</b>.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/u1.jpg" alt=""><figcaption><b>1</b> Set Up Now, or open Import Roster</figcaption></figure>
-<figure><img src="faq/u2.jpg" alt=""><figcaption><b>1</b> Tap Set up iPhone sync</figcaption></figure>
-<figure><img src="faq/u3.jpg" alt=""><figcaption><b>2</b> Tap Add Shortcut</figcaption></figure>
-<figure><img src="faq/u4.jpg" alt=""><figcaption><b>3</b> Turn on Allow Running Scripts</figcaption></figure>
-</div>
-<p><b>Each time you want your roster</b></p>
-<ol start="4">
-<li>In CrewVault's Import Roster, tap <b>Open Crew Access in Safari</b> and sign in. Wait until your roster shows. The first time, always start from this button: it hands the shortcut your sync code.</li>
-<li>Tap Safari's <b>Share</b> button, then <b>CrewVault Sync</b>. The first time, iPhone asks whether CrewVault Sync may send to <b>crewvault.pages.dev</b>: tap <b>Always Allow</b>.</li>
-<li>Wait about 25 seconds until it says <b>Roster Sent to CrewVault</b>.</li>
-<li>Switch back to CrewVault: your duties, training and the pilots on each flight are imported by themselves.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/u5.jpg" alt=""><figcaption><b>4</b> Open Crew Access in Safari</figcaption></figure>
-<figure><img src="faq/u6.jpg" alt=""><figcaption><b>5</b> Share → CrewVault Sync</figcaption></figure>
-<figure><img src="faq/u7.jpg" alt=""><figcaption><b>5</b> First time: Always Allow</figcaption></figure>
-<figure><img src="faq/u8.jpg" alt=""><figcaption><b>6</b> Roster Sent to CrewVault</figcaption></figure>
-<figure><img src="faq/r5-roster.jpg" alt=""><figcaption><b>7</b> Your roster in CrewVault</figcaption></figure>
-</div>
-<div class="note">Your ID, password and Authenticator approval stay with the airline: CrewVault never sees them. Your roster is locked on your phone with your own sync code before it is sent, and only your CrewVault can unlock it. It waits at most 15 minutes and is deleted as soon as CrewVault collects it. Keep your sync code private: cover it in screenshots.</div>
-<div class="note">After the first time you can open Crew Access any way you like and just run CrewVault Sync. If CrewVault says it didn't get your sync code, tap <b>Open Crew Access in Safari</b> in CrewVault once and run the shortcut again. If the roster doesn't arrive, open <b>Sync code and other ways</b> and tap <b>Check now</b>.</div>
-</div></details>
-
-<h2>Salary</h2>
-<details id="contract"><summary>How do I upload my own contract, cross-check and edit it? <span class="tag">Akasa · IndiGo · Others</span></summary><div class="body">
-<ol>
-<li>Open <b>Salary</b> → <b>Calculator</b>. Under <b>My contract</b>, tap <b>Choose photos or PDF</b> and pick clear, straight photos of your salary annexure (several pages at once is fine) or its PDF.</li>
-<li>CrewVault reads it on the phone and lists every pay item it found. It also checks the annexure's own total (for example Total Fixed / CTC) against the items: a ✓ means they match.</li>
-<li>Go through each item: check the name, how it is paid (per month, per block hour, per sector, per layover night, per year ÷ 12, deduction) and the amount. Change anything that's wrong; for hourly items set <b>Paid from</b> and <b>up to</b> hours.</li>
-<li>Tap <b>×</b> to remove an item, or <b>Add pay item</b> to add one by hand. Set your <b>Tax estimate</b>.</li>
-<li>Fill <b>This month</b> (or import your roster) to see the estimated take-home and every earning line.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/k1-calc.jpg" alt=""><figcaption><b>1</b> Read my annexure</figcaption></figure>
-<figure><img src="faq/k2-read.jpg" alt=""><figcaption><b>2</b> Items found, total checked</figcaption></figure>
-<figure><img src="faq/k3-items.jpg" alt=""><figcaption><b>3</b> Cross-check each item</figcaption></figure>
-<figure><img src="faq/k4-edit.jpg" alt=""><figcaption><b>4</b> Correct an amount</figcaption></figure>
-<figure><img src="faq/k5-pay.jpg" alt=""><figcaption><b>5</b> Monthly take-home</figcaption></figure>
-</div>
-<div class="note">The photo is read on the phone: it is not uploaded or saved. Only the items you keep are stored, on this phone.</div>
-</div></details>
-
-<details id="history"><summary>How do I use Save and Add to History? <span class="tag">Air India · AI Express</span></summary><div class="body">
-<ol>
-<li>Work out a month in <b>Salary</b> (Calculator or imported roster), then open <b>Breakdown</b>.</li>
-<li><b>Save</b> (top right) keeps this calculation as a named scenario. Type a name and tap <b>Save</b>. Find it later in <b>History</b> → <b>Saved</b>, open it to see or edit it.</li>
-<li><b>Add to History</b> adds the month to your year. Pick the month it is for (for example Dec 2026).</li>
-<li>Open <b>History</b> → <b>Months</b> to see the financial year: take-home, gross, tax, average a month and block hours, with a bar for each month. You can also tap <b>Add current calculation</b> there.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/h1-bd.jpg" alt=""><figcaption><b>1</b> Breakdown: Save and Add to History</figcaption></figure>
-<figure><img src="faq/h2-save.jpg" alt=""><figcaption><b>2</b> Name the scenario</figcaption></figure>
-<figure><img src="faq/h4-adddlg.jpg" alt=""><figcaption><b>3</b> Choose the month</figcaption></figure>
-<figure><img src="faq/h5-hist.jpg" alt=""><figcaption><b>4</b> History → Months</figcaption></figure>
-<figure><img src="faq/h6-saved.jpg" alt=""><figcaption><b>5</b> History → Saved</figcaption></figure>
-</div>
-<div class="note">Figures are kept as they were when you added them, so later contract changes don't alter past months.</div>
-</div></details>
-
-<h2>Logbook</h2>
-<details id="logbook"><summary>How do I import my logbook and see all my previous flights?</summary><div class="body">
-<ol>
-<li>Open <b>Home</b> → <b>Logbook</b> and tap <b>Add logbook</b>.</li>
-<li>Pick your file. It accepts the DGCA eGCA e-Log Book PDF, the EBS logbook PDF, Wingman and other logbook PDFs, CSV or Excel exports (Jeppesen-style columns included), or a photo of a printed page. Any length of time.</li>
-<li>CrewVault shows how many sectors it read and the dates. Your 12-month block hours, night, PIC and totals update.</li>
-<li>Scroll down to see every month. Tap a month to open its sectors: date, route, times, aircraft, registration, hours and who you flew with.</li>
-<li>Tap a sector to correct the aircraft type, registration or night time.</li>
-<li>Have older hours in a paper logbook? Open <b>Hours before this logbook</b>, enter the totals from its last page and the date, and tap <b>Save</b>.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/l1-empty.jpg" alt=""><figcaption><b>1</b> Add logbook</figcaption></figure>
-<figure><img src="faq/l2-read.jpg" alt=""><figcaption><b>2</b> Sectors read, totals updated</figcaption></figure>
-<figure><img src="faq/l3-list.jpg" alt=""><figcaption><b>3</b> Every month</figcaption></figure>
-<figure><img src="faq/l4-month.jpg" alt=""><figcaption><b>4</b> A month's flights and crew</figcaption></figure>
-<figure><img src="faq/l5-edit.jpg" alt=""><figcaption><b>5</b> Correct a sector</figcaption></figure>
-<figure><img src="faq/l6-prior.jpg" alt=""><figcaption><b>6</b> Hours before this logbook</figcaption></figure>
-</div>
-<div class="note">Roster flights after the logbook's last date are added automatically. Your own name shows as “Self”.</div>
-</div></details>
-
-<details id="pdf"><summary>How do I generate a logbook PDF?</summary><div class="body">
-<ol>
-<li>In <b>Logbook</b>, scroll to <b>Download logbook</b>.</li>
-<li>Choose <b>From</b> and <b>To</b> dates.</li>
-<li>Tap <b>Download logbook PDF</b>. It is made on the phone in the standard logbook layout, from your saved roster and logbook.</li>
-<li>Each page has the flight details on the left (date, aircraft, PIC, co-pilot, route, times) and hours on the right (day/night, PIC, co-pilot, instrument, totals), with page totals, amounts forwarded and totals to date.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/l7-dl.jpg" alt=""><figcaption><b>1</b> Pick dates, Download</figcaption></figure>
-<figure class="wide"><img src="faq/pdf2.jpg" alt=""><figcaption><b>2</b> Left page: flights and pilots</figcaption></figure>
-<figure class="wide"><img src="faq/pdf3.jpg" alt=""><figcaption><b>3</b> Right page: hours and totals</figcaption></figure>
-</div>
-<div class="note">Deadhead and simulator duties are not included. Night time is worked out from the route and times.</div>
-</div></details>
-
-<h2>Documents</h2>
-<details id="docs"><summary>How do I use Documents to track expiry and get alerts?</summary><div class="body">
-<ol>
-<li>Open <b>Home</b> → <b>Documents</b>. Tap one of the usual ones (ATPL, Class 1 medical, IR, PPC/LPC, Line check, ELP, CRM, DGR, SEP, Passport) or <b>Add document</b>.</li>
-<li>Pick the <b>Type</b> and <b>Name</b>, then enter <b>Date done</b> and <b>Valid for</b> (CrewVault works out the expiry), or type the <b>Expires</b> date. Turn on <b>No expiry</b> if it never expires.</li>
-<li>Choose <b>Show on Home</b>: how many days before expiry it starts showing. Tap <b>Save</b>.</li>
-<li>The list shows counts of <b>Expired</b>, <b>Due soon</b> and <b>Valid</b>, grouped by type, with a coloured dot and time left.</li>
-<li>When a document is due, it appears on Home under <b>Documents to Renew</b> and the Documents shortcut shows a red badge.</li>
-<li>After a renewal, open the document and tap <b>Renewed today</b> (or edit the dates).</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/d1-empty.jpg" alt=""><figcaption><b>1</b> Start with the usual ones</figcaption></figure>
-<figure><img src="faq/d2-quick.jpg" alt=""><figcaption><b>2</b> Add document</figcaption></figure>
-<figure><img src="faq/d4-list.jpg" alt=""><figcaption><b>3</b> Expired · Due soon · Valid</figcaption></figure>
-<figure><img src="faq/d5-edit.jpg" alt=""><figcaption><b>4</b> Edit or Renewed today</figcaption></figure>
-<figure><img src="faq/d6-home.jpg" alt=""><figcaption><b>5</b> Alerts on Home</figcaption></figure>
-</div>
-<div class="note">Only names and dates are kept, on this phone. It is a reminder: always check against your licence, medical and company training records.</div>
-</div></details>
-
-<h2>Sharing</h2>
-<details id="friends"><summary>How do I share with friends and family, and what do they see? <span class="tag soon">Coming soon</span></summary><div class="body">
-<div class="note">Friends and Family need a CrewVault account, which is switched on soon. Until then these places show “Coming soon”. The pictures below show how it will work.</div>
-<p><b>Family view</b> — a read-only link to your roster for up to 10 family members.</p>
-<ol>
-<li>Tap <b>Share roster with family</b> on Home (or <b>Family</b> on the Roster page). You'll go to Settings → Family view; sign in with your email if asked.</li>
-<li>Tap <b>Add family member</b>. The first time, enter the name your family will see at the top (for example “Capt John Doe”).</li>
-<li>Enter who it is for (for example “Mom”) — only you see this — and tap <b>Add</b>.</li>
-<li>Tap <b>Share link</b> to send it (WhatsApp, Messages…). They can also open the family page and type the code. The code is shown only once.</li>
-<li>They open the link on their phone and can add it to their Home Screen. Settings shows if each person has opened it; tap <b>Remove</b> to stop sharing with someone.</li>
-</ol>
-<div class="shots">
-<figure><img src="faq/f1-homecard.jpg" alt=""><figcaption><b>1</b> Home: Share roster with family</figcaption></figure>
-<figure><img src="faq/f2-famsection.jpg" alt=""><figcaption><b>2</b> Add family member</figcaption></figure>
-<figure><img src="faq/f3-name.jpg" alt=""><figcaption><b>3</b> Your name for family</figcaption></figure>
-<figure><img src="faq/f4-who.jpg" alt=""><figcaption><b>4</b> Who is it for?</figcaption></figure>
-<figure><img src="faq/f5-link.jpg" alt=""><figcaption><b>5</b> Share the link</figcaption></figure>
-<figure><img src="faq/f7-family.jpg" alt=""><figcaption><b>6</b> What family sees</figcaption></figure>
-</div>
-<p><b>Friends</b> — see crew friends' rosters side by side.</p>
-<ol>
-<li>Open the <b>Friends</b> tab. Use the add-friend button to send a request (they accept it in their app) or share your friend code.</li>
-<li>Your roster and your friends' rosters show day by day. Days you fly together are marked <b>Together</b>, and you're told when a friend's roster changes.</li>
-</ol>
-<div class="shots"><figure><img src="faq/f6-friends.jpg" alt=""><figcaption>Friends: rosters side by side</figcaption></figure></div>
-<p><b>What they will see:</b> your duties, flights, times, layovers, days off and the pilots' names on each flight, from the start of the month. <b>Never</b> your SAP or staff ID, pay, contract or logbook.</p>
-</div></details>
-
-<details id="privacy"><summary>What stays on my phone?</summary><div class="body">
-<p>Rosters, contracts, pay figures, logbook and documents are stored only on your phone and are not collected by CrewVault. Annexure photos, logbook files and roster files are read on the phone and never uploaded. Only when you turn on Friends or Family is your roster (duties, flights, times, layovers and pilots' names) shared with the people you choose. Pay figures are estimates, not an official airline statement.</p>
-</div></details>
-
-<p class="foot">CrewVault · crewvault.pages.dev · Screens use made-up sample data</p>
-</div>
-<script>document.querySelectorAll(".toc a").forEach(a=>a.addEventListener("click",()=>{const d=document.querySelector(a.getAttribute("href"));if(d)d.open=true;}));</script>
+<script>
+const openId=id=>{const d=document.getElementById(id);if(d&&d.tagName==="DETAILS")d.open=true;};
+document.querySelectorAll(".toc a").forEach(a=>a.addEventListener("click",()=>openId(a.getAttribute("href").slice(1))));
+if(location.hash)openId(location.hash.slice(1));
+addEventListener("hashchange",()=>openId(location.hash.slice(1)));
+</script>
 </body></html>
