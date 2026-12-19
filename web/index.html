@@ -89,12 +89,12 @@
 <!-- FLIGHT: briefing, FDTL, logbook, weather -->
 <section class="view" id="v-vai" data-view="vai" aria-labelledby="t-vai">
  <header class="lt-head va-head"><h1 id="t-vai">Vault.ai</h1><button type="button" class="va-clear" id="va-clear">New chat</button></header>
- <p class="lead va-lead">Your assistant for roster, hours, FDTL, training, crew, logbook and your company manual. Worked out on this phone: nothing is sent anywhere.</p>
+ <p class="lead va-lead">Your assistant for roster, hours, FDTL, crew, pay and tax, documents, rules and your company manual. Answers are worked out on this phone. A question it can't answer is sent (just the words, without names) so Vault.ai can learn it.</p>
  <div id="va-log" class="va-log" aria-live="polite"></div>
  <div id="va-sug" class="va-sug"></div>
  <form id="va-form" class="va-form" autocomplete="off"><input id="va-in" type="text" enterkeyhint="send" placeholder="Ask Vault.ai…" aria-label="Ask Vault.ai" maxlength="300"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-2.5-6.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button></form>
- <div class="card va-om-card"><b>Company manual</b><p class="foot" id="va-omst"></p>
-  <div class="va-om-btns"><label class="btn-sec va-add">Add manual<input type="file" id="va-omfile" accept="application/pdf,.pdf,.txt,text/plain" hidden></label><button type="button" class="btn-sec" id="va-omdel" hidden>Remove</button></div></div>
+ <div class="card va-om-card"><b>Company manuals and documents</b><p class="foot" id="va-omst"></p><div id="va-omlist"></div>
+  <div class="va-om-btns"><label class="btn-sec va-add">Add document<input type="file" id="va-omfile" accept="application/pdf,.pdf,.txt,text/plain" multiple hidden></label></div></div>
 </section>
 
 <section class="view" id="v-flight" data-view="flight" aria-labelledby="t-flight">
@@ -566,7 +566,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 114</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 115</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -756,6 +756,7 @@
 <script src="briefparse.js"></script>
 <script src="brief.js"></script>
 <script src="dash.js"></script>
+<script src="vaultkb.js"></script>
 <script src="vaultai.js"></script>
 </body>
 </html>

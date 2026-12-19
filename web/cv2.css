@@ -330,3 +330,17 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 @keyframes va-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.va-fab .va-dial{animation:none}}
 @media (min-width:760px){.va-fab{bottom:24px;right:24px}}
+.va-ul{margin:4px 0 6px;padding-left:18px;font-size:.9rem}.va-ul li{margin:3px 0}
+
+/* Vault.ai: open the page a manual answer comes from */
+.va-omh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.va-open{border:.5px solid var(--gold-line);background:var(--card);color:var(--gold-ink);font:inherit;font-size:.74rem;font-weight:600;padding:4px 9px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.va-doc{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:.5px solid var(--sep)}.va-doc>div{flex:1;min-width:0}
+.va-doc b{display:block;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.va-doc small{color:var(--text2);font-size:.75rem}
+.va-rm{border:0;background:none;color:var(--err);font:inherit;font-size:.8rem;cursor:pointer;padding:4px}
+.va-pv{height:100dvh;border-radius:0}@media (min-width:760px){.va-pv{height:auto;max-height:92dvh;border-radius:16px}}
+.va-pvt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.va-pvbar{position:sticky;top:51px;z-index:1;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--card);border-bottom:.5px solid var(--sep)}
+.va-pvbar .pill{min-width:36px;font-size:1rem}.va-pvn{font-size:.82rem;color:var(--text2)}.va-pvsp{flex:1}
+.va-pvc{overflow-x:auto;padding-top:12px}.va-pvc canvas{display:block;max-width:none}
+.va-pvtxt{white-space:pre-wrap;font:inherit;font-size:.86rem;line-height:1.5}.va-pvtxt mark{background:rgba(255,214,10,.4);color:inherit}

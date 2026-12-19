@@ -154,7 +154,7 @@ function layovers(q){
 function sims(q){
   const all = roster(); if (!all.length) return NO_ROSTER;
   const now = new Date(), wantNext = /\b(next|upcoming|when is|when's)\b/.test(q);
-  const code = (q.toUpperCase().match(/\b(CAT ?[23I]+[A-Z_0-9]*|LPC|OPC|PPC|IR|LOFT|CRM|DGR|SEP|CBT)\b/) || [])[0];
+  const code = /\bcat (ii|iii)\b|\blvo\b/.test(q) ? "CAT" : (q.toUpperCase().match(/\b(LPC|OPC|PPC|IR|LOFT|CRM|DGR|SEP|CBT)\b/) || [])[0];
   let L = all.filter(e => e.kind === "ground" || (e.kind === "flight" && (e.codes || []).length));
   if (/\bsim/.test(q) && !/train/.test(q)) L = L.filter(isSim);
   if (code) L = L.filter(e => (e.codes || []).concat(e.name).some(c => c.toUpperCase().replace(/\s/g, "").includes(code.replace(/\s/g, ""))));
@@ -203,40 +203,60 @@ function places(q){
   return card(esc(S.join(", ")), rows);
 }
 
-// ---- Your company manual, on this phone ----
+// ---- Your company manuals and documents, on this phone ----
+// Each document is kept in IndexedDB: "d:<id>" holds its name and searchable paragraphs, "f:<id>" the PDF itself,
+// so an answer can open the very page it quotes. Nothing here is uploaded.
 const DB = "cv-vaultai", STORE = "om";
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const idbDo = async (mode, fn) => { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, mode), st = tx.objectStore(STORE), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); };
-let OM = null; // {name, added, chunks: [{p, t}]}
-const loadOM = async () => { if (OM) return OM; try { OM = await idbDo("readonly", st => st.get("om")) || null; } catch(e){ OM = null; } return OM; };
-const STOPW = new Set("a an the of to in on for and or is are was be by with at as it this that what which who how does do say says about from under when can i my me we our any per shall should must may".split(" "));
+let OM = null; // [{id, name, added, pages, kind, chunks: [{p, t, l}], texts?}]
+const loadOM = async () => {
+  if (OM) return OM;
+  try {
+    const old = await idbDo("readonly", st => st.get("om"));
+    if (old && old.chunks){ old.id = "m" + old.added.toString(36); old.kind = "old"; await idbDo("readwrite", st => { st.put(old, "d:" + old.id); return st.delete("om"); }); }
+    OM = (await idbDo("readonly", st => st.getAll(IDBKeyRange.bound("d:", "d:\uffff")))) || [];
+  } catch(e){ OM = []; }
+  OM.sort((x, y) => x.added - y.added); return OM;
+};
+const STOPW = new Set("a an the of to in on for and or is are was be by with at as it this that what which who how does do say says about from under when can i my me we our any per shall should must may manual om".split(" "));
 const terms = s => String(s).toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter(w => w.length > 1 && !STOPW.has(w)).map(w => w.replace(/(ies)$/, "y").replace(/([^s])s$/, "$1"));
 const SYN = {fuel: ["fuel"], diversion: ["alternate", "divert"], alternate: ["diversion"], rest: ["rest"], fdp: ["flight duty period"], minimum: ["min"], crosswind: ["wind"], tailwind: ["wind"], rvr: ["visibility"], lvo: ["low visibility", "cat"], mel: ["minimum equipment"], deice: ["de-icing", "anti-icing"]};
-function searchOM(q){
-  const T = terms(q); if (!T.length || !OM) return [];
-  const N = OM.chunks.length, df = {}; for (const t of T) df[t] = OM.chunks.reduce((n, c) => n + (c.l.includes(t) ? 1 : 0), 0);
+// The best paragraphs across every document: [{d (document), i (paragraph number), p, t}]
+function searchOM(q, n = 3){
+  const T = terms(q); if (!T.length || !OM || !OM.length) return [];
+  const all = []; OM.forEach(d => d.chunks.forEach((c, i) => all.push({d, i, c})));
+  const N = all.length, df = {}; for (const t of T) df[t] = all.reduce((k, x) => k + (x.c.l.includes(t) ? 1 : 0), 0);
   const phrase = q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
-  return OM.chunks.map((c, i) => { let s = 0; for (const t of T){ const n = c.l.split(t).length - 1; if (n) s += Math.log(1 + N / (1 + df[t])) * (1 + Math.log(n)); else for (const y of SYN[t] || []) if (c.l.includes(y)) s += 0.5; }
-      const hits = T.filter(t => c.l.includes(t)).length; s *= hits / T.length; if (phrase.length > 8 && c.l.includes(phrase)) s *= 2; return {i, s}; })
-    .filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).map(x => OM.chunks[x.i]);
+  return all.map(x => { const c = x.c; let s = 0; for (const t of T){ const k = c.l.split(t).length - 1; if (k) s += Math.log(1 + N / (1 + df[t])) * (1 + Math.log(k)); else for (const y of SYN[t] || []) if (c.l.includes(y)) s += 0.5; }
+      const hits = T.filter(t => c.l.includes(t)).length; s *= hits / T.length; if (phrase.length > 8 && c.l.includes(phrase)) s *= 2; return {x, s}; })
+    .filter(y => y.s > 0).sort((a, b) => b.s - a.s).slice(0, n).map(({x}) => ({d: x.d, i: x.i, p: x.c.p, t: x.c.t}));
 }
 const mark = (t, q) => { let h = esc(t); for (const w of terms(q).filter(w => w.length > 2)) h = h.replace(new RegExp("(" + w.replace(/[^a-z0-9]/g, "") + "[a-z]*)", "gi"), "<mark>$1</mark>"); return h; };
+// One quoted paragraph, with a link that opens that page of the document
+const hitCard = (c, q) => `<div class="va-card va-om"><div class="va-omh"><small class="va-pg">${OM.length > 1 ? esc(c.d.name) + " · " : ""}Page ${c.p}</small>` +
+  `<button type="button" class="va-open" data-doc="${esc(c.d.id)}" data-p="${c.p}" data-i="${c.i}">Open page ${c.p} ›</button></div><p>${mark(c.t, q)}</p></div>`;
+const docNames = () => OM.map(d => d.name);
 async function manual(q){
   await loadOM();
-  if (!OM) return p("You haven't added your company manual yet. Add it below (Add manual) and I'll search it on this phone. It isn't uploaded anywhere.");
+  if (!OM.length) return p("You haven't added your company manual yet. Add it below (Add document) and I'll search it on this phone. It isn't uploaded anywhere.");
   const hits = searchOM(q);
-  if (!hits.length) return p(`I couldn't find that in <b>${esc(OM.name)}</b>. Try other words, for example "minimum fuel" or "crosswind limit".`);
-  return p(`From <b>${esc(OM.name)}</b>:`) + hits.map(c => `<div class="va-card va-om"><small class="va-pg">Page ${c.p}</small><p>${mark(c.t, q)}</p></div>`).join("") +
-    `<small class="va-note">Quoted from your manual on this phone. Check the full section in the manual itself.</small>`;
+  const where = OM.length === 1 ? `<b>${esc(OM[0].name)}</b>` : "your documents";
+  if (!hits.length) return p(`I couldn't find that in ${where}. Try other words, for example "minimum fuel" or "crosswind limit".`);
+  const from = [...new Set(hits.map(h => h.d.name))];
+  return p(`From <b>${esc(from.join(", "))}</b>:`) + hits.map(c => hitCard(c, q)).join("") +
+    `<small class="va-note">Quoted from your own copy on this phone. Tap <b>Open page</b> to read the whole page.</small>`;
 }
+const pdfLib = async () => {
+  if (!window.pdfjsLib) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/pdf.min.js"; s.onload = ok; s.onerror = () => no(new Error("The PDF reader could not load. Open the app once with internet, then try again.")); document.head.appendChild(s); });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js"; return pdfjsLib;
+};
 async function readManual(file){
   const say = m => { const s = $("va-omst"); if (s) s.textContent = m; };
-  let pages = [];
+  let pages = [], kind = "txt";
   if (/\.pdf$/i.test(file.name) || file.type === "application/pdf"){
-    if (!window.pdfjsLib) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/pdf.min.js"; s.onload = ok; s.onerror = () => no(new Error("The PDF reader could not load. Open the app once with internet, then try again.")); document.head.appendChild(s); });
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
-    const doc = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
-    for (let i = 1; i <= doc.numPages; i++){ if (i % 10 === 1) say(`Reading page ${i} of ${doc.numPages}…`);
+    kind = "pdf"; const doc = await (await pdfLib()).getDocument({data: await file.arrayBuffer()}).promise;
+    for (let i = 1; i <= doc.numPages; i++){ if (i % 10 === 1) say(`Reading ${file.name}: page ${i} of ${doc.numPages}…`);
       const pg = await doc.getPage(i), tc = await pg.getTextContent(); let y = null, line = "", out = [];
       for (const it of tc.items){ const yy = Math.round(it.transform[5]); if (y !== null && Math.abs(yy - y) > 3){ out.push(line); line = ""; } line += (line && !/\s$/.test(line) ? " " : "") + it.str; y = yy; }
       out.push(line); pages.push(out.join("\n")); }
@@ -248,36 +268,190 @@ async function readManual(file){
       const parts = s.length > 600 ? s.match(/[^.]+(?:\.(?!\d)|$)\s*/g).reduce((a, x) => { if (a.length && (a[a.length - 1] + x).length < 500) a[a.length - 1] += x; else a.push(x); return a; }, []) : [s];
       for (const x of parts) chunks.push({p: i + 1, t: (head ? head + " — " : "") + x.trim()}); head = ""; }
     if (head) chunks.push({p: i + 1, t: head}); });
-  if (!chunks.length) throw new Error("No text could be read from this file. A scanned manual (pictures of pages) can't be searched.");
+  if (!chunks.length) throw new Error(`No text could be read from ${file.name}. A scanned document (pictures of pages) can't be searched.`);
   chunks.forEach(c => c.l = c.t.toLowerCase());
-  OM = {name: file.name.replace(/\.[a-z]+$/i, ""), added: Date.now(), pages: pages.length, chunks};
-  await idbDo("readwrite", st => st.put(OM, "om"));
-  return OM;
+  await loadOM();
+  const name = file.name.replace(/\.[a-z]+$/i, ""), same = OM.find(d => d.name === name);
+  const d = {id: same ? same.id : "m" + Date.now().toString(36), name, added: Date.now(), pages: pages.length, kind, chunks};
+  if (kind === "txt") d.texts = pages;
+  await idbDo("readwrite", st => { st.put(d, "d:" + d.id); return kind === "pdf" ? st.put(file, "f:" + d.id) : st.delete("f:" + d.id); });
+  OM = OM.filter(x => x.id !== d.id).concat(d);
+  return d;
+}
+async function removeDoc(id){ await idbDo("readwrite", st => { st.delete("d:" + id); return st.delete("f:" + id); }); OM = (OM || []).filter(d => d.id !== id); }
+
+// ---- The page viewer: opens the quoted page, marks the paragraph, and lets you turn pages and zoom ----
+let pv = null, pvS = null;
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+async function openPage(id, page, idx){
+  await loadOM(); const d = OM.find(x => x.id === id);
+  if (!pv){ pv = document.createElement("dialog"); pv.className = "bf-pv va-pv"; document.body.append(pv);
+    pv.addEventListener("click", e => { const b = e.target.closest("[data-pv]");
+      if (e.target === pv || b && b.dataset.pv === "x") return pv.close();
+      if (!b || !pvS) return;
+      if (b.dataset.pv === "prev" && pvS.page > 1) pvS.page--, pvS.idx = null;
+      else if (b.dataset.pv === "next" && pvS.page < pvS.d.pages) pvS.page++, pvS.idx = null;
+      else if (b.dataset.pv === "zin") pvS.zoom = Math.min(3, pvS.zoom + .5);
+      else if (b.dataset.pv === "zout") pvS.zoom = Math.max(1, pvS.zoom - .5);
+      else return;
+      drawPage(); }); }
+  if (!d){ pvS = null; pv.innerHTML = `<div class="bf-pvh"><b>Document</b><button type="button" class="pill" data-pv="x">Done</button></div><div class="bf-pvc"><p class="bf-sub">This document has been removed from this phone. Add it again to open its pages.</p></div>`; pv.showModal(); return; }
+  pvS = {d, page: +page, idx: idx == null ? null : +idx, zoom: 1, pdf: null};
+  pv.innerHTML = `<div class="bf-pvh"><b class="va-pvt"></b><button type="button" class="pill" data-pv="x">Done</button></div>` +
+    `<div class="va-pvbar"><button type="button" class="pill" data-pv="prev" aria-label="Previous page">‹</button><span class="va-pvn"></span><button type="button" class="pill" data-pv="next" aria-label="Next page">›</button>` +
+    `<span class="va-pvsp"></span><button type="button" class="pill" data-pv="zout" aria-label="Zoom out">−</button><button type="button" class="pill" data-pv="zin" aria-label="Zoom in">+</button></div><div class="bf-pvc va-pvc"></div>`;
+  pv.showModal(); drawPage();
+}
+async function drawPage(){
+  const S = pvS, {d} = S, box = pv.querySelector(".va-pvc");
+  pv.querySelector(".va-pvt").textContent = d.name; pv.querySelector(".va-pvn").textContent = `Page ${S.page} of ${d.pages}`;
+  const want = S.idx != null && d.chunks[S.idx] && d.chunks[S.idx].p === S.page ? d.chunks[S.idx].t : "";
+  if (d.kind === "txt"){ const t = esc((d.texts || [])[S.page - 1] || ""); box.innerHTML = `<pre class="va-pvtxt">${want ? t.replace(esc(want.split(" — ").pop().slice(0, 60)), m => `<mark>${m}</mark>`) : t}</pre>`; return; }
+  if (d.kind === "old"){ box.innerHTML = `<p class="bf-sub">This manual was added before pages could be opened. Remove it and add it again to read whole pages here.</p>` + (want ? `<div class="va-card va-om"><p>${esc(want)}</p></div>` : ""); return; }
+  box.innerHTML = `<p class="bf-sub">Opening page ${S.page}…</p>`;
+  try {
+    if (!S.pdf){ const blob = await idbDo("readonly", st => st.get("f:" + d.id)); if (!blob) throw new Error("gone"); S.pdf = await (await pdfLib()).getDocument({data: await blob.arrayBuffer()}).promise; }
+    if (pvS !== S) return;
+    const pg = await S.pdf.getPage(S.page), vp0 = pg.getViewport({scale: 1});
+    const w = (Math.min(innerWidth, 920) - 24) * S.zoom, scale = Math.min(4, w / vp0.width * (devicePixelRatio || 1)), vp = pg.getViewport({scale});
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; c.style.width = w + "px";
+    await pg.render({canvasContext: c.getContext("2d"), viewport: vp}).promise;
+    let top = null;
+    if (want){ // mark the lines of the quoted paragraph
+      const W = " " + norm(want) + " ", g = c.getContext("2d"), tc = await pg.getTextContent(); g.fillStyle = "rgba(255,214,10,.33)";
+      for (const it of tc.items){ const n = norm(it.str); if (n.length < 6 || !W.includes(" " + n + " ")) continue;
+        const [, , , dd, e, ff] = pdfjsLib.Util.transform(vp.transform, it.transform), h = Math.abs(dd), x0 = Math.max(0, e - 4), wd = it.width * scale + 8;
+        g.fillRect(x0, ff - h - 2, wd, h + 6); if (top === null || ff - h < top) top = ff - h; } }
+    if (pvS !== S || S.page !== pg.pageNumber) return;
+    box.innerHTML = ""; box.append(c);
+    if (top !== null) requestAnimationFrame(() => { pv.scrollTop = Math.max(0, top / (c.width / w) - 120); }); else pv.scrollTop = 0;
+  } catch(e){ box.innerHTML = `<p class="bf-sub">${e.message === "gone" ? "The PDF isn't on this phone any more. Add the document again to open its pages." : "This page couldn't be shown."}</p>` + (want ? `<div class="va-card va-om"><p>${esc(want)}</p></div>` : ""); }
 }
 
-// ---- Which question is it ----
+// ---- Pay and tax, from the salary screen and History ----
+const inr = n => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+const lakh = n => n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} crore` : `₹${(n / 1e5).toFixed(2)} lakh`;
+const payHist = () => { try { const a = JSON.parse(localStorage.getItem("aix-history") || "[]"); return Array.isArray(a) ? a.filter(h => h && h.m) : []; } catch(e){ return []; } };
+const mLabel = m => { const [y, mo] = String(m).split("-"); return `${MON[+mo - 1]} ${y}`; };
+const fyOf = d => d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; // Indian financial year starts in April
+function nowPay(){ try { const A = window.__app; if (!A) return null; const x = A.calcFor(A.rank(), A.vals()[A.rank()], A.sub()); return x && x.chk && x.chk.ok ? x.r : null; } catch(e){ return null; } }
+// New-regime tax on a year's salary: standard deduction, slabs, the 87A rebate (with marginal relief), surcharge and 4% cess
+function newRegime(income){
+  const t = Math.max(0, income - 75000), sl = [[4e5, 0], [8e5, .05], [12e5, .10], [16e5, .15], [20e5, .20], [24e5, .25], [Infinity, .30]];
+  let tax = 0, lo = 0; for (const [hi, r] of sl){ if (t > lo) tax += (Math.min(t, hi) - lo) * r; lo = hi; }
+  if (t <= 12e5) tax = 0; else tax = Math.min(tax, t - 12e5);
+  const sc = t > 2e7 ? .25 : t > 1e7 ? .15 : t > 5e6 ? .10 : 0;
+  return {taxable: t, tax: Math.round(tax * (1 + sc) * 1.04)};
+}
+function oldRegime(income, ded){
+  const t = Math.max(0, income - 50000 - ded); let tax = 0;
+  if (t > 25e4) tax += (Math.min(t, 5e5) - 25e4) * .05; if (t > 5e5) tax += (Math.min(t, 1e6) - 5e5) * .2; if (t > 1e6) tax += (t - 1e6) * .3;
+  if (t <= 5e5) tax = 0; const sc = t > 5e7 ? .37 : t > 2e7 ? .25 : t > 1e7 ? .15 : t > 5e6 ? .10 : 0;
+  return {taxable: t, tax: Math.round(tax * (1 + sc) * 1.04)};
+}
+function myTax(q){
+  const H = payHist(), cur = nowPay(), fy = fyOf(new Date());
+  const inFy = H.filter(h => { const [y, m] = h.m.split("-").map(Number); return fyOf(new Date(y, m - 1, 1)) === fy; });
+  const avg = inFy.length ? inFy.reduce((t, h) => t + (h.gross || 0), 0) / inFy.length : H.length ? H.slice(-3).reduce((t, h) => t + (h.gross || 0), 0) / Math.min(3, H.length) : cur ? cur.gross : 0;
+  if (!avg) return p(`I need your salary first. Fill in this month on the ${link("#calc", "Salary screen")} or save a month to History, and I'll work out your tax.`);
+  const year = avg * 12, N = newRegime(year), O = oldRegime(year, 150000 + 25000), better = N.tax <= O.tax ? "new" : "old";
+  let out = "";
+  if (inFy.length){ const tx = inFy.reduce((t, h) => t + (h.taxA || 0), 0), gr = inFy.reduce((t, h) => t + (h.gross || 0), 0);
+    out += p(`So far this financial year (FY ${fy}-${String(fy + 1).slice(2)}), from ${inFy.length} month${inFy.length === 1 ? "" : "s"} in History:`) +
+      card("", [["Gross", inr(gr)], ["Tax (CrewVault estimate)", inr(tx)], ["Take-home", inr(gr - tx)], ["Last saved", `${mLabel(inFy[inFy.length - 1].m)}: tax ${inr(inFy[inFy.length - 1].taxA)}`]]); }
+  else if (cur) out += p("This month on the Salary screen:") + card("", [["Gross", inr(cur.gross)], [`Tax at ${cur.tax}%`, inr(cur.taxA)], ["Take-home", inr(cur.net)]]);
+  out += p(`At about <b>${inr(avg)}</b> gross a month (<b>${lakh(year)}</b> a year), your income tax for the year would be roughly:`) +
+    card("", [["New regime", `<span class="va-big">${inr(N.tax)}</span> <small>(${(N.tax / year * 100).toFixed(1)}% of gross)</small>`], ["Old regime", `${inr(O.tax)} <small>with ₹1.5 lakh 80C and ₹25,000 80D</small>`], ["Per month (new)", inr(N.tax / 12)]],
+      `The ${better} regime looks lower for you${better === "old" ? ", if you really have those deductions" : ""}. Employer NPS (up to 14% of basic) lowers it further in the new regime.`) +
+    `<small class="va-note">An estimate on salary only, with cess and surcharge. Your Form 16 and a CA's working are what count. The Salary screen uses a flat ${cur ? cur.tax : "tax"}% you can change.</small>`;
+  return out;
+}
+function pay(q){
+  const H = payHist(), cur = nowPay(), P = period(q);
+  if (P && !/this month/.test(q)){ const L = H.filter(h => { const [y, m] = h.m.split("-").map(Number); const d = new Date(y, m - 1, 1); return d >= new Date(P.a.getFullYear(), P.a.getMonth(), 1) && d <= P.b; });
+    if (!L.length) return p(`No months saved in History for ${esc(P.label)}. ${link("#history", "Open History")}`);
+    const S = k => L.reduce((t, h) => t + (h[k] || 0), 0);
+    return p(`From History for <b>${esc(P.label)}</b>:`) + card("", L.map(h => [mLabel(h.m), `${inr(h.net)} <small>take-home · ${h.bh || 0} h</small>`]).concat(L.length > 1 ? [["Total take-home", `<span class="va-big">${inr(S("net"))}</span>`], ["Gross", inr(S("gross"))], ["Tax", inr(S("taxA"))]] : []));
+  }
+  if (!cur) return p(`Fill in this month on the ${link("#calc", "Salary screen")} and I'll tell you your pay.`);
+  return p("This month on the Salary screen:") + card("", [["Take-home", `<span class="va-big">${inr(cur.net)}</span>`], ["Gross", inr(cur.gross)], ["Block hours", String(cur.bh)], [`Tax (${cur.tax}%)`, inr(cur.taxA)]]) +
+    (H.length ? p(`Last saved month: ${esc(mLabel(H[H.length - 1].m))}, take-home ${inr(H[H.length - 1].net)}.`) : "") + link("#breakdown", "See the breakdown");
+}
+function docs(q){
+  const D = window.__docs; let L = []; try { L = D ? D.load() : []; } catch(e){}
+  if (!L.length) return p(`You haven't added documents yet. ${link("#docs", "Add your licence, medical and other documents")} and I'll keep track of their expiry.`);
+  const w = q.match(/\b(medical|licen[cs]e|passport|rtr|frtol|elp|aep|ir|lpc|opc|visa|crm|dgr|sep)\b/);
+  let l = L.map(o => Object.assign({}, o, {st: D.status(o)})); if (w) l = l.filter(o => (o.name + " " + (o.type || "")).toLowerCase().includes(w[1].slice(0, 5)));
+  l.sort((a, b) => (a.st.days == null ? 1e9 : a.st.days) - (b.st.days == null ? 1e9 : b.st.days));
+  if (!l.length) return p(`I couldn't find ${esc(w[1])} in your documents. ${link("#docs", "Open Documents")}`);
+  return p(w ? "Here it is:" : "Your documents, soonest first:") + card("", l.slice(0, 10).map(o => [esc(o.name), `${o.expires ? esc(ddY(new Date(o.expires))) : "-"}<br><small class="${o.st.k === "exp" || o.st.k === "due" ? "va-bad" : ""}">${esc(o.st.txt)}</small>`])) + link("#docs", "Open Documents");
+}
+
+// ---- Built-in know-how (vaultkb.js), with your manual's own words when you've added it ----
+async function know(raw, hit){
+  let out = hit.html; await loadOM();
+  if (OM.length){ const m = searchOM(raw, 2); if (m.length) out += p(`<b>From ${esc([...new Set(m.map(c => c.d.name))].join(", "))}:</b>`) + m.map(c => hitCard(c, raw)).join(""); }
+  return out;
+}
+
+// ---- Reading the question: spelling, follow-ups, which answer ----
+const VOC = ["roster","hours","layover","layovers","simulator","training","logbook","captain","officer","standby","deadhead","legal","limits","limit","taxes","salary","medical","licence","license","manual","crosswind","minimum","minima","approach","category","schedule","tomorrow","yesterday","flight","flights","duties","month","crew","pilot","weather","expiry","expire","regime","income","document","documents","take-home","earnings","next","week","fuel","visibility","autoland","contingency","reserve","alternate","landing","takeoff","today","sectors","night"];
+function lev(a, b){ const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9; const d = Array.from({length: m + 1}, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+const fix = q => q.replace(/[a-z]{5,}/g, w => { if (VOC.includes(w)) return w; let best = null, bd = 9; for (const v of VOC){ const x = lev(w, v); if (x < bd){ bd = x; best = v; } } return bd <= (w.length > 7 ? 2 : 1) ? best : w; })
+  .replace(/\bcat\s*(?:-|\s)?(3|iii)\b/g, "cat iii").replace(/\bcat\s*(?:-|\s)?(2|ii)\b/g, "cat ii").replace(/\btaxs?\b/g, "tax");
+const PERIOD_RE = /\b(today|tomorrow|yesterday|this|last|next|previous|past|coming)\s+(month|week|year|\d+\s*days?)\b|\b\d{1,2}(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b|\b(today|tomorrow|yesterday)\b/g;
+let last = null; // the previous question, for "and last month?"
+const followUp = q => { const t = q.trim(); if (!last) return null;
+  if (/^(and|what about|how about|same for|also|for)\b/.test(t) || (t.split(" ").length <= 4 && period(q) && t.replace(PERIOD_RE, "").replace(/\b(and|what|about|how|for|in|the|of)\b/g, "").trim().length < 3))
+    return " " + last.replace(PERIOD_RE, " ") + " " + t.replace(/^(and|what about|how about|same for|also|for)\b/, "") + " ";
+  return null; };
+const MINE = /\b(my|me|mine|am i|i am|im|i'm|do i|did i|have i|will i|i have|i fly|i flew|i'll)\b/;
+function learn(raw){ // a question Vault.ai couldn't answer: only the words of the question are sent, so it can learn (names are taken out)
+  try { const t = String(raw).replace(/\b(with|capt|captain|fo|f\/o|officer|mr|ms|mrs)\s+([a-z]+(\s+[a-z]+)?)/gi, "$1 [name]").replace(/(?!^)\b[A-Z][a-z]{2,}\b/g, "[name]");
+    window.AppReport && window.AppReport.error("vaultai", {message: "Vault.ai couldn't answer: " + t.slice(0, 160)}); } catch(e){}
+}
+
 const HELLO = /^(hi|hello|hey|namaste|good (morning|afternoon|evening))\b/;
-async function answer(raw){
-  const q = " " + raw.toLowerCase().replace(/[?!]/g, " ").replace(/\s+/g, " ") + " ";
-  if (HELLO.test(q.trim()) || /\b(help|what can you)\b/.test(q)) return p(`Hello${myName() ? " " + esc(myName().split(" ")[0]) : ""}! Ask me about your roster, hours, FDTL, sims and training, layovers, who you fly with, your logbook, or your company manual. Tap a suggestion below to start.`);
-  if (/\b(om|om-?a|manual|policy|procedure|sop|according to|what does .* say)\b/.test(q)) return manual(raw);
-  // Operating questions (fuel, wind, minima, MEL…) are for the manual, not your own data
-  if (/\b(crosswind|tailwind|wind limit|rvr|decision height|minima|fuel|contingency|reserve fuel|alternate|diversion|holding|mel|cdl|de-?ic|anti-?ic|runway|stabili[sz]ed|go-?around|callouts?|approach ban)\b/.test(q)) return manual(raw);
+async function route(q, raw){
+  const kb = window.__vaikb ? window.__vaikb.find(q) : null, mine = MINE.test(q);
+  if (HELLO.test(q.trim()) && q.trim().split(" ").length <= 3) return p(`Hello${myName() ? " " + esc(myName().split(" ")[0]) : ""}! What would you like to know? Your next duty, hours, FDTL, crew, pay and tax, documents, or something from the manual.`);
+  if (kb && kb.id === "app") return kb.html;
+  if (/\b(om|om-?[a-d]|manual|manuals|fcom|fctm|qrh|sop|sops|circular|document says|according to|what does .* say)\b/.test(q)){ await loadOM(); if (OM.length && searchOM(raw).length || !kb) return manual(raw); }
+  if (/\b(weather|metar|taf|forecast|visibility at|fog)\b/.test(q) && !/\b(read|decode|what is a|whats a|what's a|mean)\b/.test(q))
+    return p(`For live weather, open a flight on your ${link("#roster", "Roster")} and tap <b>Weather</b>: it shows the METAR and TAF for both airports at your times, decoded. Ask me "how do I read a METAR" for the codes.`);
+  // pay, tax and documents
+  if (/\b(tax|taxes|tds|income tax|regime|itr|form 16)\b/.test(q)) return mine || /\b(how much|estimate|this year|pay)\b/.test(q) && !/\b(slab|rule|rate|how does)\b/.test(q) ? myTax(q) : know(raw, kb || window.__vaikb.find("tax regime"));
+  if (/\b(salary|take-?home|earnings?|pay|paid|net pay|gross)\b/.test(q) && !/\b(rule|how is)\b/.test(q)) return pay(q);
+  if (/\b(medical|licen[cs]e|passport|expir\w*|documents?|valid|validity|renew\w*)\b/.test(q) && !/\b(cat|lvo)\b/.test(q)) return docs(q);
+  // rules and know-how (unless it's about your own roster)
+  if (kb && (!mine || ["cat", "lvto", "fuel", "metar", "crosswind"].includes(kb.id)) && !/\b(next|when is|this month|last month|upcoming)\b/.test(q)) return know(raw, kb);
+  if (/\b(crosswind|tailwind|rvr|decision height|minima|contingency|diversion|holding|mel|cdl|de-?ic|anti-?ic|stabili[sz]ed|go-?around|callouts?|approach ban|procedure|policy|sop)\b/.test(q)) return manual(raw);
+  // your own data
   if (/\b(fdtl|legal|limits?|fdp|duty time|duty period|rest|how much .*left|can i fly|over the limit|cumulative)\b/.test(q)) return fdtl(q);
   if (/\b(who|fly with|flew with|flying with|crew|captain|copilot|co-pilot|first officer|fo|pilots?)\b/.test(q)) return crew(q);
   if (/\b(hotel|layovers?|night ?stops?|staying|stay)\b/.test(q)) return layovers(q);
-  if (/\b(sims?|simulator|training|trainings|checks?|lpc|opc|ppc|cat ?2|cat ?3|cat2_3|instruct|trg|crm|dgr|sep)\b/.test(q)) return sims(q);
+  if (/\b(sims?|simulator|training|trainings|checks?|lpc|opc|ppc|cat ii|cat iii|cat2_3|instruct|trg|crm|dgr|sep)\b/.test(q)) return sims(q);
   if (/\b(logbook|pic|career|total time|night hours|vt-?[a-z]{3})\b/.test(q)) return logbook(q);
   if (/\b(hours|flown|block|sod|deadhead|how much .*fl|how many hours|flying time|flight time)\b/.test(q)) return hours(q);
   if (/\b(how many times|last time|been to|when .* (to|in))\b/.test(q)){ const a = places(q); if (a) return a; }
   if (/\b(next|upcoming|tomorrow|today|duty|duties|roster|off|leave|standby|schedule|when is|what.*on)\b/.test(q) || period(q)) return duties(q);
+  if (kb) return know(raw, kb);
   const a = places(q); if (a) return a;
-  await loadOM(); if (OM){ const r = await manual(raw); if (!/couldn't find/.test(r)) return r; }
-  return p("I'm not sure about that one yet. I can answer about your hours, FDTL, duties, sims and training, layovers, crew, logbook and your company manual. Try one of the suggestions below.");
+  await loadOM(); if (OM.length){ const r = await manual(raw); if (!/couldn't find/.test(r)) return r; }
+  return null;
+}
+async function answer(raw){
+  let q = fix(" " + raw.toLowerCase().replace(/[?!,]/g, " ").replace(/\s+/g, " ") + " ");
+  const f = followUp(q); if (f) q = f;
+  const a = await route(q, raw);
+  if (a){ last = q; return a; }
+  learn(raw);
+  return p("I don't know that one yet, and I've noted it so I can learn it. Meanwhile I can help with your roster, hours, FDTL, crew, sims and training, pay and tax, documents, logbook, rules like CAT II/III and fuel, and your company manual.");
 }
 
 // ---- The screen ----
-const SUGGEST = ["What's my next duty?", "Hours this month", "Am I legal for my next flight?", "Who's my crew on my next flight?", "When is my next sim?", "Layovers this month", "Logbook total", "What does the OM say about minimum fuel?"];
+const SUGGEST = ["What's my next duty?", "Am I legal for my next flight?", "How much tax will I pay this year?", "Who's my crew on my next flight?", "When is my next sim?", "CAT III minima on the B737", "Hours this month", "When does my medical expire?", "Layovers this month", "Fuel policy"];
 const HKEY = "cv-vai-chat";
 const hist = () => { try { return JSON.parse(sessionStorage.getItem(HKEY) || "[]"); } catch(e){ return []; } };
 function bubble(who, html){ const box = $("va-log"); box.insertAdjacentHTML("beforeend", `<div class="va-msg va-${who}">${who === "ai" ? `<span class="va-av">${logo()}</span>` : ""}<div class="va-b">${html}</div></div>`); box.lastElementChild.scrollIntoView({block: "end", behavior: "smooth"}); }
@@ -287,20 +461,25 @@ async function ask(text){
   let a; try { a = await answer(text); } catch(e){ a = p("Something went wrong working that out: " + esc(e.message || e)); }
   bubble("ai", a); h.push(["ai", a]); try { sessionStorage.setItem(HKEY, JSON.stringify(h.slice(-40))); } catch(e){}
 }
-async function omState(){ await loadOM(); const s = $("va-omst"), d = $("va-omdel"); if (!s) return;
-  s.textContent = OM ? `${OM.name} · ${OM.pages} pages · added ${ddY(new Date(OM.added))}. Kept on this phone only.` : "No manual added. Add your company's operations manual (PDF) to ask questions from it. It's read and kept on this phone, never uploaded.";
-  if (d) d.hidden = !OM; }
+async function omState(){ await loadOM(); const s = $("va-omst"), L = $("va-omlist"); if (!s) return;
+  s.textContent = OM.length ? "Kept on this phone only, never uploaded. Answers link to the page they come from." : "Add your company's manuals and documents (PDF), for example OM-A, OM-B, SOPs or circulars. They're read and kept on this phone, never uploaded, and answers open the page they quote.";
+  if (L) L.innerHTML = OM.map(d => `<div class="va-doc"><div><b>${esc(d.name)}</b><small>${d.pages} page${d.pages === 1 ? "" : "s"} · added ${ddY(new Date(d.added))}</small></div>` +
+    `<button type="button" class="va-open" data-doc="${esc(d.id)}" data-p="1">Open</button><button type="button" class="va-rm" data-rm="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></div>`).join(""); }
 function render(){
   const v = $("v-vai"); if (!v || v.dataset.ready) return; v.dataset.ready = "1";
   const box = $("va-log"), h = hist();
   if (h.length) h.forEach(([w, x]) => bubble(w, x));
-  else bubble("ai", p(`Hi${myName() ? " " + esc(myName().split(" ")[0]) : ""}, I'm <b>Vault.ai</b>. Ask me anything about your roster, hours, FDTL, sims and training, layovers, the pilots you fly with, your logbook or your company manual.`) + `<small class="va-note">Everything is worked out on this phone. Nothing you ask or have saved is sent anywhere.</small>`);
+  else bubble("ai", p(`Hi${myName() ? " " + esc(myName().split(" ")[0]) : ""}, I'm <b>Vault.ai</b>. Ask me anything about your roster, hours, FDTL, sims and training, layovers, the pilots you fly with, your logbook or your company manual.`) + `<small class="va-note">Answers are worked out on this phone from what you have saved. Only a question I can't answer is sent, just its words without names, so I can learn it.</small>`);
   $("va-sug").innerHTML = SUGGEST.map(s => `<button type="button" class="va-chip">${esc(s)}</button>`).join("");
   $("va-sug").addEventListener("click", e => { const b = e.target.closest(".va-chip"); if (b) ask(b.textContent); });
   $("va-form").addEventListener("submit", e => { e.preventDefault(); const i = $("va-in"); const t = i.value; i.value = ""; ask(t); });
-  $("va-omfile").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { const m = await readManual(f); omState(); bubble("ai", p(`Added <b>${esc(m.name)}</b> (${m.pages} pages). Ask me anything from it.`)); } catch(err){ $("va-omst").textContent = err.message || String(err); } });
-  $("va-omdel").addEventListener("click", async () => { if (!confirm("Remove the manual from this phone?")) return; OM = null; try { await idbDo("readwrite", st => st.delete("om")); } catch(e){} omState(); });
+  $("va-omfile").addEventListener("change", async e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+    const done = [];
+    for (const f of fs){ try { done.push(await readManual(f)); } catch(err){ $("va-omst").textContent = err.message || String(err); return; } }
+    omState(); bubble("ai", p(`Added ${done.map(m => `<b>${esc(m.name)}</b> (${m.pages} pages)`).join(", ")}. Ask me anything from ${done.length > 1 ? "them" : "it"}, and I'll show the page it's on.`)); });
+  $("va-omlist").addEventListener("click", async e => { const b = e.target.closest("[data-rm]"); if (!b) return; const d = OM.find(x => x.id === b.dataset.rm);
+    if (!d || !confirm(`Remove ${d.name} from this phone?`)) return; try { await removeDoc(d.id); } catch(err){} omState(); });
+  v.addEventListener("click", e => { const b = e.target.closest(".va-open"); if (b) openPage(b.dataset.doc, b.dataset.p, b.dataset.i); });
   $("va-clear").addEventListener("click", () => { try { sessionStorage.removeItem(HKEY); } catch(e){} box.innerHTML = ""; v.dataset.ready = ""; render(); });
   omState();
 }
@@ -322,5 +501,5 @@ function fab(){
 }
 function start(){ fab(); addEventListener("hashchange", () => { if (location.hash === "#vai") render(); }); if (location.hash === "#vai") render(); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-window.__vai = {answer, ask, period, searchOM, readManual, loadOM};
+window.__vai = {answer, ask, period, searchOM, readManual, loadOM, openPage, removeDoc};
 })();
