@@ -25,7 +25,7 @@
 <!-- Sidebar: iPad and desktop -->
 <nav class="sidebar" aria-label="Sections">
  <div class="sb-title">CrewVault</div>
- <a href="#home" data-nav="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
+ <a href="#home" data-nav="home vai"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg>Roster</a>
  <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg>Flight</a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg>Salary</a>
@@ -87,6 +87,16 @@
 </section>
 
 <!-- FLIGHT: briefing, FDTL, logbook, weather -->
+<section class="view" id="v-vai" data-view="vai" aria-labelledby="t-vai">
+ <header class="lt-head va-head"><h1 id="t-vai">Vault.ai</h1><button type="button" class="va-clear" id="va-clear">New chat</button></header>
+ <p class="lead va-lead">Your assistant for roster, hours, FDTL, training, crew, logbook and your company manual. Worked out on this phone: nothing is sent anywhere.</p>
+ <div id="va-log" class="va-log" aria-live="polite"></div>
+ <div id="va-sug" class="va-sug"></div>
+ <form id="va-form" class="va-form" autocomplete="off"><input id="va-in" type="text" enterkeyhint="send" placeholder="Ask Vault.ai…" aria-label="Ask Vault.ai" maxlength="300"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-2.5-6.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></button></form>
+ <div class="card va-om-card"><b>Company manual</b><p class="foot" id="va-omst"></p>
+  <div class="va-om-btns"><label class="btn-sec va-add">Add manual<input type="file" id="va-omfile" accept="application/pdf,.pdf,.txt,text/plain" hidden></label><button type="button" class="btn-sec" id="va-omdel" hidden>Remove</button></div></div>
+</section>
+
 <section class="view" id="v-flight" data-view="flight" aria-labelledby="t-flight">
  <header class="lt-head"><h1 id="t-flight">Flight</h1></header>
  <div id="fl-next"></div>
@@ -556,7 +566,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 113</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 114</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -593,7 +603,7 @@
 
 <!-- Tab bar: phone -->
 <nav class="tabbar" aria-label="Sections">
- <a href="#home" data-nav="home friends history"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+ <a href="#home" data-nav="home friends history vai"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
  <a href="#roster" data-nav="roster"><svg aria-hidden="true"><use href="#i-roster"/></svg><span>Roster</span></a>
  <a href="#flight" data-nav="flight brief fdtl logbook"><svg aria-hidden="true"><use href="#i-fly"/></svg><span>Flight</span></a>
  <a href="#calc" data-nav="calc breakdown"><svg aria-hidden="true"><use href="#i-calc"/></svg><span>Salary</span></a>
@@ -703,6 +713,7 @@
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M5 20.5v-7M10 20.5V8M15 20.5v-10M20 20.5V4.5M3.5 20.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
  <symbol id="i-friends" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><circle cx="17" cy="9.2" r="2.6"/><path d="M16.6 14.5c2.4.1 4.1 1.8 4.6 4.7"/></g></symbol>
  <symbol id="i-padd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20.5c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6M19 7.5v6M16 10.5h6"/></g></symbol>
+ <symbol id="i-vai" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/><path d="M5.5 15.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></g></symbol>
  <symbol id="i-brief" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M12 9.5v7M9 12.6l3-1.1 3 1.1M10.6 16.5l1.4-.6 1.4.6"/></g></symbol><symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.6 16c.5-1.5 1.6-2.2 2.9-2.2s2.4.7 2.9 2.2M14 10h4M14 13.5h3"/></g></symbol>
  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5V13z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
  <symbol id="i-vault" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="6" width="17" height="13.5" rx="2.5"/><path d="M7 6V4.5h10V6M3.5 10.5h17M10 14h4"/></g></symbol>
@@ -745,5 +756,6 @@
 <script src="briefparse.js"></script>
 <script src="brief.js"></script>
 <script src="dash.js"></script>
+<script src="vaultai.js"></script>
 </body>
 </html>

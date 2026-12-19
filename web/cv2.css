@@ -285,3 +285,48 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 .cv2-ta{margin-top:8px}.cv2-ta a{font-size:.86rem;font-weight:600;color:var(--gold-ink,#8A6A33);text-decoration:none}
 :root[data-theme=dark] .cv2-key i:not([class]){background:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cv2-key i:not([class]){background:var(--accent)}}
+
+/* ---- Vault.AI (vaultai.js) ---- */
+.va-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.va-clear{border:0;background:var(--fill);color:var(--text2);font:inherit;font-size:.85rem;padding:7px 12px;border-radius:999px}
+.va-lead{margin-bottom:12px}
+.va-log{display:flex;flex-direction:column;gap:12px;margin:4px 0 12px}
+.va-msg{display:flex;gap:8px;align-items:flex-start;max-width:100%}
+.va-me{justify-content:flex-end}
+.va-av{flex:none;width:30px;height:30px}.va-av svg{width:30px;height:30px;display:block}
+.va-b{min-width:0;max-width:86%;padding:10px 13px;border-radius:18px;font-size:.95rem;line-height:1.4}
+.va-ai .va-b{background:var(--card);border-top-left-radius:6px;box-shadow:var(--shadow);border:.5px solid var(--sep)}
+.va-me .va-b{background:var(--navy-800);color:#F3EFE7;border-top-right-radius:6px}
+:root[data-theme=dark] .va-me .va-b{background:var(--gold);color:#101C2C}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .va-me .va-b{background:var(--gold);color:#101C2C}}
+.va-b p{margin:0 0 6px}.va-b p:last-child{margin-bottom:0}
+.va-card{background:var(--fill);border-radius:12px;padding:9px 11px;margin:6px 0}
+.va-ct{display:block;font-size:.85rem;margin-bottom:4px;color:var(--text)}
+.va-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:.5px solid var(--sep);font-size:.88rem}
+.va-ct+.va-row,.va-card>.va-row:first-child{border-top:0}
+.va-row>span{color:var(--text2);flex:none;max-width:42%}.va-row>b{font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.va-row small{color:var(--text3);font-weight:500}
+.va-big{font-size:1.05rem;color:var(--gold-ink)}
+.va-bad{color:var(--err)}
+.va-foot,.va-note{display:block;color:var(--text3);font-size:.78rem;margin-top:5px}
+.va-link{display:inline-block;margin-top:6px;font-size:.88rem;font-weight:600;color:var(--gold-ink);text-decoration:none}
+.va-om p{font-size:.86rem;margin:2px 0 0}.va-pg{color:var(--gold-ink);font-weight:600;font-size:.75rem}
+.va-om mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
+.va-sug{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.va-sug::-webkit-scrollbar{display:none}
+.va-chip{flex:none;border:.5px solid var(--gold-line);background:var(--card);color:var(--text);font:inherit;font-size:.85rem;padding:8px 12px;border-radius:999px}
+.va-form{position:sticky;bottom:calc(var(--tabbar-h,64px) + env(safe-area-inset-bottom) + 8px);display:flex;gap:8px;background:var(--card);border:.5px solid var(--sep-strong);border-radius:999px;padding:5px 5px 5px 16px;box-shadow:var(--shadow);z-index:2}
+.va-form input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:1rem;outline:none}
+.va-form button{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--navy-800);color:var(--gold);display:grid;place-items:center}
+.va-form button svg{width:20px;height:20px}
+.va-om-card{margin-top:16px}.va-om-btns{display:flex;gap:8px;margin-top:8px}.va-add{cursor:pointer}
+.sc-vai svg{color:var(--gold-ink)}
+.va-om-btns .btn-sec{border:.5px solid var(--gold-line);background:var(--fill);color:var(--text);font:inherit;font-size:.9rem;font-weight:600;padding:9px 14px;border-radius:12px}
+.va-fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 74px);z-index:29;width:58px;height:58px;border-radius:50%;
+  box-shadow:0 2px 6px rgba(16,28,44,.18),0 10px 26px rgba(16,28,44,.26);display:block;-webkit-tap-highlight-color:transparent}
+.va-fab[hidden]{display:none}
+.va-fab svg{width:58px;height:58px;display:block}
+.va-fab .va-dial{transform-origin:24px 24px;animation:va-spin 30s linear infinite}
+.va-fab:active{transform:scale(.93);transition:transform .12s}
+@keyframes va-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.va-fab .va-dial{animation:none}}
+@media (min-width:760px){.va-fab{bottom:24px;right:24px}}
