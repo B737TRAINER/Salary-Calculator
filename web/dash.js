@@ -175,7 +175,9 @@ function recency(){
     : L("cvt-crew") !== "cabin" && /^(de|tri|tre|ltc)$/.test(L("cvt-con-rank"));
   const pic90 = d90.reduce((t, x) => t + (x.f.pic || 0), 0), blk90 = d90.reduce((t, x) => t + (x.f.m || 0), 0);
   // Take-offs and landings: the T/O and LDG ticks on your sectors; with no ticks in the 90 days, every sector operated
-  const T = CVLog.tol ? CVLog.tol() : {}, ticked = d90.some(x => T[CVLog.sKey(x.f)]);
+  const T0 = CVLog.tol ? CVLog.tol() : {}, T = {}; // a landing count saved for eGCA counts as a landing tick
+  for (const x of done){ const k = CVLog.sKey(x.f), o = Object.assign({}, T0[k]); if ((x.f.ld || 0) + (x.f.ln || 0) > 0) o.ld = 1; if (Object.keys(o).length) T[k] = o; }
+  const ticked = d90.some(x => T[CVLog.sKey(x.f)]);
   const nTO = ticked ? d90.filter(x => (T[CVLog.sKey(x.f)] || {}).to).length : d90.length, nLD = ticked ? d90.filter(x => (T[CVLog.sKey(x.f)] || {}).ld).length : d90.length;
   const lastK = (w, k) => { const l = done.filter(x => !ticked || (T[CVLog.sKey(x.f)] || {})[w]); return l.length >= k ? l[k - 1].t + 90 * DAY : 0; };
   const uTL = Math.min(lastK("to", 3) || Infinity, lastK("ld", 3) || Infinity), okTL = nTO >= 3 && nLD >= 3;

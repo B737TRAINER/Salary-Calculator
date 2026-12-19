@@ -73,6 +73,7 @@
   <a class="shortcut" id="sc-brief" href="#brief"><svg aria-hidden="true"><use href="#i-brief"/></svg><span>Flight Briefing</span></a>
   <a class="shortcut" href="#docs"><svg aria-hidden="true"><use href="#i-doc"/></svg><span>Documents</span><b class="sc-n" id="sc-docs-n" hidden></b></a>
   <a class="shortcut" href="#friends"><svg aria-hidden="true"><use href="#i-friends"/></svg><span>Friends</span></a>
+  <button type="button" class="shortcut" id="sc-egca" hidden><svg aria-hidden="true"><use href="#i-logbook"/></svg><span>eGCA Upload</span><b class="sc-n" id="sc-egca-n" hidden></b></button>
  </div>
 
  <h2 class="group-h con-only">Your contract</h2>
@@ -463,6 +464,7 @@
   <div id="lb-list"></div>
   <p class="foot"><span id="lb-when"></span> Times are UTC. Tap a sector to correct its night time, aircraft type or registration. These sectors also count in FDTL.</p>
  </div>
+ <div id="eg-box" hidden></div>
  <div id="lb-dl" hidden>
   <h2 class="group-h">Aircraft type</h2>
   <div class="list fields"><div class="field"><label for="lb-type">When the roster doesn't show it</label><div class="ctl"><input id="lb-type" autocomplete="off" autocapitalize="characters" placeholder="e.g. B737-8"></div></div></div>
@@ -566,7 +568,7 @@
 
  <h2 class="group-h">App version</h2>
  <div class="list">
-  <div class="row"><span class="row-main"><span id="ver-name">Test build 116</span><small id="ver-state">Checking for updates…</small></span></div>
+  <div class="row"><span class="row-main"><span id="ver-name">Test build 117</span><small id="ver-state">Checking for updates…</small></span></div>
   <button type="button" class="row link" id="ver-check"><span class="row-main">Check for updates</span></button>
   <button type="button" class="row link accent" id="ver-go" hidden><span class="row-main"><span>Install the new version<span id="ver-new"></span></span></span></button>
  </div>
@@ -692,6 +694,9 @@
    <div class="field"><label for="lb-ed-type">Aircraft type</label><div class="ctl"><input id="lb-ed-type" autocomplete="off" autocapitalize="characters" placeholder="e.g. B737-8"></div></div>
    <div class="field"><label for="lb-ed-reg">Registration</label><div class="ctl"><input id="lb-ed-reg" autocomplete="off" autocapitalize="characters" placeholder="e.g. VT-ABC"></div></div>
    <div class="field"><label for="lb-ed-night">Night (h:mm)</label><div class="ctl"><input id="lb-ed-night" autocomplete="off" inputmode="numeric" placeholder="0:00"></div></div>
+   <div class="field"><label for="lb-ed-ldd">Day landings</label><div class="ctl"><input id="lb-ed-ldd" autocomplete="off" inputmode="numeric" maxlength="1" placeholder="Not marked"></div></div>
+   <div class="field"><label for="lb-ed-ldn">Night landings</label><div class="ctl"><input id="lb-ed-ldn" autocomplete="off" inputmode="numeric" maxlength="1" placeholder="Not marked"></div></div>
+   <div class="field"><label for="lb-ed-egca" id="lb-ed-egca-l">Other pilot's eGCA ID</label><div class="ctl"><input id="lb-ed-egca" autocomplete="off" autocapitalize="characters" placeholder="e.g. IPLTM2020012345"></div></div>
   </div>
   <div id="lb-ed-crew" class="lb-ed-crew"></div>
   <p class="foot lb-ed-note" id="lb-ed-note"></p>
@@ -741,6 +746,7 @@
 <script src="routes-data.js"></script>
 <script src="routes.js"></script>
 <script src="logbook.js"></script>
+<script src="egca.js"></script>
 <script src="docs.js"></script>
 <script src="fdtl.js"></script>
 <script src="fatigue.js"></script>
