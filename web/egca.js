@@ -86,14 +86,13 @@ function render(){
     ${native() ? `<div class="field"><label for="eg-uid">Your eGCA ID</label><div class="ctl"><input id="eg-uid" autocomplete="username" autocapitalize="characters" placeholder="e.g. IPLTM2020012345" value="${esc(CRED_ID)}"></div></div>
     <div class="field"><label for="eg-pw">eGCA password</label><div class="ctl"><input id="eg-pw" type="password" autocomplete="current-password" placeholder="${HAS_PW ? "Saved on this phone" : "Saved on this phone only"}"></div></div>` : ""}
     <div class="field"><label for="eg-op">Operator on eGCA</label><div class="ctl"><input id="eg-op" data-set="cv-egca-op" autocomplete="off" placeholder="Air India Express" value="${esc(setting("cv-egca-op"))}"></div></div>
-    <div class="field"><label for="eg-vr">Verifier (as on eGCA)</label><div class="ctl"><input id="eg-vr" data-set="cv-egca-vrole" autocomplete="off" placeholder="Optional, e.g. IX PIC eLogbook verifier" value="${esc(setting("cv-egca-vrole"))}"></div></div>
-    <div class="field"><label for="eg-vn">Verifier's name</label><div class="ctl"><input id="eg-vn" data-set="cv-egca-vname" autocomplete="off" placeholder="Optional" value="${esc(setting("cv-egca-vname"))}"></div></div></div>
+    ${verifierFields()}</div>
    <div class="lb-dates"><label>Start date<input type="date" id="eg-from" value="${esc(FROM)}"></label><label>End date<input type="date" id="eg-to" value="${esc(TO)}"></label></div>
    ${native() ? `<div class="imp-actions set-link"><button type="button" class="btn-tinted" id="eg-savecred">Save sign-in</button>${HAS_PW ? `<button type="button" class="btn-tinted danger" id="eg-clrcred">Remove sign-in</button>` : ""}</div>
    <p class="foot">Your eGCA password stays on this phone, locked by Android's Keystore. It isn't backed up or sent to CrewVault. eGCA's captcha and OTP are yours to type, and so are the Undertaking tick and Submit.</p>` : ""}
    <p class="foot">Up to 31 days at a time, so no flight is entered twice.</p>
    <div class="list eg-ck">${CK.map(c => `<div class="row"><span class="row-main"><span class="${c.ok ? "eg-ok" : "eg-miss"}">${c.ok ? "✓" : "✗"} ${esc(c.t)}</span>${c.ok ? "" : `<small>${c.n} ${c.n === 1 ? "sector" : "sectors"} ${esc(c.why)}</small>`}</span></div>`).join("")}</div>
-   ${native() ? `<div class="imp-actions"><button type="button" class="btn-primary" id="eg-open">Open eGCA with ${inP.filter(r => !S[r.key]).length} ${inP.filter(r => !S[r.key]).length === 1 ? "sector" : "sectors"}</button></div>` : `<ol class="foot eg-how"><li>Tap <b>Copy sectors for eGCA</b>.</li><li>Tap <b>Open eGCA in Safari</b>, sign in (you type the OTP) and open E-Log Book, Fill E-Log Book.</li><li>Tap Safari's <b>Share</b> button, then <b>CrewVault Sync</b> (the same shortcut as the roster sync). The CrewVault bar appears at the bottom; if it asks, tap <b>Paste sectors</b>.</li></ol>
+   ${native() ? `<div class="imp-actions"><button type="button" class="btn-primary" id="eg-flow-go">Start eGCA Upload</button><button type="button" class="btn-tinted" id="eg-open">Open eGCA with ${inP.filter(r => !S[r.key]).length} ${inP.filter(r => !S[r.key]).length === 1 ? "sector" : "sectors"}</button></div>` : `<ol class="foot eg-how"><li>Tap <b>Copy sectors for eGCA</b>.</li><li>Tap <b>Open eGCA in Safari</b>, sign in (you type the OTP) and open E-Log Book, Fill E-Log Book.</li><li>Tap Safari's <b>Share</b> button, then <b>CrewVault Sync</b> (the same shortcut as the roster sync). The CrewVault bar appears at the bottom; if it asks, tap <b>Paste sectors</b>.</li></ol>
    <div class="imp-actions"><button type="button" class="btn-primary" id="eg-copy">Copy ${inP.filter(r => !S[r.key]).length} sectors for eGCA</button><a class="btn-tinted" id="eg-safari" href="${esc(url)}" target="_blank" rel="noopener">Open eGCA in Safari</a></div>`}
    <p class="foot lb-msg" id="eg-msg" role="status" aria-live="polite"></p>
    ${SHARED_NOTE ? `<p class="foot">${esc(SHARED_NOTE)}</p>` : ""}
@@ -134,6 +133,24 @@ const call = (fn, ...a) => `(${fn.toString()})(${a.map(x => JSON.stringify(x)).j
 
 // One sector, worded and formatted for eGCA's form.
 const OPS = {ai: "Air India", aix: "Air India Express", akasa: "Akasa", indigo: "IndiGo"};
+// eGCA's "Authorized Person for Verification" roles, as its list shows them.
+const VROLES = ["Instructor", "eLog Book Verifier", "Accountable Manager", "Examiner", "Quality Manager", "Continuing Airworthiness Manager", "Director Flight Operations",
+  "Document Verifier", "Maintenance Manager", "Safety Manager", "CFI", "Deputy CFI", "Chief of Training", "Chief of Pilot Trainer", "Operation Officer/Manager", "Others", "CGI", "FATA", "SFI", "GI", "CI", "FOI"];
+const airlineNow = () => { try { return window.__contract && window.__contract.airline() || "aix"; } catch(e){ return "aix"; } };
+// Air India Express's verifier names (from egca-verifiers.js, in the Android app only).
+const vList = role => { const V = window.__cvEgcaVerifiers; return V && airlineNow() === "aix" && V.aix && V.aix[role] || null; };
+const AUTO = "auto"; // the PIC or FO eLogbook verifier, by your seat on each sector
+const vRole = () => setting("cv-egca-vrole") || (vList("eLog Book Verifier") ? "eLog Book Verifier" : "");
+const vNameSet = () => setting("cv-egca-vname") || (vList(vRole()) ? AUTO : "");
+function vNameFor(role){ const v = vNameSet(); if (v !== AUTO) return v;
+  const L = vList(vRole()) || [], m = L.find(x => x.seat === (role === "Co-pilot" ? "Co-pilot" : "PIC")); return m ? m.name + " " + m.id : ""; }
+const verifierOk = () => !!(vRole() && vNameSet());
+function verifierFields(){
+  const r = vRole(), L = vList(r), n = vNameSet();
+  return `<div class="field"><label for="eg-vr">Verifier role</label><div class="ctl"><select id="eg-vr" data-set="cv-egca-vrole"><option value="">Choose</option>${VROLES.map(x => `<option${x === r ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div></div>
+    <div class="field"><label for="eg-vn">Verifier</label><div class="ctl">${L ? `<select id="eg-vn" data-set="cv-egca-vname"><option value="${AUTO}"${n === AUTO ? " selected" : ""}>By my seat: IX PIC or IX FO verifier</option>${L.map(x => `<option value="${esc(x.name + " " + x.id)}"${n === x.name + " " + x.id ? " selected" : ""}>${esc(x.name)} (${esc(x.id)})</option>`).join("")}</select>`
+      : `<input id="eg-vn" data-set="cv-egca-vname" autocomplete="off" placeholder="Name as eGCA lists it" value="${esc(n === AUTO ? "" : n)}">`}</div></div>`;
+}
 const setting = k => { try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } };
 function payload(r){
   const [y, m, d] = r.d.split("-"), dmy = x => `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}`;
@@ -143,7 +160,7 @@ function payload(r){
   return {key: r.key, label: `${day(r.d)} ${r.fno} ${r.from}–${r.to}`, iso: r.d, dmy: `${d}/${m}/${y}`, admy: dmy(arr), fno: r.fno, type: r.type, reg: r.reg,
     op: setting("cv-egca-op") || OPS[al] || "", fromA: r.from, toA: r.to, lands: r.ld == null && r.ln == null ? "" : String((r.ld || 0) + (r.ln || 0)),
     shift: !night ? "Day" : !dayM ? "Night" : "Both", dayDur: dayM ? hm(dayM) : "", nightDur: night ? hm(night) : "",
-    vRole: setting("cv-egca-vrole"), vName: setting("cv-egca-vname"),
+    vRole: vRole(), vName: vNameFor(r.role),
     from: r.fromI || r.from, to: r.toI || r.to, atd: r.atd, ata: r.ata, block: hm(r.block), night: r.night ? hm(r.night) : "",
     ins: r.ins ? hm(r.ins) : "", ifa: r.ifa ? hm(r.ifa) : "", role: r.role, other: r.other, otherId: r.otherId,
     ld: r.ld == null ? "" : String(r.ld), ln: r.ln == null ? "" : String(r.ln)};
@@ -152,7 +169,8 @@ function payload(r){
 // What runs inside eGCA's page: a bar at the bottom with the current sector, ‹ › to move, Fill and Mark sent.
 // Fill puts each value in the field whose label matches it, marks the filled fields green and lists what it couldn't
 // place (tap one to copy it). Never on a page with a password box, never outside dgca.gov.in, never presses a button.
-function pageBar(q, idx, cred){
+function pageBar(q, idx, cred, opts){
+  opts = opts || {};
   if (!/(^|\.)dgca\.gov\.in$/i.test(location.hostname) || !document.body) return;
   function send(o){ try { var c = window.cordova_iab || (window.webkit && webkit.messageHandlers && webkit.messageHandlers.cordova_iab); if (c) c.postMessage(JSON.stringify(o)); } catch(e){} }
   var unpack = function(t){ t = String(t || '').trim(); if (t.indexOf('cveg1-') !== 0) return null;
@@ -233,7 +251,7 @@ function pageBar(q, idx, cred){
       if (s.dayDur){ var dy = byLabel(/duration of flight day|day duration/); ok('Day duration', dy ? type(dy, s.dayDur) : false, s.dayDur); }
       if (s.nightDur){ var ng = byLabel(/duration of flight night|night duration/); ok('Night duration', ng ? type(ng, s.nightDur) : false, s.nightDur); }
       if (s.vRole) ok('Verifier', await pick(/authori[sz]ed person for verification/, has(s.vRole)), s.vRole);
-      if (s.vName){ await wait(600); ok('Verifier name', await pick(/name of authori[sz]ed person/, has(s.vName)), s.vName); }
+      if (s.vName){ await wait(600); ok('Verifier name', await pick(/name of authori[sz]ed person/, function(t){ return has(s.vName)(t) || has(String(s.vName).replace(/\s*\(?[A-Z]{4,6}\d{8,}\)?\s*$/, ''))(t); }), s.vName); }
     } catch(x){ miss.push(['Stopped', String(x && x.message || x).slice(0, 80)]); }
     window.__cvEgMiss = miss; window.__cvEgBusy = 0;
     send({k: 'fill', done: done.length, miss: miss.length, layout: lay.slice(0, 120)}); draw(); }
@@ -263,8 +281,38 @@ function pageBar(q, idx, cred){
       if (a === 'auto'){ window.__cvEgAuto = window.__cvEgAuto === false; draw(); }
       if (a === 'sent'){ send({k: 'sent', key: s.key}); Q.splice(window.__cvEgI, 1); keep(); if (window.__cvEgI >= Q.length) window.__cvEgI = Math.max(0, Q.length - 1); window.__cvEgMiss = []; draw(); } };
   }
-  // ---- Sign-in page: your saved eGCA ID and password (Android, from the Keystore). You type the captcha and tap Login. ----
+  // ---- Run mode (eGCA Upload screens in CrewVault): eGCA's page works out of sight; its captcha and OTP are asked in CrewVault. ----
   var pw = document.querySelector('input[type=password]');
+  function capField(){ return fields().filter(function(e){ return /captcha/.test(label(e)); })[0]; }
+  function capImg(){ var c = capField(), box = c, im = null;
+    for (var k = 0; k < 5 && box && !im; k++){ box = box.parentElement; if (box) im = box.querySelector('img,canvas'); }
+    if (!im) im = document.querySelector('img[src*=aptcha],img[id*=aptcha],canvas[id*=aptcha]'); if (!im) return '';
+    try { if (im.tagName === 'CANVAS') return im.toDataURL('image/png'); if (!im.complete || !im.naturalWidth) return '';
+      var cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); return cv.toDataURL('image/png'); } catch(x){ return 'tainted'; } }
+  function errText(){ var m = (document.body.innerText || '').match(/[^\n]{0,60}(invalid|incorrect|wrong|expired|not match|mismatch)[^\n]{0,60}/i); return m ? m[0].trim() : ''; }
+  if (opts.run){
+    var otp = fields().filter(function(e){ return /otp|one time/.test(label(e)) && e !== pw; })[0];
+    if (pw && vis(pw)){
+      if (opts.capReq && window.__cvEgCapReq !== opts.capReq){ window.__cvEgCapReq = opts.capReq;
+        if (opts.capReq.indexOf('r') === 0){ var rf = null, cc = capField(), bx = cc; for (var k2 = 0; k2 < 5 && bx && !rf; k2++){ bx = bx.parentElement; if (bx) rf = bx.querySelector('[class*=refresh],[class*=reload],[title*=efresh],[onclick*=aptcha],i.fa-refresh,img[src*=efresh]'); }
+          if (rf) try { rf.click(); } catch(x){} }
+        setTimeout(function(){ var d = capImg(); send({k: 'captcha', img: d, err: errText()}); }, 900); }
+      if (opts.login && window.__cvEgLoginN !== opts.login.n && cred && cred.id && cred.pw){ window.__cvEgLoginN = opts.login.n;
+        var user = fields().filter(function(e){ var t = (e.type || '').toLowerCase(); return (t === 'text' || t === 'email' || !t) && e !== pw && /user|login|egca|id|email/.test(label(e)) && !/captcha/.test(label(e)); })[0];
+        if (user) type(user, cred.id); type(pw, cred.pw); var cf = capField(); if (cf) type(cf, opts.login.cap);
+        setTimeout(function(){ var lb = btn(/^(log ?in|sign ?in|submit)$/i); if (lb) lb.click(); else send({k: 'loginerr', text: 'The Login button wasn\'t found on eGCA\'s page.'});
+          setTimeout(function(){ if (document.querySelector('input[type=password]') && !fields().some(function(e){ return /otp/.test(label(e)); })) send({k: 'loginerr', text: errText() || 'eGCA didn\'t sign you in. Check the captcha and try again.'}); }, 4000); }, 300); }
+      if (!window.__cvEgSaidLogin){ window.__cvEgSaidLogin = 1; send({k: 'loginpage'}); }
+      return; }
+    if (otp && vis(otp)){
+      if (window.__cvEgSaidOtp !== location.href){ window.__cvEgSaidOtp = location.href; send({k: 'otppage'}); }
+      if (opts.otp && window.__cvEgOtpN !== opts.otp.n){ window.__cvEgOtpN = opts.otp.n; type(otp, opts.otp.code);
+        setTimeout(function(){ var vb = btn(/^(verify|submit|confirm|log ?in|validate)( otp)?$/i); if (vb) vb.click();
+          setTimeout(function(){ var still = fields().filter(function(e){ return /otp/.test(label(e)); })[0]; if (still && vis(still)) send({k: 'otperr', text: errText() || 'eGCA didn\'t accept the OTP.'}); }, 4000); }, 300); }
+      return; }
+    if (!window.__cvEgIn){ window.__cvEgIn = 1; send({k: 'signedin'}); }
+  }
+  // ---- Sign-in page: your saved eGCA ID and password (Android, from the Keystore). You type the captcha and tap Login. ----
   if (pw && vis(pw)){
     var b0 = document.getElementById('cv-eg'); if (!b0){ b0 = document.createElement('div'); b0.id = 'cv-eg'; document.body.appendChild(b0); }
     b0.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:10px;padding:10px 12px;border-radius:14px;background:#0b1220;color:#fff;font:14px/1.35 system-ui,sans-serif';
@@ -285,6 +333,9 @@ function pageBar(q, idx, cred){
     var Q = window.__cvEgQ, s = Q[window.__cvEgI], now = Date.now(); if (!s || window.__cvEgAuto === false || window.__cvEgBusy) return;
     if (window.__cvEgSubAt){
       if (now - window.__cvEgSubAt > 90000){ window.__cvEgSubAt = 0; return; }
+      if (opts.run){ var okb = btn(/^(ok|okay|close)$/i); if (okb && (document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt) setTimeout(function(){ try { okb.click(); } catch(x){} }, 600); }
+      if (opts.run && now - window.__cvEgSubAt > 6000 && /error|invalid|required|mandatory|already exist|duplicate/i.test(errText() + ' ' + (document.body.innerText.match(/[^\n]{0,80}(already exist|duplicate|mandatory|required)[^\n]{0,40}/i) || [''])[0]) && !((document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt)){
+        window.__cvEgSubAt = 0; send({k: 'needyou', key: s.key, text: errText() || 'eGCA didn\'t take this sector.'}); window.__cvEgAuto = false; return; }
       if ((document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt){ window.__cvEgSubAt = 0;
         send({k: 'sent', key: s.key}); Q.splice(window.__cvEgI, 1); keep(); if (window.__cvEgI >= Q.length) window.__cvEgI = Math.max(0, Q.length - 1);
         window.__cvEgDone = null; window.__cvEgMiss = []; window.__cvEgNote = 'eGCA took it. Marked sent.'; }
@@ -294,10 +345,16 @@ function pageBar(q, idx, cred){
     if (type0){ window.__cvEgLast = now; tick(/^scheduled/i); setTimeout(function(){ tick(/^current entry/i); setTimeout(function(){ var nx = btn(/^next$/i); if (nx) nx.click(); }, 500); }, 400); return; }
     if (form){ if (window.__cvEgDone === s.key) return; window.__cvEgDone = s.key; window.__cvEgLast = now;
       fill().then(function(){ var bad = (window.__cvEgMiss || []).some(function(m){ return /^(Take off airport|Landing airport|Departure|Arrival|Registration|Stopped)/.test(m[0]); });
-        if (bad){ window.__cvEgNote = 'Some fields need you (listed below). Fill them, press Add, then tick the Undertaking and Submit.'; draw(); return; }
+        if (bad){ window.__cvEgNote = 'Some fields need you (listed below). Fill them, press Add, then tick the Undertaking and Submit.'; draw();
+          if (opts.run){ window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'Some fields need you: ' + window.__cvEgMiss.map(function(m){ return m[0]; }).join(', ')}); } return; }
         setTimeout(function(){ var ad = btn(/^add$/i); if (ad) ad.click();
           setTimeout(function(){ var u = fields().filter(function(e){ return /undertak/i.test(own(e) + label(e)) || /hereby undertake/i.test(own(e)); })[0]; if (u) try { u.scrollIntoView({block: 'center'}); } catch(x){}
-            window.__cvEgNote = 'Added. Check the entry, tick the Undertaking and press Submit.'; draw(); }, 800); }, 600); });
+            window.__cvEgNote = 'Added. Check the entry, tick the Undertaking and press Submit.'; draw();
+            // Run mode: you ticked the Undertaking for this sector in CrewVault, so it is ticked here and the entry submitted.
+            if (opts.run && !u){ window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'The Undertaking box wasn\'t found on eGCA\'s page.'}); }
+            if (opts.run && opts.ok && opts.ok.indexOf(s.key) >= 0 && u){ if (!u.checked) u.click();
+              setTimeout(function(){ var sb = btn(/^submit$/i); if (sb){ sb.click(); send({k: 'submitting', key: s.key}); } else { window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'The Submit button wasn\'t found.'}); } }, 700); }
+            }, 800); }, 600); });
       return; }
     var fl = btn(/^fill e-?log ?book$/i); if (fl && (!window.__cvEgNav || now - window.__cvEgNav > 15000)){ window.__cvEgNav = now; fl.click(); return; }
     if (!fl && (!window.__cvEgMenu || now - window.__cvEgMenu > 15000)){ var eb = btn(/^e-?log ?book$/i); if (eb){ window.__cvEgMenu = now; eb.click(); } }
@@ -305,6 +362,140 @@ function pageBar(q, idx, cred){
   try { autopilot(); } catch(x){}
   draw();
 }
+
+// ---- eGCA Upload, Wingman style: sign-in, OTP, conditions, dates, checks, confirm and upload, all on CrewVault screens ----
+// eGCA's own site does the work out of sight in the app's browser. Its captcha and OTP are shown here for you to type.
+// Each sector is submitted only after you tick eGCA's Undertaking for that sector on the Confirm screen.
+const LOGIN_URL = "https://dgca.gov.in/digigov-portal/jsp/dgca/common/login.jsp";
+const UNDERTAKING = "I hereby undertake that the entries made herein above are true and correct to the best of my knowledge and exactly as per the actual flying undertaken by me. I also undertake that I am liable to be punished for furnishing wrong/incorrect information under the relevant provisions of Aircraft Rules, 1937.";
+let FL = null, OPTS = {}, FCRED = null;
+function flowEl(){
+  let d = $("eg-flow"); if (d) return d;
+  d = document.createElement("dialog"); d.id = "eg-flow"; d.className = "fd eg-flow"; d.innerHTML = `<div id="eg-fl-in"></div>`; document.body.appendChild(d);
+  d.addEventListener("click", flowClick); d.addEventListener("cancel", e => { e.preventDefault(); endFlow(); });
+  return d;
+}
+function fset(o){ Object.assign(FL, o); drawFlow(); }
+function drawFlow(){
+  const box = $("eg-fl-in"); if (!box || !FL) return;
+  const head = (t, n) => `<div class="eg-fl-top"><button type="button" class="linkish" data-fl="close">Close</button><b>${esc(t)}</b><small>${n} of 6</small></div>`;
+  const err = FL.err ? `<p class="foot eg-miss">${esc(FL.err)}</p>` : "", show = `<button type="button" class="linkish" data-fl="show">Show eGCA's page</button>`;
+  let h = "";
+  if (FL.step === "login"){
+    h = head("Sign in to eGCA", 1) + `<div class="list fields">
+      <div class="field"><label for="fl-id">eGCA ID</label><div class="ctl"><input id="fl-id" autocomplete="username" autocapitalize="characters" value="${esc(FL.id || CRED_ID)}"></div></div>
+      <div class="field"><label for="fl-pw">Password</label><div class="ctl"><input id="fl-pw" type="password" autocomplete="current-password" placeholder="${HAS_PW ? "Saved on this phone" : "Your eGCA password"}"></div></div>
+      </div>
+      <div class="eg-cap">${FL.cap && FL.cap !== "tainted" ? `<img alt="eGCA captcha" src="${esc(FL.cap)}">` : `<p class="foot">${FL.cap === "tainted" ? "The captcha can't be shown here." : "Loading eGCA's captcha…"}</p>`}<button type="button" class="linkish" data-fl="cap">New captcha</button></div>
+      <div class="list fields"><div class="field"><label for="fl-cap">Captcha</label><div class="ctl"><input id="fl-cap" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the characters above"></div></div></div>
+      ${err}<div class="imp-actions"><button type="button" class="btn-primary" data-fl="login"${FL.busy ? " disabled" : ""}>${FL.busy ? "Signing in…" : "Sign in"}</button></div>
+      <p class="foot">Your eGCA ID and password are saved on this phone only, locked by Android, and filled in for you next time. ${show}</p>`;
+  }
+  if (FL.step === "otp"){
+    h = head("Enter the OTP", 2) + `<p class="foot top">eGCA sent a one-time code to the mobile number and email registered with it.</p>
+      <div class="list fields"><div class="field"><label for="fl-otp">OTP</label><div class="ctl"><input id="fl-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code"></div></div></div>
+      ${err}<div class="imp-actions"><button type="button" class="btn-primary" data-fl="otp"${FL.busy ? " disabled" : ""}>${FL.busy ? "Checking…" : "Continue"}</button></div><p class="foot">${show}</p>`;
+  }
+  if (FL.step === "terms"){
+    h = head("Conditions", 3) + `<div class="card eg-terms"><p>CrewVault fills eGCA's Fill E-Log Book form with your sectors, one entry per sector, and presses Add. Each entry is submitted to eGCA only after you tick eGCA's Undertaking for that sector on the Confirm screen.</p>
+      <p>Entries approved by your verifier can't be amended on eGCA, so check every sector before you confirm it. You stay responsible for each entry, as on eGCA's own page.</p>
+      <p>Your eGCA password stays on this phone. Nothing about your eGCA account is sent to CrewVault.</p></div>
+      <label class="row eg-tick"><input type="checkbox" id="fl-terms"> <span>I've read these conditions</span></label>
+      ${err}<div class="imp-actions"><button type="button" class="btn-primary" data-fl="terms">Continue</button></div>`;
+  }
+  if (FL.step === "dates"){
+    const all = rows(), S = sent(); period(all); const inP = all.filter(r => inPeriod(r) && !S[r.key]), CK = checks(inP);
+    const ver = verifierOk();
+    h = head("Select dates", 4) + `<div class="lb-dates"><label>Start date<input type="date" id="fl-from" value="${esc(FROM)}"></label><label>End date<input type="date" id="fl-to" value="${esc(TO)}"></label></div>
+      <p class="foot">Up to 31 days at a time, so no flight is entered twice.</p>
+      <div class="list"><div class="row"><span class="row-main"><span>Flights selected for upload</span></span><b class="num">${inP.length}</b></div></div>
+      <div class="list eg-ck">${CK.concat([{t: "Verifier chosen", ok: ver, n: 1, why: "Add your verifier under eGCA Upload on the Logbook page"}]).map(c => `<div class="row"><span class="row-main"><span class="${c.ok ? "eg-ok" : "eg-miss"}">${c.ok ? "✓" : "✗"} ${esc(c.t)}</span>${c.ok ? "" : `<small>${c.n === 1 && c.t === "Verifier chosen" ? esc(c.why) : c.n + " " + (c.n === 1 ? "sector" : "sectors") + " " + esc(c.why)}</small>`}</span></div>`).join("")}</div>
+      ${err}<div class="imp-actions"><button type="button" class="btn-primary" data-fl="dates"${inP.length ? "" : " disabled"}>Continue</button></div>
+      <p class="foot">Fix a sector with Edit on the Logbook page; it's left out until its checks pass.</p>`;
+  }
+  if (FL.step === "confirm"){
+    const n = FL.list.filter(r => FL.ok.has(r.key)).length;
+    h = head("Confirm and upload", 5) + `<p class="foot top">Tick eGCA's Undertaking for each sector you want submitted:</p><p class="foot eg-und">"${esc(UNDERTAKING)}"</p>
+      <div class="list">${FL.list.map(r => `<label class="row eg-tick"><input type="checkbox" data-ok="${esc(r.key)}"${FL.ok.has(r.key) ? " checked" : ""}><span class="row-main"><span><b>${esc(day(r.d))}</b> ${esc(r.fno)} ${esc(r.from)}–${esc(r.to)}</span><small>${esc(r.atd)}–${esc(r.ata)} UTC · ${hm(r.block)} · ${esc(r.role || "")} · ${esc(r.reg)} · ${(r.ld || 0) + (r.ln || 0)} landing${(r.ld || 0) + (r.ln || 0) === 1 ? "" : "s"}</small></span></label>`).join("")}</div>
+      ${err}<div class="imp-actions"><button type="button" class="btn-primary" data-fl="upload"${n ? "" : " disabled"}>Upload ${n} to eGCA</button></div>`;
+  }
+  if (FL.step === "upload" || FL.step === "done"){
+    const st = k => FL.state[k] || "waiting", lab = {waiting: "Waiting", filling: "Filling", submitting: "Submitting", sent: "Sent ✓", needyou: "Needs you", skipped: "Skipped"};
+    const nd = FL.list.filter(r => FL.ok.has(r.key)).filter(r => st(r.key) === "sent").length, tot = FL.list.filter(r => FL.ok.has(r.key)).length;
+    h = head(FL.step === "done" ? "Upload finished" : "Uploading to eGCA", 6) + `<div class="list"><div class="row"><span class="row-main"><span>${nd} of ${tot} sent</span></span></div>
+      ${FL.list.filter(r => FL.ok.has(r.key)).map(r => `<div class="row"><span class="row-main"><span><b>${esc(day(r.d))}</b> ${esc(r.fno)} ${esc(r.from)}–${esc(r.to)}</span>${FL.need === r.key ? `<small class="eg-miss">${esc(FL.err || "")}</small>` : ""}</span><b class="${st(r.key) === "sent" ? "eg-ok" : st(r.key) === "needyou" ? "eg-miss" : ""}">${lab[st(r.key)]}</b></div>`).join("")}</div>
+      ${FL.need ? `<div class="imp-actions"><button type="button" class="btn-primary" data-fl="show">Finish it on eGCA's page</button><button type="button" class="btn-tinted" data-fl="skip">Skip this sector</button></div><p class="foot">On eGCA's page, fill what's missing, tick the Undertaking and press Submit, then tap Back to CrewVault at the bottom.</p>` : ""}
+      ${FL.step === "done" ? `<div class="imp-actions"><button type="button" class="btn-primary" data-fl="close">Done</button></div>` : `<p class="foot">Keep this screen open while CrewVault works on eGCA.</p>`}`;
+  }
+  box.innerHTML = h;
+}
+const fsend = () => run(call(pageBar, QUEUE, 0, FCRED, OPTS));
+async function startFlow(){
+  const IAB = window.cordova && window.cordova.InAppBrowser;
+  if (!IAB){ msg("eGCA Upload needs the CrewVault Test Android app."); return; }
+  FCRED = await loadCred(); QUEUE = []; OPTS = {run: true, ok: []};
+  FL = {step: "login", state: {}, ok: new Set(), list: [], cap: ""};
+  flowEl().showModal(); drawFlow();
+  ref = IAB.open(LOGIN_URL, "_blank", "hidden=yes,location=yes,toolbar=yes,toolbarcolor=#0b1220,closebuttoncolor=#ffffff,closebuttoncaption=Back to CrewVault,navigationbuttoncolor=#ffffff,clearcache=no,clearsessioncache=no,hardwareback=yes,zoom=yes,useWideViewPort=yes,footer=no");
+  ref.addEventListener("loadstop", fsend);
+  ref.addEventListener("loaderror", e => fset({err: "eGCA's page couldn't be loaded: " + ((e && e.message) || "check your connection") + "."}));
+  ref.addEventListener("message", e => flowMsg((e && e.data) || {}));
+  ref.addEventListener("exit", () => { clearInterval(timer); timer = null; ref = null; if (FL && FL.step !== "done") fset({err: "eGCA's page was closed. Close and start again."}); });
+  clearInterval(timer); timer = setInterval(fsend, 1500);
+}
+function flowMsg(d){
+  if (!FL) return;
+  if (d.k === "loginpage" && FL.step === "login" && !OPTS.capReq){ OPTS.capReq = "c" + Date.now(); fsend(); }
+  if (d.k === "captcha"){ fset({cap: d.img || "", busy: false}); }
+  if (d.k === "loginerr"){ OPTS.capReq = "r" + Date.now(); fset({step: "login", busy: false, err: d.text, cap: ""}); fsend(); }
+  if (d.k === "otppage" && FL.step === "login"){ fset({step: "otp", busy: false, err: ""}); }
+  if (d.k === "otperr"){ fset({busy: false, err: d.text}); }
+  if (d.k === "signedin" && (FL.step === "login" || FL.step === "otp")){ fset({step: "terms", busy: false, err: ""}); }
+  if (d.k === "fill" && d.layout && d.layout.length) putJ(LAYOUT_KEY, d.layout);
+  if (FL.step !== "upload") return;
+  const cur = QUEUE[0];
+  if (d.k === "submitting" && d.key){ FL.state[d.key] = "submitting"; drawFlow(); }
+  if (d.k === "sent" && d.key){ const S = sent(); S[d.key] = new Date().toLocaleDateString("en-GB", {day: "numeric", month: "short"}); putJ(SENT_KEY, S);
+    FL.state[d.key] = "sent"; QUEUE = QUEUE.filter(q => q.key !== d.key); OPTS.ok = OPTS.ok.filter(k => k !== d.key);
+    if (FL.need === d.key){ FL.need = null; FL.err = ""; try { ref.hide(); } catch(x){} }
+    if (QUEUE.length){ FL.state[QUEUE[0].key] = "filling"; } else { FL.step = "done"; clearInterval(timer); timer = null; try { ref.close(); } catch(x){} }
+    drawFlow(); render(); }
+  if (d.k === "needyou" && d.key){ FL.state[d.key] = "needyou"; fset({need: d.key, err: d.text}); }
+  if (cur && !FL.state[cur.key]){ FL.state[cur.key] = "filling"; drawFlow(); }
+}
+async function flowClick(e){
+  const b = e.target.closest("[data-fl]"), okb = e.target.closest("[data-ok]");
+  if (okb){ if (okb.checked) FL.ok.add(okb.dataset.ok); else FL.ok.delete(okb.dataset.ok); const up = document.querySelector('[data-fl="upload"]'), n = FL.list.filter(r => FL.ok.has(r.key)).length;
+    if (up){ up.disabled = !n; up.textContent = `Upload ${n} to eGCA`; } return; }
+  if (!b) return; const a = b.dataset.fl;
+  if (a === "close") return endFlow();
+  if (a === "show"){ try { ref.show(); } catch(x){} return; }
+  if (a === "cap"){ OPTS.capReq = "r" + Date.now(); fset({cap: ""}); fsend(); return; }
+  if (a === "login"){
+    const id = ($("fl-id").value || "").trim().toUpperCase(), pw = $("fl-pw").value, cap = ($("fl-cap").value || "").trim();
+    if (!id) return fset({err: "Enter your eGCA ID."}); if (!pw && !(FCRED && FCRED.pw)) return fset({err: "Enter your eGCA password."}); if (!cap) return fset({err: "Type the captcha."});
+    if (pw || id !== CRED_ID){ try { localStorage.setItem("cv-egca-login", id); } catch(x){} CRED_ID = id;
+      if (pw){ const S = SEC(); if (S) try { await S.save({key: "egca-pw", value: pw}); HAS_PW = true; localStorage.setItem("cv-egca-haspw", "1"); } catch(x){} }
+      FCRED = {id, pw: pw || (FCRED && FCRED.pw)}; }
+    OPTS.login = {n: Date.now(), cap}; fset({busy: true, err: ""}); fsend(); return; }
+  if (a === "otp"){ const code = ($("fl-otp").value || "").replace(/\D/g, ""); if (code.length < 4) return fset({err: "Type the OTP from eGCA."});
+    OPTS.otp = {n: Date.now(), code}; fset({busy: true, err: ""}); fsend(); return; }
+  if (a === "terms"){ if (!$("fl-terms").checked) return fset({err: "Tick that you've read the conditions."}); return fset({step: "dates", err: ""}); }
+  if (a === "dates"){ const f = $("fl-from").value, t = $("fl-to").value; if (f) FROM = f; if (t) TO = t;
+    if (Date.parse(TO) - Date.parse(FROM) > 30 * 864e5) return fset({err: "Choose 31 days or fewer."});
+    const S = sent(), ok1 = r => checks([r]).every(c => c.ok), list = rows().filter(r => inPeriod(r) && !S[r.key]).reverse();
+    const good = list.filter(ok1); if (!verifierOk()) return fset({err: "Add your verifier under eGCA Upload on the Logbook page first."});
+    if (!good.length) return fset({err: "No sector in these dates passes the checks yet."});
+    return fset({step: "confirm", list: good, ok: new Set(), err: good.length < list.length ? `${list.length - good.length} sectors with failed checks are left out.` : ""}); }
+  if (a === "upload"){ const pick = FL.list.filter(r => FL.ok.has(r.key)); if (!pick.length) return;
+    QUEUE = pick.map(payload); OPTS.ok = pick.map(r => r.key); FL.state = {}; FL.state[QUEUE[0].key] = "filling";
+    run("window.__cvEgAuto=true;window.__cvEgDone=null;window.__cvEgI=0;"); fset({step: "upload", err: "", need: null}); fsend(); return; }
+  if (a === "skip" && FL.need){ const k = FL.need; FL.state[k] = "skipped"; QUEUE = QUEUE.filter(q => q.key !== k); OPTS.ok = OPTS.ok.filter(x => x !== k);
+    try { ref.hide(); } catch(x){} run("window.__cvEgAuto=true;window.__cvEgDone=null;window.__cvEgI=0;window.__cvEgSubAt=0;");
+    if (!QUEUE.length){ FL.step = "done"; try { ref.close(); } catch(x){} } else FL.state[QUEUE[0].key] = "filling";
+    fset({need: null, err: ""}); fsend(); }
+}
+function endFlow(){ clearInterval(timer); timer = null; try { ref && ref.close(); } catch(x){} ref = null; FL = null; OPTS = {}; const d = $("eg-flow"); if (d && d.open) d.close(); render(); }
 
 async function open(){
   let url = ($("eg-url").value || "").trim() || DEF_URL;
@@ -345,6 +536,7 @@ async function copyQueue(){
 }
 function click(e){
   const t = e.target;
+  if (t.closest("#eg-flow-go")) return startFlow();
   if (t.closest("#eg-open")) return open();
   if (t.closest("#eg-copy")) return copyQueue();
   if (t.closest("#eg-savecred")) return saveCred();
@@ -360,21 +552,26 @@ function click(e){
 }
 function start(){
   const box = $("eg-box"); if (!box) return;
+  if (native() && !window.__cvEgcaVerifiers){ const sc0 = document.createElement("script"); sc0.src = "egca-verifiers.js"; sc0.onload = () => render(); document.head.appendChild(sc0); }
   box.addEventListener("change", e => { const i = e.target.closest("[data-set]"); if (i) try { localStorage.setItem(i.dataset.set, i.value.trim()); } catch(x){}
+    if (e.target.id === "eg-vr"){ try { localStorage.removeItem("cv-egca-vname"); } catch(x){} render(); }
     if (e.target.id === "eg-from" && e.target.value){ FROM = e.target.value; if (TO < FROM || Date.parse(TO) - Date.parse(FROM) > 30 * 864e5) TO = ymd(Math.min(Date.now(), Date.parse(FROM) + 30 * 864e5)); render(); }
     if (e.target.id === "eg-to" && e.target.value){ TO = e.target.value; if (FROM > TO || Date.parse(TO) - Date.parse(FROM) > 30 * 864e5) FROM = ymd(Date.parse(TO) - 30 * 864e5); render(); } });
   // Home shortcut: straight to eGCA Upload on the Logbook page.
-  const sc = $("sc-egca"); if (sc){ sc.hidden = false; sc.addEventListener("click", () => { location.hash = "#logbook"; setTimeout(() => { render(); const b = $("eg-box"); if (b) b.scrollIntoView({block: "start", behavior: "smooth"}); }, 250); }); }
+  const sc = $("sc-egca"); if (sc){ sc.hidden = false; sc.addEventListener("click", () => { if (native() && window.cordova && window.cordova.InAppBrowser){ startFlow(); return; } location.hash = "#logbook"; setTimeout(() => { render(); const b = $("eg-box"); if (b) b.scrollIntoView({block: "start", behavior: "smooth"}); }, 250); }); }
   const st = document.createElement("style");
   st.textContent = ".eg-row{align-items:flex-start}.eg-lds{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.eg-ld{border:1px solid var(--sep,#c7c7cc);background:transparent;color:inherit;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px}"
-    + ".eg-ld.on{background:#0062d1;border-color:#0062d1;color:#fff}.eg-miss{color:#c2410c}.eg-ok{color:#1f9d55}.eg-done{opacity:.6}.eg-ed{align-self:center;margin-left:8px}.eg-lay{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto}.eg-find{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.linkish{background:none;border:0;color:#0062d1;font:inherit;padding:0}";
+    + ".eg-ld.on{background:#0062d1;border-color:#0062d1;color:#fff}.eg-miss{color:#c2410c}.eg-ok{color:#1f9d55}.eg-done{opacity:.6}.eg-ed{align-self:center;margin-left:8px}.eg-lay{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto}.eg-find{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.linkish{background:none;border:0;color:#0062d1;font:inherit;padding:0}"
+    + ".eg-flow{width:100%;max-width:560px;max-height:100%;height:100%;margin:0 auto;padding:12px 14px 24px;overflow:auto}.eg-fl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 14px}.eg-fl-top b{font-size:17px}"
+    + ".eg-cap{display:flex;align-items:center;gap:12px;margin:12px 0}.eg-cap img{max-width:70%;height:auto;background:#fff;border-radius:8px;padding:4px}.eg-tick{display:flex;gap:10px;align-items:flex-start}.eg-tick input{margin-top:4px;width:20px;height:20px}"
+    + ".eg-und{font-style:italic}.eg-terms p{margin:0 0 10px}";
   document.head.appendChild(st);
   box.addEventListener("click", click);
   addEventListener("hashchange", () => { if (location.hash === "#logbook") render(); });
   addEventListener("storage", () => render());
   render();
 }
-window.__egca = {render};
+window.__egca = {render, flow: {start: () => startFlow(), msg: d => flowMsg(d), click: e => flowClick(e), state: () => FL}};
 // For cvsync.js: on eGCA's page the shortcut's script shows this bar; CVK is the clipboard text the shortcut passes.
 window.__cvEgcaPart = () => "(function(){var q=null;try{var t=typeof CVK===\"string\"?CVK.trim():\"\";if(t.indexOf(\"cveg1-\")===0){var b=t.slice(6).replace(/-/g,\"+\").replace(/_/g,\"/\");while(b.length%4)b+=\"=\";q=JSON.parse(decodeURIComponent(escape(atob(b))));}}catch(x){}\n(" +
   pageBar.toString() + ")(q&&q.length?q:\"restore\",0);if(q&&q.length)window.__cvEgPaste=1;})();";

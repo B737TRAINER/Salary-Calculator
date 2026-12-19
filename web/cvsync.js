@@ -1,5 +1,6 @@
 if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;try{var t=typeof CVK==="string"?CVK.trim():"";if(t.indexOf("cveg1-")===0){var b=t.slice(6).replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";q=JSON.parse(decodeURIComponent(escape(atob(b))));}}catch(x){}
-(function pageBar(q, idx, cred){
+(function pageBar(q, idx, cred, opts){
+  opts = opts || {};
   if (!/(^|\.)dgca\.gov\.in$/i.test(location.hostname) || !document.body) return;
   function send(o){ try { var c = window.cordova_iab || (window.webkit && webkit.messageHandlers && webkit.messageHandlers.cordova_iab); if (c) c.postMessage(JSON.stringify(o)); } catch(e){} }
   var unpack = function(t){ t = String(t || '').trim(); if (t.indexOf('cveg1-') !== 0) return null;
@@ -80,7 +81,7 @@ if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;tr
       if (s.dayDur){ var dy = byLabel(/duration of flight day|day duration/); ok('Day duration', dy ? type(dy, s.dayDur) : false, s.dayDur); }
       if (s.nightDur){ var ng = byLabel(/duration of flight night|night duration/); ok('Night duration', ng ? type(ng, s.nightDur) : false, s.nightDur); }
       if (s.vRole) ok('Verifier', await pick(/authori[sz]ed person for verification/, has(s.vRole)), s.vRole);
-      if (s.vName){ await wait(600); ok('Verifier name', await pick(/name of authori[sz]ed person/, has(s.vName)), s.vName); }
+      if (s.vName){ await wait(600); ok('Verifier name', await pick(/name of authori[sz]ed person/, function(t){ return has(s.vName)(t) || has(String(s.vName).replace(/\s*\(?[A-Z]{4,6}\d{8,}\)?\s*$/, ''))(t); }), s.vName); }
     } catch(x){ miss.push(['Stopped', String(x && x.message || x).slice(0, 80)]); }
     window.__cvEgMiss = miss; window.__cvEgBusy = 0;
     send({k: 'fill', done: done.length, miss: miss.length, layout: lay.slice(0, 120)}); draw(); }
@@ -110,8 +111,38 @@ if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;tr
       if (a === 'auto'){ window.__cvEgAuto = window.__cvEgAuto === false; draw(); }
       if (a === 'sent'){ send({k: 'sent', key: s.key}); Q.splice(window.__cvEgI, 1); keep(); if (window.__cvEgI >= Q.length) window.__cvEgI = Math.max(0, Q.length - 1); window.__cvEgMiss = []; draw(); } };
   }
-  // ---- Sign-in page: your saved eGCA ID and password (Android, from the Keystore). You type the captcha and tap Login. ----
+  // ---- Run mode (eGCA Upload screens in CrewVault): eGCA's page works out of sight; its captcha and OTP are asked in CrewVault. ----
   var pw = document.querySelector('input[type=password]');
+  function capField(){ return fields().filter(function(e){ return /captcha/.test(label(e)); })[0]; }
+  function capImg(){ var c = capField(), box = c, im = null;
+    for (var k = 0; k < 5 && box && !im; k++){ box = box.parentElement; if (box) im = box.querySelector('img,canvas'); }
+    if (!im) im = document.querySelector('img[src*=aptcha],img[id*=aptcha],canvas[id*=aptcha]'); if (!im) return '';
+    try { if (im.tagName === 'CANVAS') return im.toDataURL('image/png'); if (!im.complete || !im.naturalWidth) return '';
+      var cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); return cv.toDataURL('image/png'); } catch(x){ return 'tainted'; } }
+  function errText(){ var m = (document.body.innerText || '').match(/[^\n]{0,60}(invalid|incorrect|wrong|expired|not match|mismatch)[^\n]{0,60}/i); return m ? m[0].trim() : ''; }
+  if (opts.run){
+    var otp = fields().filter(function(e){ return /otp|one time/.test(label(e)) && e !== pw; })[0];
+    if (pw && vis(pw)){
+      if (opts.capReq && window.__cvEgCapReq !== opts.capReq){ window.__cvEgCapReq = opts.capReq;
+        if (opts.capReq.indexOf('r') === 0){ var rf = null, cc = capField(), bx = cc; for (var k2 = 0; k2 < 5 && bx && !rf; k2++){ bx = bx.parentElement; if (bx) rf = bx.querySelector('[class*=refresh],[class*=reload],[title*=efresh],[onclick*=aptcha],i.fa-refresh,img[src*=efresh]'); }
+          if (rf) try { rf.click(); } catch(x){} }
+        setTimeout(function(){ var d = capImg(); send({k: 'captcha', img: d, err: errText()}); }, 900); }
+      if (opts.login && window.__cvEgLoginN !== opts.login.n && cred && cred.id && cred.pw){ window.__cvEgLoginN = opts.login.n;
+        var user = fields().filter(function(e){ var t = (e.type || '').toLowerCase(); return (t === 'text' || t === 'email' || !t) && e !== pw && /user|login|egca|id|email/.test(label(e)) && !/captcha/.test(label(e)); })[0];
+        if (user) type(user, cred.id); type(pw, cred.pw); var cf = capField(); if (cf) type(cf, opts.login.cap);
+        setTimeout(function(){ var lb = btn(/^(log ?in|sign ?in|submit)$/i); if (lb) lb.click(); else send({k: 'loginerr', text: 'The Login button wasn\'t found on eGCA\'s page.'});
+          setTimeout(function(){ if (document.querySelector('input[type=password]') && !fields().some(function(e){ return /otp/.test(label(e)); })) send({k: 'loginerr', text: errText() || 'eGCA didn\'t sign you in. Check the captcha and try again.'}); }, 4000); }, 300); }
+      if (!window.__cvEgSaidLogin){ window.__cvEgSaidLogin = 1; send({k: 'loginpage'}); }
+      return; }
+    if (otp && vis(otp)){
+      if (window.__cvEgSaidOtp !== location.href){ window.__cvEgSaidOtp = location.href; send({k: 'otppage'}); }
+      if (opts.otp && window.__cvEgOtpN !== opts.otp.n){ window.__cvEgOtpN = opts.otp.n; type(otp, opts.otp.code);
+        setTimeout(function(){ var vb = btn(/^(verify|submit|confirm|log ?in|validate)( otp)?$/i); if (vb) vb.click();
+          setTimeout(function(){ var still = fields().filter(function(e){ return /otp/.test(label(e)); })[0]; if (still && vis(still)) send({k: 'otperr', text: errText() || 'eGCA didn\'t accept the OTP.'}); }, 4000); }, 300); }
+      return; }
+    if (!window.__cvEgIn){ window.__cvEgIn = 1; send({k: 'signedin'}); }
+  }
+  // ---- Sign-in page: your saved eGCA ID and password (Android, from the Keystore). You type the captcha and tap Login. ----
   if (pw && vis(pw)){
     var b0 = document.getElementById('cv-eg'); if (!b0){ b0 = document.createElement('div'); b0.id = 'cv-eg'; document.body.appendChild(b0); }
     b0.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:10px;padding:10px 12px;border-radius:14px;background:#0b1220;color:#fff;font:14px/1.35 system-ui,sans-serif';
@@ -132,6 +163,9 @@ if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;tr
     var Q = window.__cvEgQ, s = Q[window.__cvEgI], now = Date.now(); if (!s || window.__cvEgAuto === false || window.__cvEgBusy) return;
     if (window.__cvEgSubAt){
       if (now - window.__cvEgSubAt > 90000){ window.__cvEgSubAt = 0; return; }
+      if (opts.run){ var okb = btn(/^(ok|okay|close)$/i); if (okb && (document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt) setTimeout(function(){ try { okb.click(); } catch(x){} }, 600); }
+      if (opts.run && now - window.__cvEgSubAt > 6000 && /error|invalid|required|mandatory|already exist|duplicate/i.test(errText() + ' ' + (document.body.innerText.match(/[^\n]{0,80}(already exist|duplicate|mandatory|required)[^\n]{0,40}/i) || [''])[0]) && !((document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt)){
+        window.__cvEgSubAt = 0; send({k: 'needyou', key: s.key, text: errText() || 'eGCA didn\'t take this sector.'}); window.__cvEgAuto = false; return; }
       if ((document.body.innerText.match(/success/gi) || []).length > window.__cvEgSubTxt){ window.__cvEgSubAt = 0;
         send({k: 'sent', key: s.key}); Q.splice(window.__cvEgI, 1); keep(); if (window.__cvEgI >= Q.length) window.__cvEgI = Math.max(0, Q.length - 1);
         window.__cvEgDone = null; window.__cvEgMiss = []; window.__cvEgNote = 'eGCA took it. Marked sent.'; }
@@ -141,10 +175,16 @@ if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;tr
     if (type0){ window.__cvEgLast = now; tick(/^scheduled/i); setTimeout(function(){ tick(/^current entry/i); setTimeout(function(){ var nx = btn(/^next$/i); if (nx) nx.click(); }, 500); }, 400); return; }
     if (form){ if (window.__cvEgDone === s.key) return; window.__cvEgDone = s.key; window.__cvEgLast = now;
       fill().then(function(){ var bad = (window.__cvEgMiss || []).some(function(m){ return /^(Take off airport|Landing airport|Departure|Arrival|Registration|Stopped)/.test(m[0]); });
-        if (bad){ window.__cvEgNote = 'Some fields need you (listed below). Fill them, press Add, then tick the Undertaking and Submit.'; draw(); return; }
+        if (bad){ window.__cvEgNote = 'Some fields need you (listed below). Fill them, press Add, then tick the Undertaking and Submit.'; draw();
+          if (opts.run){ window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'Some fields need you: ' + window.__cvEgMiss.map(function(m){ return m[0]; }).join(', ')}); } return; }
         setTimeout(function(){ var ad = btn(/^add$/i); if (ad) ad.click();
           setTimeout(function(){ var u = fields().filter(function(e){ return /undertak/i.test(own(e) + label(e)) || /hereby undertake/i.test(own(e)); })[0]; if (u) try { u.scrollIntoView({block: 'center'}); } catch(x){}
-            window.__cvEgNote = 'Added. Check the entry, tick the Undertaking and press Submit.'; draw(); }, 800); }, 600); });
+            window.__cvEgNote = 'Added. Check the entry, tick the Undertaking and press Submit.'; draw();
+            // Run mode: you ticked the Undertaking for this sector in CrewVault, so it is ticked here and the entry submitted.
+            if (opts.run && !u){ window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'The Undertaking box wasn\'t found on eGCA\'s page.'}); }
+            if (opts.run && opts.ok && opts.ok.indexOf(s.key) >= 0 && u){ if (!u.checked) u.click();
+              setTimeout(function(){ var sb = btn(/^submit$/i); if (sb){ sb.click(); send({k: 'submitting', key: s.key}); } else { window.__cvEgAuto = false; send({k: 'needyou', key: s.key, text: 'The Submit button wasn\'t found.'}); } }, 700); }
+            }, 800); }, 600); });
       return; }
     var fl = btn(/^fill e-?log ?book$/i); if (fl && (!window.__cvEgNav || now - window.__cvEgNav > 15000)){ window.__cvEgNav = now; fl.click(); return; }
     if (!fl && (!window.__cvEgMenu || now - window.__cvEgMenu > 15000)){ var eb = btn(/^e-?log ?book$/i); if (eb){ window.__cvEgMenu = now; eb.click(); } }
@@ -153,7 +193,7 @@ if (/(^|\.)dgca\.gov\.in$/i.test(location.hostname)) { (function(){var q=null;tr
   draw();
 })(q&&q.length?q:"restore",0);if(q&&q.length)window.__cvEgPaste=1;})();
 try { completion("CVEGCA-READY"); } catch(e){} } else {
-// CrewVault Sync (build 117): reads your Crew Access roster in Safari and locks it with your sync code.
+// CrewVault Sync (build 118): reads your Crew Access roster in Safari and locks it with your sync code.
 (function(){
     var real = completion, te = new TextEncoder();
     var b64 = function(u8){ var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -172,7 +212,7 @@ try { completion("CVEGCA-READY"); } catch(e){} } else {
         .catch(function(e){ real("CVSYNC-ERR " + ((e && e.message) || e)); });
     };
     (function(completion){ (function(){try{(function(){
-    var K = 'cvSyncState', B = '117';
+    var K = 'cvSyncState', B = '118';
     function give(o){ o.b = B; completion('CVCAE1:' + JSON.stringify(o)); }
     if (!/(^|\.)flightservices\.cae\.com$/i.test(location.hostname) || document.querySelector('input[type=password]')){
       give({err: 'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'}); return; }
@@ -332,6 +372,6 @@ try { completion("CVEGCA-READY"); } catch(e){} } else {
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
 })(); window.__cvReadCAE();
-  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"117"}));}})(); })(lock);
+  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"118"}));}})(); })(lock);
   })();
 }
