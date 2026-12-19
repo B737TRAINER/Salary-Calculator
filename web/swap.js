@@ -27,7 +27,7 @@ function group(){
   if (R && R.free && R.free(a)) return /capt|cmdr|command|pic\b|de\b|tri\b|tre\b|ltc\b/i.test(get("cvt-rank-text") || "") ? "cap" : "fo";
   if (!v && (a === "ai" || a === "aix")) v = get("aix-rank") || "sc";
   if (!v) return "";
-  return /^(sc|cmdr|capt|scapt|tcapt|de|tri|ltc)$/.test(v) ? "cap" : "fo";
+  return /^(sc|cmdr|capt|scapt|tcapt|de|tri|tre|ltc)$/.test(v) ? "cap" : "fo";
 }
 const GROUP_NAME = {cap: "Captains & Commanders", fo: "First Officers", cc: "Cabin crew"};
 const board = () => ({al: airline(), grp: group(), base: base()});

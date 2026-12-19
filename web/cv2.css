@@ -344,3 +344,23 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 .va-pvbar .pill{min-width:36px;font-size:1rem}.va-pvn{font-size:.82rem;color:var(--text2)}.va-pvsp{flex:1}
 .va-pvc{overflow-x:auto;padding-top:12px}.va-pvc canvas{display:block;max-width:none}
 .va-pvtxt{white-space:pre-wrap;font:inherit;font-size:.86rem;line-height:1.5}.va-pvtxt mark{background:rgba(255,214,10,.4);color:inherit}
+
+/* Recency, inside the Total hours card */
+.cv2-rch{display:flex;align-items:baseline;gap:8px;margin:22px 0 8px}.cv2-rch b{font-size:.95rem}.cv2-rch small{color:var(--text2);font-size:.74rem}
+.cv2-rcs{display:grid;grid-template-columns:1fr 1.25fr;gap:8px}
+.cv2-rcs .wide{grid-column:1 / -1}
+.cv2-rg{border-radius:12px;background:var(--fill);padding:9px 11px;display:flex;flex-direction:column;min-width:0}
+.cv2-rgt{font-size:.72rem;font-weight:700;color:var(--gold-ink);letter-spacing:.02em;text-transform:uppercase;margin-bottom:2px}
+.cv2-rr{display:flex;align-items:center;gap:7px;padding:5px 0}.cv2-rr+.cv2-rr{border-top:.5px solid var(--sep)}
+.cv2-rr i{flex:none;width:8px;height:8px;border-radius:50%;background:#2E9E6B}.cv2-rr.bad i{background:#D64545}
+.cv2-rr span{flex:1;font-size:.84rem;color:var(--text2);white-space:nowrap}
+.cv2-rr b{font-size:1rem;font-weight:700;white-space:nowrap;color:#2E9E6B}.cv2-rr.bad b{color:#D64545}.cv2-rr b small{font-size:.72rem;color:var(--text2);font-weight:500}
+.cv2-rg em{font-style:normal;font-size:.7rem;color:var(--text2);margin-top:auto;padding-top:4px}
+.cv2-rcf{margin:8px 0 0;font-size:.72rem}
+
+/* Logbook: T/O and LDG ticks on each flight sector */
+.lb-frw+.lb-frw{border-top:.5px solid var(--sep)}.lb-frw>.lb-fr{width:100%;border:0}.lb-frw>.lb-tks{display:flex;margin:-8px 0 0;padding:0 16px 12px 76px}
+.lb-tks{display:inline-flex;gap:4px;margin-top:4px}
+.lb-tk{border:.5px solid var(--gold-line);background:var(--card);color:var(--text2);font:inherit;font-size:.7rem;font-weight:600;padding:4px 8px;border-radius:999px;cursor:pointer;white-space:nowrap;min-width:44px}
+.lb-tk.on{background:var(--navy-800,#172B43);border-color:var(--navy-800,#172B43);color:#fff}
+.cv2-rcf a{color:var(--gold-ink);font-weight:600}

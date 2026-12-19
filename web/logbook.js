@@ -164,9 +164,6 @@ function readEGCA(w, prev){
     // The pilots' names (the co-pilot's has their eGCA ID after it, left out).
     const nm = (x0, x1) => x0 == null || x1 == null ? "" : cleanName(band.filter(i => i.x0 >= x0 - 3 && i.x0 < x1 - 3 && Math.abs(i.y - a.y) <= 7).sort((p, q) => q.y - p.y || p.x0 - q.x0).map(i => i.s).join(" "));
     r.pn = nm(xP, xC); r.cn = nm(xC, xF);
-    // The co-pilot's eGCA ID (for example IPLTM2020017171), kept for the eGCA upload; it isn't shown with the name.
-    if (xC != null && xF != null){ const idw = band.filter(i => i.x0 >= xC - 3 && i.x0 < xF - 3 && Math.abs(i.y - a.y) <= 7).map(i => i.s).join(" ");
-      const im = /(?:^|[\s(])([A-Z]{4,6}\d{8,12})(?=$|[\s)])/.exec(idw); if (im) r.ce = im[1]; }
     if (r.d) out.push(r);
   });
   return out;
@@ -575,35 +572,20 @@ const EDIT_KEY = "cv-lb-edit", TYPE_KEY = "cv-lb-type";
 const edits = () => { try { return JSON.parse(localStorage.getItem(EDIT_KEY) || "{}"); } catch(e){ return {}; } };
 const defType = () => { try { return localStorage.getItem(TYPE_KEY) || ""; } catch(e){ return ""; } };
 const sKey = f => `${f.d} ${f.f}-${f.to} ${f.s}`;
+// Take-off and landing ticks, one pair per flight sector, kept on this phone (for recency)
+const TOL_KEY = "cv-tol";
+const tol = () => { try { return JSON.parse(localStorage.getItem(TOL_KEY) || "{}"); } catch(e){ return {}; } };
+const tolOf = f => tol()[sKey(f)] || {};
+function tolSet(k, w){ const T = tol(), o = Object.assign({}, T[k]); if (o[w]) delete o[w]; else o[w] = 1;
+  if (Object.keys(o).length) T[k] = o; else delete T[k]; try { localStorage.setItem(TOL_KEY, JSON.stringify(T)); } catch(e){} return o; }
+const tks = f => { const o = tolOf(f), k = esc(sKey(f));
+  return `<span class="lb-tks">${[["to", "T/O"], ["ld", "LDG"]].map(([w, n]) => `<button type="button" class="lb-tk${o[w] ? " on" : ""}" data-tk="${w}" data-tks="${k}" aria-pressed="${!!o[w]}" aria-label="${n} on this sector">${o[w] ? "✓ " : ""}${n}</button>`).join("")}</span>`; };
 function fix(f, E){
   const o = E[sKey(f)]; if (!o) return f;
   f = Object.assign({}, f, {edited: true, orig: {t: f.t || "", r: f.r || "", n: f.n || 0}});
   if (o.t != null) f.t = o.t; if (o.r != null) f.r = o.r;
   if (o.n != null) f.n = Math.min(o.n, f.m);
-  if (o.eg != null) f.eg = o.eg;
-  if (o.ld != null) f.ld = o.ld;
-  if (o.ln != null) f.ln = o.ln;
   return f;
-}
-// ---- eGCA IDs of the other pilots ----
-// Learnt from the eGCA e-Log Book PDF (printed after the co-pilot's name) and from IDs typed in, by SAP ID and by name.
-const EGID_KEY = "cv-egca-ids", EGID = /^[A-Z]{4,6}\d{8,12}$/;
-const egIds = () => { try { return JSON.parse(localStorage.getItem(EGID_KEY) || "{}"); } catch(e){ return {}; } };
-const nk = n => String(n || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
-const otherOf = f => f.pn && f.pn !== "Self" ? f.pn : f.cn && f.cn !== "Self" ? f.cn : "";
-function rememberId(f, id){
-  const M = egIds(), n = nk(otherOf(f)); if (!EGID.test(id)) return;
-  if (f.os) M["sap:" + f.os] = id; if (n) M["n:" + n] = id;
-  try { localStorage.setItem(EGID_KEY, JSON.stringify(M)); } catch(e){}
-}
-// The other pilot's eGCA ID for a sector: typed for this sector, read from the eGCA PDF, or known from another sector.
-function egcaIdOf(f, M, lb){
-  if (f.eg) return f.eg; if (f.ce) return f.ce;
-  M = M || egIds(); if (f.os && M["sap:" + f.os]) return M["sap:" + f.os];
-  const n = nk(otherOf(f)); if (!n) return "";
-  if (M["n:" + n]) return M["n:" + n];
-  const hit = (lb || (load() || {flights: []}).flights).find(l => l.ce && nk(otherOf(l)) === n);
-  return hit ? hit.ce : "";
 }
 // Everything: the logbook added here, plus roster flights it doesn't already have (same route within three hours).
 const at = f => Date.UTC(+f.d.slice(0, 4), +f.d.slice(5, 7) - 1, +f.d.slice(8, 10), +(f.s || "0:0").split(":")[0], +(f.s || "0:0").split(":")[1]);
@@ -660,8 +642,8 @@ function render(){
   const recent = past.slice(-6).reverse();
   const recentHTML = recent.length ? `<h2 class="group-h lb-hh">Flight history<small>Latest ${recent.length}</small></h2><div class="list lb-recent">` + recent.map(f => {
     const dt = new Date(f.d + "T00:00:00");
-    return `<button type="button" class="row link lb-fr" data-k="${esc(sKey(f))}"><span class="lb-db"><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></span>` +
-      `<span class="row-main"><span><b>${esc(f.no || "")}</b> ${esc(f.f)} → ${esc(f.to)}</span><small>${esc([({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","B738":"B737-800","73H":"B737-800","32N":"A320neo","A20N":"A320neo"})[String(f.t || "").toUpperCase()] || f.t, f.r].filter(Boolean).join(" · ") || (f.src === "roster" ? "From roster" : "Logbook"))}</small><small>Block ${hm(f.m)}${f.n ? ` · Night ${hm(f.n)}` : ""}</small></span><span class="chev" aria-hidden="true"></span></button>`; }).join("") + `</div><h2 class="group-h">All flights by month</h2>` : "";
+    return `<div class="lb-frw"><button type="button" class="row link lb-fr" data-k="${esc(sKey(f))}"><span class="lb-db"><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></span>` +
+      `<span class="row-main"><span><b>${esc(f.no || "")}</b> ${esc(f.f)} → ${esc(f.to)}</span><small>${esc([({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","B738":"B737-800","73H":"B737-800","32N":"A320neo","A20N":"A320neo"})[String(f.t || "").toUpperCase()] || f.t, f.r].filter(Boolean).join(" · ") || (f.src === "roster" ? "From roster" : "Logbook"))}</small><small>Block ${hm(f.m)}${f.n ? ` · Night ${hm(f.n)}` : ""}</small></span></button>${tks(f)}</div>`; }).join("") + `</div><h2 class="group-h">All flights by month</h2>` : "";
   // Bars: the last twelve calendar months.
   const twelve = Array.from({length: 12}, (_, i) => { const t = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; });
   const tot = k => S(months.get(k) || [], "m"), max = Math.max(60, ...twelve.map(tot));
@@ -673,7 +655,7 @@ function render(){
     const l = months.get(k), parts = [["Night", S(l, "n")], ["PIC", S(l, "pic")], ["Co-pilot", S(l, "sic")], ["P1 U/S", S(l, "p1")], ["Instructional", S(l, "ins")], ["Instrument", S(l, "ifa")]].filter(p => p[1]);
     return head + `<details class="lb-m" data-m="${k}"><summary class="row"><span class="row-main"><span>${mLabel(k)}</span><small>${l.length} ${l.length === 1 ? "sector" : "sectors"}${parts.length ? " · " + parts.map(p => `${p[0]} ${hm(p[1])}`).join(" · ") : ""}</small></span><b class="num">${hm(S(l, "m"))}</b></summary>
       <table class="lb-t"><thead><tr><th>Date</th><th>Route · UTC</th><th>Aircraft</th><th class="n">Hours</th></tr></thead><tbody>${l.map(f =>
-        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small>${withWho(f) ? `<br><small class="lb-who">${esc(withWho(f))}</small>` : ""}</td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}</td></tr>`).join("")}</tbody></table></details>`;
+        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small>${withWho(f) ? `<br><small class="lb-who">${esc(withWho(f))}</small>` : ""}</td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}<br>${tks(f)}</td></tr>`).join("")}</tbody></table></details>`;
   }).join("") + "</div>";
   $("lb-when").textContent = `${fl.length} sectors from ${day(fl[0].d)} ${fl[0].d.slice(0, 4)} to ${day(fl[fl.length - 1].d)} ${fl[fl.length - 1].d.slice(0, 4)}` +
     (nR ? (nR === fl.length ? ", from your saved roster." : `, ${nR} of them from your saved roster.`) : ".");
@@ -854,8 +836,6 @@ function openEdit(k){
   CUR = f; const o = edits()[k] || {};
   $("lb-ed-s").textContent = `${day(f.d)} ${f.d.slice(0, 4)} · ${f.f}–${f.to} · ${f.s}–${f.e} UTC · ${hm(f.m)} block`;
   $("lb-ed-type").value = f.t || ""; $("lb-ed-reg").value = f.r || ""; $("lb-ed-night").value = hm(f.n || 0);
-  const eg = $("lb-ed-egca"); if (eg){ eg.value = egcaIdOf(f); const w = otherOf(f); $("lb-ed-egca-l").textContent = w ? `${w}'s eGCA ID` : "Other pilot's eGCA ID"; }
-  if ($("lb-ed-ldd")){ $("lb-ed-ldd").value = f.ld != null ? String(f.ld) : ""; $("lb-ed-ldn").value = f.ln != null ? String(f.ln) : ""; }
   const was = f.orig ? f.orig.n : f.n;
   $("lb-ed-note").textContent = (f.src === "roster" ? `Worked out from the route and times: ${hm(was)} night.` : `In your logbook: ${hm(was)} night.`) + ` Night can't be more than the block time (${hm(f.m)}).`;
   $("lb-ed-undo").hidden = !Object.keys(o).length;
@@ -872,16 +852,9 @@ function saveEdit(){
   if (n !== orig.n) o.n = n;
   if (t !== orig.t) o.t = t;
   if (r !== orig.r) o.r = r;
-  const eg = $("lb-ed-egca") ? $("lb-ed-egca").value.replace(/\s+/g, "").toUpperCase() : "";
-  if (eg && !EGID.test(eg)){ $("lb-ed-note").textContent = "An eGCA ID looks like IPLTM2020012345: letters, then numbers."; $("lb-ed-egca").focus(); return; }
-  if (eg && eg !== (f.ce || "")){ o.eg = eg; rememberId(f, eg); }
-  const ld = $("lb-ed-ldd") ? $("lb-ed-ldd").value.trim() : "", ln = $("lb-ed-ldn") ? $("lb-ed-ldn").value.trim() : "";
-  if ((ld && !/^\d$/.test(ld)) || (ln && !/^\d$/.test(ln))){ $("lb-ed-note").textContent = "Type the landings as a number, for example 1 or 0."; return; }
-  if (ld !== "") o.ld = +ld; if (ln !== "") o.ln = +ln;
   if (Object.keys(o).length) E[k] = o; else delete E[k];
   try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
   $("lb-ed").close(); render(); keepOpen(f.d.slice(0, 7));
-  try { window.__egca && window.__egca.render(); } catch(e){}
   if (window.toast) toast("Sector updated.");
 }
 function keepOpen(mk){ for (const d of document.querySelectorAll("#lb-list .lb-m")) if (d.dataset.m === mk) d.open = true; }
@@ -944,7 +917,12 @@ function priorSave(){
 function start(){
   const inp = $("lb-file");
   if (inp) inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; if (f) onFile(f); inp.value = ""; });
-  $("lb-list").addEventListener("click", e => { const r = e.target.closest("[data-k]"); if (r) openEdit(r.dataset.k); });
+  $("lb-list").addEventListener("click", e => {
+    const t = e.target.closest("[data-tk]");
+    if (t){ e.stopPropagation(); const o = tolSet(t.dataset.tks, t.dataset.tk), w = t.dataset.tk, n = w === "to" ? "T/O" : "LDG";
+      document.querySelectorAll(`[data-tk="${w}"]`).forEach(b => { if (b.dataset.tks !== t.dataset.tks) return; b.classList.toggle("on", !!o[w]); b.setAttribute("aria-pressed", !!o[w]); b.textContent = (o[w] ? "✓ " : "") + n; });
+      document.dispatchEvent(new Event("cv-tol")); return; }
+    const r = e.target.closest("[data-k]"); if (r) openEdit(r.dataset.k); });
   $("lb-ed-f").addEventListener("submit", e => { e.preventDefault(); saveEdit(); });
   $("lb-ed-x").addEventListener("click", () => $("lb-ed").close());
   $("lb-ed-undo").addEventListener("click", () => { const E = edits(); if (CUR) delete E[sKey(CUR)]; try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
@@ -963,26 +941,5 @@ function start(){
   render();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-// Landings marked from the eGCA upload list (one tap), saved like the other corrections.
-function setLandings(k, ld, ln){
-  const E = edits(), o = E[k] || {}; o.ld = ld; o.ln = ln; E[k] = o;
-  try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
-}
-// Sectors as eGCA asks for them: ICAO airports, the other pilot's eGCA ID, landings. Times are UTC.
-const ICAO_OF = {};
-function icaoOf(c){
-  c = String(c || "").toUpperCase(); if (c.length === 4) return c;
-  if (!Object.keys(ICAO_OF).length && window.__cvMap && window.__cvMap.icao) for (const p of window.__cvMap.icao.split(";")) ICAO_OF[p.slice(4)] = p.slice(0, 4);
-  return ICAO_OF[c] || "";
-}
-function egcaRows(){
-  const M = egIds(), lb = (load() || {flights: []}).flights;
-  return sectors().map(f => ({key: sKey(f), d: f.d, fno: f.no || "", type: f.t || "", reg: f.r || "", from: f.f, to: f.to, fromI: icaoOf(f.f), toI: icaoOf(f.to),
-    atd: f.s || "", ata: f.e || "", block: f.m || 0, night: Math.min(f.n || 0, f.m || 0), pic: f.pic || 0, sic: f.sic || 0, ins: f.ins || 0, ifa: f.ifa || 0,
-    role: f.pic ? "PIC" : f.sic ? "Co-pilot" : f.p1 ? "PI(US)" : "", other: otherOf(f), otherId: egcaIdOf(f, M, lb),
-    ld: f.ld != null ? f.ld : null, ln: f.ln != null ? f.ln : null, src: f.src || "logbook"}));
-}
-window.CVLog = {flights, readPDF, readFile, readTable, readGrid, csvRows, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF,
-  egcaRows, setLandings, openEdit: k => { LIST = sectors(); openEdit(k); }, hm,
-  learnId: (k, id) => { const f = sectors().find(x => sKey(x) === k); if (f && EGID.test(id)) rememberId(f, id); }, sameOther: (k, name) => { const f = sectors().find(x => sKey(x) === k); return !!f && nk(otherOf(f)) === nk(name); }};
+window.CVLog = {tol, tolOf, sKey, flights, readPDF, readFile, readTable, readGrid, csvRows, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF};
 })();
