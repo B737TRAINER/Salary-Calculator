@@ -8,7 +8,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const KEY = "cvt-crew-url";
-const BUILD = "119"; // the build number, filled in when the app is built
+const BUILD = "120"; // the build number, filled in when the app is built
 const DEFAULT_URL = "https://communityportal.flightservices.cae.com/nextgen/auth/login?goto=https%3A%2F%2Fcaw-ai.crew.flightservices.cae.com";
 const CAE = /^https:\/\/([a-z0-9-]+\.)*flightservices\.cae\.com\//i; // only Crew Access pages are read
 // IndiGo pilots sign in to iCrew instead: only IndiGo's own pages (…goindigo.in) are read, never a sign-in page.
@@ -176,6 +176,13 @@ function pageReader(){
     return m;
   }
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  // A pilot on the flight's crew list who is travelling (deadhead, positioning, passenger), not operating it
+  function dhCrew(c){ var hit = false;
+    Object.keys(c).forEach(function(k){ if (k === 'crewMember' || k === 'trainings') return; var v = c[k];
+      if (v === true && /dead|^dh|position|pax|passenger|travel/i.test(k)) hit = true;
+      if (typeof v === 'string' && /^(DH|DHD|DHP|DHUP|DHT|DHF|PAX|POS|EXT|DEADHEAD|POSITIONING|PASSENGER)$/i.test(v.trim())) hit = true;
+      if (v && typeof v === 'object' && !Array.isArray(v)){ var s = [v.code, v.type, v.description].join(' '); if (/^(DH|DHD|DHP|PAX)\b|DEADHEAD|POSITIONING/i.test(s)) hit = true; } });
+    return hit; }
   function pilotRank(c){ return /COCKPIT|FLIGHT.?DECK|PILOT/i.test(String(c.crewType || '') + ' ' + String(c.crewCategory || '')) || /^(CP|CAPT?|FO|SFO|JFO|TRI|TRE|LTC|DE|CDR|SCDR|CMDR)$/i.test(String(c.actingRankCode || (c.crewMember && c.crewMember.rankCode) || '')); }
   var me = '';
   function crewFor(a){
@@ -200,9 +207,14 @@ function pageReader(){
         if (!x.ac && !x.reg && !window.__cvAcKeys){ window.__cvAcKeys = 1; var ks = []; (function list(o, p, d){ if (!o || typeof o !== 'object' || d > 2) return;
           Object.keys(o).forEach(function(k){ if (/crew/i.test(k)) return; ks.push(p + k); if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) list(o[k], p + k + '.', d + 1); }); })(j, '', 0);
           send({k: 'step', v: 'No aircraft in the crew details. Their fields: ' + ks.slice(0, 60).join(', ')}); } }
+      // The fields a crew entry has, and their short codes (no names or staff numbers), so the deadhead field can be checked
+      var CK = window.__cvCK = window.__cvCK || {};
+      j.crewOnFlightList.forEach(function(c){ Object.keys(c).forEach(function(k){ if (k === 'crewMember' || k === 'trainings') return; var v = c[k];
+        var t = typeof v === 'string' && v.length <= 8 && !/\d{4}/.test(v) ? v : typeof v === 'boolean' ? String(v) : v && typeof v === 'object' && !Array.isArray(v) && typeof v.code === 'string' ? v.code : '';
+        CK[k] = CK[k] || {}; if (t) CK[k][t] = 1; }); });
       return j.crewOnFlightList.filter(pilotRank).map(function(c){ var m = c.crewMember || {};
         return {name: m.preferredName || ((m.firstName || '') + ' ' + (m.lastName || '')).trim(), rank: c.actingRankCode || m.rankCode || '', staff: m.staffNumber || '', pic: !!c.pilotInCommand,
-          me: !!me && String(m.staffNumber) === String(me)}; }); });
+          me: !!me && String(m.staffNumber) === String(me), dh: dhCrew(c)}; }); });
   }
   window.__cvReadCAE = function(){
     get('/rest/batch?includeUnpublished=true').then(function(b){
@@ -249,6 +261,7 @@ function pageReader(){
       var cap = new Promise(function(ok){ setTimeout(ok, 90000); });   // at most 90 s for the crew
       return Promise.race([all, cap]).then(function(){
         var got = fl.filter(function(a){ return a.crew; }).length, w = Object.keys(why).map(function(k){ return k + ' ×' + why[k]; }).join(', ');
+        var CK = window.__cvCK || {}; if (Object.keys(CK).length) send({k: 'step', v: 'Crew fields: ' + Object.keys(CK).map(function(k){ var vs = Object.keys(CK[k]).slice(0, 8); return k + (vs.length ? '=' + vs.join('/') : ''); }).join(', ')});
         send({k: 'step', v: 'Crew found for ' + got + ' of ' + fl.length + ' flights' + (w ? ' (crew requests that failed: ' + w + ')' : '') + '. Aircraft found for ' + fl.filter(function(a){ return a.ac || a.reg; }).length});
         send({k: 'step', v: 'Headers reused from Crew Access: ' + (Object.keys(window.__cvHdr || {}).join(', ') || 'none')});
         send({k: 'cae', v: out}); });

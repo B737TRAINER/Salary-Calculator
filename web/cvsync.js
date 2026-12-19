@@ -1,4 +1,4 @@
-// CrewVault Sync (build 119): reads your Crew Access roster in Safari and locks it with your sync code.
+// CrewVault Sync (build 120): reads your Crew Access roster in Safari and locks it with your sync code.
 (function(){
     var real = completion, te = new TextEncoder();
     var b64 = function(u8){ var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -17,7 +17,7 @@
         .catch(function(e){ real("CVSYNC-ERR " + ((e && e.message) || e)); });
     };
     (function(completion){ (function(){try{(function(){
-    var K = 'cvSyncState', B = '119';
+    var K = 'cvSyncState', B = '120';
     function give(o){ o.b = B; completion('CVCAE1:' + JSON.stringify(o)); }
     if (!/(^|\.)flightservices\.cae\.com$/i.test(location.hostname) || document.querySelector('input[type=password]')){
       give({err: 'Open your Crew Access roster in Safari and sign in first, then run CrewVault Sync from the Share button.'}); return; }
@@ -97,6 +97,13 @@
     return m;
   }
   var MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  // A pilot on the flight's crew list who is travelling (deadhead, positioning, passenger), not operating it
+  function dhCrew(c){ var hit = false;
+    Object.keys(c).forEach(function(k){ if (k === 'crewMember' || k === 'trainings') return; var v = c[k];
+      if (v === true && /dead|^dh|position|pax|passenger|travel/i.test(k)) hit = true;
+      if (typeof v === 'string' && /^(DH|DHD|DHP|DHUP|DHT|DHF|PAX|POS|EXT|DEADHEAD|POSITIONING|PASSENGER)$/i.test(v.trim())) hit = true;
+      if (v && typeof v === 'object' && !Array.isArray(v)){ var s = [v.code, v.type, v.description].join(' '); if (/^(DH|DHD|DHP|PAX)\b|DEADHEAD|POSITIONING/i.test(s)) hit = true; } });
+    return hit; }
   function pilotRank(c){ return /COCKPIT|FLIGHT.?DECK|PILOT/i.test(String(c.crewType || '') + ' ' + String(c.crewCategory || '')) || /^(CP|CAPT?|FO|SFO|JFO|TRI|TRE|LTC|DE|CDR|SCDR|CMDR)$/i.test(String(c.actingRankCode || (c.crewMember && c.crewMember.rankCode) || '')); }
   var me = '';
   function crewFor(a){
@@ -121,9 +128,14 @@
         if (!x.ac && !x.reg && !window.__cvAcKeys){ window.__cvAcKeys = 1; var ks = []; (function list(o, p, d){ if (!o || typeof o !== 'object' || d > 2) return;
           Object.keys(o).forEach(function(k){ if (/crew/i.test(k)) return; ks.push(p + k); if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) list(o[k], p + k + '.', d + 1); }); })(j, '', 0);
           send({k: 'step', v: 'No aircraft in the crew details. Their fields: ' + ks.slice(0, 60).join(', ')}); } }
+      // The fields a crew entry has, and their short codes (no names or staff numbers), so the deadhead field can be checked
+      var CK = window.__cvCK = window.__cvCK || {};
+      j.crewOnFlightList.forEach(function(c){ Object.keys(c).forEach(function(k){ if (k === 'crewMember' || k === 'trainings') return; var v = c[k];
+        var t = typeof v === 'string' && v.length <= 8 && !/\d{4}/.test(v) ? v : typeof v === 'boolean' ? String(v) : v && typeof v === 'object' && !Array.isArray(v) && typeof v.code === 'string' ? v.code : '';
+        CK[k] = CK[k] || {}; if (t) CK[k][t] = 1; }); });
       return j.crewOnFlightList.filter(pilotRank).map(function(c){ var m = c.crewMember || {};
         return {name: m.preferredName || ((m.firstName || '') + ' ' + (m.lastName || '')).trim(), rank: c.actingRankCode || m.rankCode || '', staff: m.staffNumber || '', pic: !!c.pilotInCommand,
-          me: !!me && String(m.staffNumber) === String(me)}; }); });
+          me: !!me && String(m.staffNumber) === String(me), dh: dhCrew(c)}; }); });
   }
   window.__cvReadCAE = function(){
     get('/rest/batch?includeUnpublished=true').then(function(b){
@@ -170,6 +182,7 @@
       var cap = new Promise(function(ok){ setTimeout(ok, 90000); });   // at most 90 s for the crew
       return Promise.race([all, cap]).then(function(){
         var got = fl.filter(function(a){ return a.crew; }).length, w = Object.keys(why).map(function(k){ return k + ' ×' + why[k]; }).join(', ');
+        var CK = window.__cvCK || {}; if (Object.keys(CK).length) send({k: 'step', v: 'Crew fields: ' + Object.keys(CK).map(function(k){ var vs = Object.keys(CK[k]).slice(0, 8); return k + (vs.length ? '=' + vs.join('/') : ''); }).join(', ')});
         send({k: 'step', v: 'Crew found for ' + got + ' of ' + fl.length + ' flights' + (w ? ' (crew requests that failed: ' + w + ')' : '') + '. Aircraft found for ' + fl.filter(function(a){ return a.ac || a.reg; }).length});
         send({k: 'step', v: 'Headers reused from Crew Access: ' + (Object.keys(window.__cvHdr || {}).join(', ') || 'none')});
         send({k: 'cae', v: out}); });
@@ -177,5 +190,5 @@
     }).catch(function(e){ window.__cvCAEfail = 1; send({k: 'step', v: 'Couldn\'t read Crew Access\'s data (' + ((e && e.message) || e) + '): using the calendar PDF instead'}); });
   };
 })(); window.__cvReadCAE();
-  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"119"}));}})(); })(lock);
+  })();}catch(x){completion('CVCAE1:'+JSON.stringify({err:'The sync script stopped: '+((x&&x.message)||x)+' (on '+location.hostname+')',b:"120"}));}})(); })(lock);
   })();

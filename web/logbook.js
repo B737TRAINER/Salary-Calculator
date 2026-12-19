@@ -572,6 +572,7 @@ const EDIT_KEY = "cv-lb-edit", TYPE_KEY = "cv-lb-type";
 const edits = () => { try { return JSON.parse(localStorage.getItem(EDIT_KEY) || "{}"); } catch(e){ return {}; } };
 const defType = () => { try { return localStorage.getItem(TYPE_KEY) || ""; } catch(e){ return ""; } };
 const sKey = f => `${f.d} ${f.f}-${f.to} ${f.s}`;
+const otherOf = f => f.pn && f.pn !== "Self" ? f.pn : f.cn && f.cn !== "Self" ? f.cn : ""; // the other pilot on a sector
 // Take-off and landing ticks, one pair per flight sector, kept on this phone (for recency)
 const TOL_KEY = "cv-tol";
 const tol = () => { try { return JSON.parse(localStorage.getItem(TOL_KEY) || "{}"); } catch(e){ return {}; } };
@@ -582,7 +583,8 @@ const tks = f => { const o = tolOf(f), k = esc(sKey(f));
   return `<span class="lb-tks">${[["to", "T/O"], ["ld", "LDG"]].map(([w, n]) => `<button type="button" class="lb-tk${o[w] ? " on" : ""}" data-tk="${w}" data-tks="${k}" aria-pressed="${!!o[w]}" aria-label="${n} on this sector">${o[w] ? "✓ " : ""}${n}</button>`).join("")}</span>`; };
 function fix(f, E){
   const o = E[sKey(f)]; if (!o) return f;
-  f = Object.assign({}, f, {edited: true, orig: {t: f.t || "", r: f.r || "", n: f.n || 0}});
+  f = Object.assign({}, f, {edited: true, orig: {t: f.t || "", r: f.r || "", n: f.n || 0, other: otherOf(f)}});
+  if (o.op && o.op.n){ if (f.pn === "Self") f.cn = o.op.n; else f.pn = o.op.n; f.os = o.op.s || ""; } // the operating pilot, picked by the pilot
   if (o.t != null) f.t = o.t; if (o.r != null) f.r = o.r;
   if (o.n != null) f.n = Math.min(o.n, f.m);
   return f;
@@ -840,7 +842,11 @@ function openEdit(k){
   $("lb-ed-note").textContent = (f.src === "roster" ? `Worked out from the route and times: ${hm(was)} night.` : `In your logbook: ${hm(was)} night.`) + ` Night can't be more than the block time (${hm(f.m)}).`;
   $("lb-ed-undo").hidden = !Object.keys(o).length;
   const cr = f.crew || [];
-  $("lb-ed-crew").innerHTML = cr.length ? `<h3 class="fd-h">Pilots on this flight</h3>` + cr.map(c => `<div class="fd-row"><span>${esc(c.pos)}</span><b>${esc(c.me ? "You" : c.name)}${c.sid ? `<small class="lb-sid">SAP ${esc(c.sid)}</small>` : ""}</b></div>`).join("") : "";
+  // The other operating pilot: worked out from the roster; tap another pilot if that was wrong (for example one travelling as deadhead)
+  const cur = otherOf(f), pick = cr.filter(c => !c.me);
+  $("lb-ed-crew").innerHTML = cr.length ? `<h3 class="fd-h">Pilots on this flight</h3>` + cr.map((c, i) => c.me ? `<div class="fd-row"><span>${esc(c.pos)}</span><b>You</b></div>` :
+    `<label class="fd-row lb-op"><span>${esc(c.pos)}</span><b>${esc(c.name)}${c.sid ? `<small class="lb-sid">SAP ${esc(c.sid)}</small>` : ""}</b><input type="radio" name="lb-op" value="${i}"${c.name === cur ? " checked" : ""} aria-label="${esc(c.name)} was the other operating pilot"></label>`).join("") +
+    (pick.length > 1 ? `<p class="foot lb-op-note">The ticked pilot is the other operating pilot in your logbook. If one was travelling as deadhead, tick the one who flew with you.</p>` : "") : "";
   $("lb-ed").showModal();
 }
 function saveEdit(){
@@ -852,6 +858,9 @@ function saveEdit(){
   if (n !== orig.n) o.n = n;
   if (t !== orig.t) o.t = t;
   if (r !== orig.r) o.r = r;
+  const sel = document.querySelector('#lb-ed-crew input[name="lb-op"]:checked'), pc = sel && (f.crew || [])[+sel.value];
+  const was0 = f.orig ? f.orig.other : otherOf(f);
+  if (pc && pc.name !== was0) o.op = {n: pc.name, s: pc.sid || ""};
   if (Object.keys(o).length) E[k] = o; else delete E[k];
   try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
   $("lb-ed").close(); render(); keepOpen(f.d.slice(0, 7));

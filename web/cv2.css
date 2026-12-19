@@ -364,3 +364,9 @@ button.cv2-tile{font:inherit;text-align:left;cursor:pointer}
 .lb-tk{border:.5px solid var(--gold-line);background:var(--card);color:var(--text2);font:inherit;font-size:.7rem;font-weight:600;padding:4px 8px;border-radius:999px;cursor:pointer;white-space:nowrap;min-width:44px}
 .lb-tk.on{background:var(--navy-800,#172B43);border-color:var(--navy-800,#172B43);color:#fff}
 .cv2-rcf a{color:var(--gold-ink);font-weight:600}
+
+/* Logbook: pick the other operating pilot */
+.lb-op{cursor:pointer;align-items:center}.lb-op input{margin-left:auto;width:20px;height:20px;accent-color:var(--navy-800,#172B43);flex:none}
+.lb-op-note{margin:6px 4px 0}
+.lb-ed-crew .lb-op{display:flex;flex-wrap:nowrap;align-items:center;gap:12px}.lb-ed-crew .lb-op b{margin-left:auto;text-align:right}.lb-ed-crew .lb-op input{margin-left:0}
+.lb-ed-crew .lb-op-note{text-align:left}
