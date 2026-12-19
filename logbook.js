@@ -572,9 +572,19 @@ const EDIT_KEY = "cv-lb-edit", TYPE_KEY = "cv-lb-type";
 const edits = () => { try { return JSON.parse(localStorage.getItem(EDIT_KEY) || "{}"); } catch(e){ return {}; } };
 const defType = () => { try { return localStorage.getItem(TYPE_KEY) || ""; } catch(e){ return ""; } };
 const sKey = f => `${f.d} ${f.f}-${f.to} ${f.s}`;
+const otherOf = f => f.pn && f.pn !== "Self" ? f.pn : f.cn && f.cn !== "Self" ? f.cn : ""; // the other pilot on a sector
+// Take-off and landing ticks, one pair per flight sector, kept on this phone (for recency)
+const TOL_KEY = "cv-tol";
+const tol = () => { try { return JSON.parse(localStorage.getItem(TOL_KEY) || "{}"); } catch(e){ return {}; } };
+const tolOf = f => tol()[sKey(f)] || {};
+function tolSet(k, w){ const T = tol(), o = Object.assign({}, T[k]); if (o[w]) delete o[w]; else o[w] = 1;
+  if (Object.keys(o).length) T[k] = o; else delete T[k]; try { localStorage.setItem(TOL_KEY, JSON.stringify(T)); } catch(e){} return o; }
+const tks = f => { const o = tolOf(f), k = esc(sKey(f));
+  return `<span class="lb-tks">${[["to", "T/O"], ["ld", "LDG"]].map(([w, n]) => `<button type="button" class="lb-tk${o[w] ? " on" : ""}" data-tk="${w}" data-tks="${k}" aria-pressed="${!!o[w]}" aria-label="${n} on this sector">${o[w] ? "✓ " : ""}${n}</button>`).join("")}</span>`; };
 function fix(f, E){
   const o = E[sKey(f)]; if (!o) return f;
-  f = Object.assign({}, f, {edited: true, orig: {t: f.t || "", r: f.r || "", n: f.n || 0}});
+  f = Object.assign({}, f, {edited: true, orig: {t: f.t || "", r: f.r || "", n: f.n || 0, other: otherOf(f)}});
+  if (o.op && o.op.n){ if (f.pn === "Self") f.cn = o.op.n; else f.pn = o.op.n; f.os = o.op.s || ""; } // the operating pilot, picked by the pilot
   if (o.t != null) f.t = o.t; if (o.r != null) f.r = o.r;
   if (o.n != null) f.n = Math.min(o.n, f.m);
   return f;
@@ -634,8 +644,8 @@ function render(){
   const recent = past.slice(-6).reverse();
   const recentHTML = recent.length ? `<h2 class="group-h lb-hh">Flight history<small>Latest ${recent.length}</small></h2><div class="list lb-recent">` + recent.map(f => {
     const dt = new Date(f.d + "T00:00:00");
-    return `<button type="button" class="row link lb-fr" data-k="${esc(sKey(f))}"><span class="lb-db"><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></span>` +
-      `<span class="row-main"><span><b>${esc(f.no || "")}</b> ${esc(f.f)} → ${esc(f.to)}</span><small>${esc([({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","B738":"B737-800","73H":"B737-800","32N":"A320neo","A20N":"A320neo"})[String(f.t || "").toUpperCase()] || f.t, f.r].filter(Boolean).join(" · ") || (f.src === "roster" ? "From roster" : "Logbook"))}</small><small>Block ${hm(f.m)}${f.n ? ` · Night ${hm(f.n)}` : ""}</small></span><span class="chev" aria-hidden="true"></span></button>`; }).join("") + `</div><h2 class="group-h">All flights by month</h2>` : "";
+    return `<div class="lb-frw"><button type="button" class="row link lb-fr" data-k="${esc(sKey(f))}"><span class="lb-db"><b>${dt.getDate()}</b><small>${MON[dt.getMonth()]}</small></span>` +
+      `<span class="row-main"><span><b>${esc(f.no || "")}</b> ${esc(f.f)} → ${esc(f.to)}</span><small>${esc([({"7M8":"B737 MAX","7MO":"B737 MAX","B38M":"B737 MAX","738":"B737-800","B738":"B737-800","73H":"B737-800","32N":"A320neo","A20N":"A320neo"})[String(f.t || "").toUpperCase()] || f.t, f.r].filter(Boolean).join(" · ") || (f.src === "roster" ? "From roster" : "Logbook"))}</small><small>Block ${hm(f.m)}${f.n ? ` · Night ${hm(f.n)}` : ""}</small></span></button>${tks(f)}</div>`; }).join("") + `</div><h2 class="group-h">All flights by month</h2>` : "";
   // Bars: the last twelve calendar months.
   const twelve = Array.from({length: 12}, (_, i) => { const t = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; });
   const tot = k => S(months.get(k) || [], "m"), max = Math.max(60, ...twelve.map(tot));
@@ -647,7 +657,7 @@ function render(){
     const l = months.get(k), parts = [["Night", S(l, "n")], ["PIC", S(l, "pic")], ["Co-pilot", S(l, "sic")], ["P1 U/S", S(l, "p1")], ["Instructional", S(l, "ins")], ["Instrument", S(l, "ifa")]].filter(p => p[1]);
     return head + `<details class="lb-m" data-m="${k}"><summary class="row"><span class="row-main"><span>${mLabel(k)}</span><small>${l.length} ${l.length === 1 ? "sector" : "sectors"}${parts.length ? " · " + parts.map(p => `${p[0]} ${hm(p[1])}`).join(" · ") : ""}</small></span><b class="num">${hm(S(l, "m"))}</b></summary>
       <table class="lb-t"><thead><tr><th>Date</th><th>Route · UTC</th><th>Aircraft</th><th class="n">Hours</th></tr></thead><tbody>${l.map(f =>
-        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small>${withWho(f) ? `<br><small class="lb-who">${esc(withWho(f))}</small>` : ""}</td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}</td></tr>`).join("")}</tbody></table></details>`;
+        `<tr data-k="${esc(sKey(f))}"><td>${esc(day(f.d))}${f.edited ? `<br><small class="ed">Edited</small>` : ""}</td><td>${esc(f.f)}–${esc(f.to)}<br><small>${esc(f.s)}–${esc(f.e)}</small>${withWho(f) ? `<br><small class="lb-who">${esc(withWho(f))}</small>` : ""}</td><td>${esc(f.t || (f.src === "roster" ? f.no : ""))}<br><small>${esc(f.r || (f.src === "roster" ? (f.t ? f.no : "Roster") : ""))}</small></td><td class="n">${hm(f.m)}${f.n ? `<br><small>${hm(f.n)} night</small>` : ""}<br>${tks(f)}</td></tr>`).join("")}</tbody></table></details>`;
   }).join("") + "</div>";
   $("lb-when").textContent = `${fl.length} sectors from ${day(fl[0].d)} ${fl[0].d.slice(0, 4)} to ${day(fl[fl.length - 1].d)} ${fl[fl.length - 1].d.slice(0, 4)}` +
     (nR ? (nR === fl.length ? ", from your saved roster." : `, ${nR} of them from your saved roster.`) : ".");
@@ -832,7 +842,11 @@ function openEdit(k){
   $("lb-ed-note").textContent = (f.src === "roster" ? `Worked out from the route and times: ${hm(was)} night.` : `In your logbook: ${hm(was)} night.`) + ` Night can't be more than the block time (${hm(f.m)}).`;
   $("lb-ed-undo").hidden = !Object.keys(o).length;
   const cr = f.crew || [];
-  $("lb-ed-crew").innerHTML = cr.length ? `<h3 class="fd-h">Pilots on this flight</h3>` + cr.map(c => `<div class="fd-row"><span>${esc(c.pos)}</span><b>${esc(c.me ? "You" : c.name)}${c.sid ? `<small class="lb-sid">SAP ${esc(c.sid)}</small>` : ""}</b></div>`).join("") : "";
+  // The other operating pilot: worked out from the roster; tap another pilot if that was wrong (for example one travelling as deadhead)
+  const cur = otherOf(f), pick = cr.filter(c => !c.me);
+  $("lb-ed-crew").innerHTML = cr.length ? `<h3 class="fd-h">Pilots on this flight</h3>` + cr.map((c, i) => c.me ? `<div class="fd-row"><span>${esc(c.pos)}</span><b>You</b></div>` :
+    `<label class="fd-row lb-op"><span>${esc(c.pos)}</span><b>${esc(c.name)}${c.sid ? `<small class="lb-sid">SAP ${esc(c.sid)}</small>` : ""}</b><input type="radio" name="lb-op" value="${i}"${c.name === cur ? " checked" : ""} aria-label="${esc(c.name)} was the other operating pilot"></label>`).join("") +
+    (pick.length > 1 ? `<p class="foot lb-op-note">The ticked pilot is the other operating pilot in your logbook. If one was travelling as deadhead, tick the one who flew with you.</p>` : "") : "";
   $("lb-ed").showModal();
 }
 function saveEdit(){
@@ -844,6 +858,9 @@ function saveEdit(){
   if (n !== orig.n) o.n = n;
   if (t !== orig.t) o.t = t;
   if (r !== orig.r) o.r = r;
+  const sel = document.querySelector('#lb-ed-crew input[name="lb-op"]:checked'), pc = sel && (f.crew || [])[+sel.value];
+  const was0 = f.orig ? f.orig.other : otherOf(f);
+  if (pc && pc.name !== was0) o.op = {n: pc.name, s: pc.sid || ""};
   if (Object.keys(o).length) E[k] = o; else delete E[k];
   try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
   $("lb-ed").close(); render(); keepOpen(f.d.slice(0, 7));
@@ -909,7 +926,12 @@ function priorSave(){
 function start(){
   const inp = $("lb-file");
   if (inp) inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; if (f) onFile(f); inp.value = ""; });
-  $("lb-list").addEventListener("click", e => { const r = e.target.closest("[data-k]"); if (r) openEdit(r.dataset.k); });
+  $("lb-list").addEventListener("click", e => {
+    const t = e.target.closest("[data-tk]");
+    if (t){ e.stopPropagation(); const o = tolSet(t.dataset.tks, t.dataset.tk), w = t.dataset.tk, n = w === "to" ? "T/O" : "LDG";
+      document.querySelectorAll(`[data-tk="${w}"]`).forEach(b => { if (b.dataset.tks !== t.dataset.tks) return; b.classList.toggle("on", !!o[w]); b.setAttribute("aria-pressed", !!o[w]); b.textContent = (o[w] ? "✓ " : "") + n; });
+      document.dispatchEvent(new Event("cv-tol")); return; }
+    const r = e.target.closest("[data-k]"); if (r) openEdit(r.dataset.k); });
   $("lb-ed-f").addEventListener("submit", e => { e.preventDefault(); saveEdit(); });
   $("lb-ed-x").addEventListener("click", () => $("lb-ed").close());
   $("lb-ed-undo").addEventListener("click", () => { const E = edits(); if (CUR) delete E[sKey(CUR)]; try { localStorage.setItem(EDIT_KEY, JSON.stringify(E)); } catch(e){}
@@ -928,5 +950,5 @@ function start(){
   render();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-window.CVLog = {flights, readPDF, readFile, readTable, readGrid, csvRows, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF};
+window.CVLog = {tol, tolOf, sKey, flights, readPDF, readFile, readTable, readGrid, csvRows, render, KEY, covered, sectors, rosterSectors, nightMins, buildPDF};
 })();

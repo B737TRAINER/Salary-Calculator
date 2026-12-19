@@ -293,5 +293,5 @@ function start(){
   render();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-window.__fdtl = {times, timesText, render, LIMITS: LIMITS.map(([d, h]) => [d, h]), LIMITS3: LIMITS, engine, duties, dutyIn, flightIn, localNights};
+window.__fdtl = {times, timesText, render, LIMITS: LIMITS.map(([d, h]) => [d, h]), LIMITS3: LIMITS, engine, duties, dutyIn, flightIn, localNights, flights: () => items().filter(counts)};
 })();

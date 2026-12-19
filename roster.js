@@ -328,7 +328,7 @@ function parseCAE(d){
       const f = {kind: "flight", name: String(a.al || "IX") + String(a.fn).replace(/^0+/, ""), route: a.from + "–" + a.to, stn: a.from, start: st, arr: en,
         date: utcDay(st), mins: Math.round((en - st) / 60000), role: dh ? "DHP" : roleOf(a.pos), instr, trn: codes.length > 0, codes, cat: "block", time};
       if (a.ac || a.reg){ const ai = acInfo(`Aircraft: ${a.ac || ""} Reg: ${a.reg || ""}`); if (ai.ac || a.ac) f.ac = ai.ac || String(a.ac); if (ai.reg || a.reg) f.reg = ai.reg || String(a.reg).toUpperCase(); }
-      if (a.crew && a.crew.length) f.crew = {cockpit: a.crew.map(c => Object.assign({pos: (c.rank || "") + (c.pic ? " · PIC" : ""), name: c.name || "", staff: c.staff || ""}, c.pic ? {pic: true} : {}, c.me ? {me: true} : {}))};
+      if (a.crew && a.crew.length) f.crew = {cockpit: a.crew.map(c => Object.assign({pos: (c.rank || "") + (c.pic ? " · PIC" : ""), name: c.name || "", staff: c.staff || ""}, c.pic ? {pic: true} : {}, c.me ? {me: true} : {}, c.dh ? {dh: true} : {}))};
       ev.push(f); continue; }
     if (!type && /CHECK/.test(all)) continue;
     const offWord = /^(PL|SL|CL|EL|UCL|ML|LWP|LEAVE|PRIV)\b|LEAVE/.test(type) ? "Leave" : /SBY|STBY|STANDBY|RESERVE|^RES$|^RSV/.test(type) ? "Standby" : /OFF\b|^OFF|^DO$|W-?OFF/.test(type) ? "Off" : null;

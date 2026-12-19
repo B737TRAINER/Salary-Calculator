@@ -18,21 +18,32 @@ const ROLES = [{v: "line", label: "Line Captain"}, {v: "trainer", label: "Traine
 // Air India and Air India Express pilots use the built-in pay ranks; other airlines' ranks are kept for reference.
 const CAB = "cvt-cabin-rank", CREW = "cvt-crew", CON = "cvt-con-rank";
 const AI_CABIN = [["cc-cci", "Cabin Crew Instructor"], ["cc-cic", "Cabin In-charge"], ["cc-scc", "Senior Cabin Crew"], ["cc-cc", "Cabin Crew"], ["cc-tcc", "Trainee Cabin Crew"]];
-const AKASA_PILOTS = [["de", "Designated Examiner"], ["tri", "Type Rating Instructor"], ["ltc", "Line Training Captain"], ["scapt", "Senior Captain"],
+// Trainer ranks, the same for every airline (Indian or foreign): they show Trainer recency
+const TRAINER_PILOTS = [["de", "Designated Examiner"], ["tre", "Type Rating Examiner"], ["tri", "Type Rating Instructor"], ["ltc", "Line Training Captain"]];
+const AKASA_PILOTS = [...TRAINER_PILOTS, ["scapt", "Senior Captain"],
   ["capt", "Captain"], ["tcapt", "Trainee Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"]];
 // Akasa ranks were once listed twice (Standard and Lifestyle): a rank saved that way is kept, as the one rank.
 { const v = raw(CON); if (/-(std|life)$/.test(v || "")) put(CON, v.replace(/-(std|life)$/, "")); }
 const AKASA_CABIN = [["cc-cic", "Cabin In-charge"], ["cc-cc", "Cabin Crew"]];
-const OTHER_PILOTS = [["capt", "Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
+const OTHER_PILOTS = [...TRAINER_PILOTS, ["scapt", "Senior Captain"],
+  ["capt", "Captain"], ["tcapt", "Trainee Captain"], ["sfo", "Senior First Officer"], ["fo", "First Officer"], ["jfo", "Junior First Officer"]];
+const OTHER_CABIN = [["cc-cic", "Cabin In-charge"], ["cc-scc", "Senior Cabin Crew"], ["cc-cc", "Cabin Crew"], ["cc-tcc", "Trainee Cabin Crew"]];
 const builtInAl = a => a === "ai" || a === "aix";
 // IndiGo and Others: Pilot or Cabin crew, then the rank as the person writes it.
-const TXT = "cvt-rank-text", freeAl = a => a === "indigo" || a === "other";
+// Every airline now picks its rank from a list (IndiGo and Others once typed it in): a typed rank is matched to the list once.
+const TXT = "cvt-rank-text", freeAl = a => false;
+{ const t = raw(TXT), al = raw("aix-airline");
+  if (t && (al === "indigo" || al === "other") && !raw(CON) && !raw(CAB)){
+    const M = [[/\bDE\b|examiner/i, "de"], [/\bTRE\b/i, "tre"], [/\bTRI\b|instructor/i, "tri"], [/\bLTC\b|line training/i, "ltc"], [/senior cap/i, "scapt"], [/trainee cap/i, "tcapt"],
+      [/\bcapt|cmdr|commander/i, "capt"], [/senior first|\bSFO\b/i, "sfo"], [/junior first|\bJFO\b/i, "jfo"], [/first officer|\bFO\b/i, "fo"]];
+    const C = [[/in-?charge|purser|\bCIC\b|lead/i, "cc-cic"], [/senior/i, "cc-scc"], [/trainee/i, "cc-tcc"], [/./, "cc-cc"]];
+    const hit = (raw(CREW) === "cabin" ? C : M).find(([re]) => re.test(t)); if (hit) put(raw(CREW) === "cabin" ? CAB : CON, hit[1]); } }
 const rankText = () => raw(TXT) || "";
 function freeApply(kind, text){ put(CREW, kind === "cabin" ? "cabin" : "pilot"); put(TXT, String(text || "").trim().slice(0, 60));
   document.body.classList.toggle("cabin", kind === "cabin"); document.dispatchEvent(new Event("cv-crew")); show(); }
 function rankLists(a){
   const pilots = builtInAl(a) ? Object.keys(R).filter(k => !R[k].soon).map(k => [k, R[k].name]) : a === "akasa" ? AKASA_PILOTS : OTHER_PILOTS;
-  return {pilots, cabin: builtInAl(a) ? AI_CABIN : a === "akasa" ? AKASA_CABIN : []};
+  return {pilots, cabin: builtInAl(a) ? AI_CABIN : a === "akasa" ? AKASA_CABIN : OTHER_CABIN};
 }
 const isCabin = v => /^cc-/.test(v || "");
 function rankCurrent(a){
@@ -54,7 +65,7 @@ function rankApply(a, v){
 }
 const rankNow = () => R[raw("aix-rank")] && !R[raw("aix-rank")].soon ? raw("aix-rank") : "sc";
 const roleNow = () => raw("aix-sc-sub") === "trainer" ? "trainer" : "line";
-const label = () => TEST && freeAl($("airline").value) && rankText() ? rankText() + (raw(CREW) === "cabin" ? " · Cabin crew" : " · Pilot") : raw(CREW) === "cabin" && rankName(airline(), raw(CAB)) ? rankName(airline(), raw(CAB)) : R[rankNow()].name + (R[rankNow()].trainer ? " · " + (roleNow() === "trainer" ? "Trainer" : "Line Captain") : "");
+const label = () => TEST && !builtInAl($("airline").value) && raw(CREW) !== "cabin" && rankName($("airline").value, raw(CON)) ? rankName($("airline").value, raw(CON)) : raw(CREW) === "cabin" && rankName(airline(), raw(CAB)) ? rankName(airline(), raw(CAB)) : R[rankNow()].name + (R[rankNow()].trainer ? " · " + (roleNow() === "trainer" ? "Trainer" : "Line Captain") : "");
 const airline = () => AIRLINES[raw(AKEY)] ? raw(AKEY) : "aix";
 const contract = () => document.body.classList.contains("con");
 

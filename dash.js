@@ -155,7 +155,41 @@ function trend(){
    <div class="cv2-key"><span><i></i>Flown</span><span><i class="r"></i>Rostered</span><span><i class="p"></i>Earlier months</span><span><i class="dh"></i>Deadhead (SOD)</span></div>
    <p class="foot cv2-tip">Tap a month for its hours · tap a type to leave it out</p>
    <div class="cv2-ta"><a href="#roster" id="cv2-open">Open ${MON[s.m]} in Roster</a></div>
-   <p class="foot" style="margin:8px 0 0">Total hours from your saved roster: ${esc(what.join(", ") || "nothing selected")}. Briefings left out.</p>`;
+   <p class="foot" style="margin:8px 0 0">Total hours from your saved roster: ${esc(what.join(", ") || "nothing selected")}. Briefings left out.</p>${recency()}`;
+}
+
+// ---------- Recency, to today, from the logbook and the flights already flown on the roster ----------
+// Take-offs and landings are counted as sectors operated (deadhead, SOD and observer sectors left out).
+function recency(){
+  if (localStorage.getItem("cvt-crew") === "cabin" || !window.CVLog || !CVLog.sectors) return "";
+  let fl = []; try { fl = CVLog.sectors(); } catch(e){ return ""; }
+  const now = Date.now(), DAY = 864e5, at = f => { const [h, m] = String(f.s || "00:00").split(":"); return Date.UTC(+f.d.slice(0, 4), +f.d.slice(5, 7) - 1, +f.d.slice(8, 10), +h || 0, +m || 0); };
+  const done = fl.map(f => ({f, t: at(f)})).filter(x => x.t <= now).sort((a, b) => b.t - a.t);
+  if (!done.length) return "";
+  const inD = n => done.filter(x => x.t >= now - n * DAY), d30 = inD(30), d90 = inD(90);
+  const dd = t => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+  const till = (n, k) => done.length >= k ? done[k - 1].t + n * DAY : 0; // the day the k-th latest sector drops out
+    // Trainer recency only for pilots who chose a trainer role: TRI, TRE, LTC or DE
+  const L = k => localStorage.getItem(k) || "", al = L("aix-airline") || "aix";
+  const trainer = al === "ai" || al === "aix" ? L("aix-sc-sub") === "trainer" && /^(sc|cdr)$/.test(L("aix-rank") || "sc")
+    : L("cvt-crew") !== "cabin" && /^(de|tri|tre|ltc)$/.test(L("cvt-con-rank"));
+  const pic90 = d90.reduce((t, x) => t + (x.f.pic || 0), 0), blk90 = d90.reduce((t, x) => t + (x.f.m || 0), 0);
+  // Take-offs and landings: the T/O and LDG ticks on your sectors; with no ticks in the 90 days, every sector operated
+  const T0 = CVLog.tol ? CVLog.tol() : {}, T = {}; // a landing count saved for eGCA counts as a landing tick
+  for (const x of done){ const k = CVLog.sKey(x.f), o = Object.assign({}, T0[k]); if ((x.f.ld || 0) + (x.f.ln || 0) > 0) o.ld = 1; if (Object.keys(o).length) T[k] = o; }
+  const ticked = d90.some(x => T[CVLog.sKey(x.f)]);
+  const nTO = ticked ? d90.filter(x => (T[CVLog.sKey(x.f)] || {}).to).length : d90.length, nLD = ticked ? d90.filter(x => (T[CVLog.sKey(x.f)] || {}).ld).length : d90.length;
+  const lastK = (w, k) => { const l = done.filter(x => !ticked || (T[CVLog.sKey(x.f)] || {})[w]); return l.length >= k ? l[k - 1].t + 90 * DAY : 0; };
+  const uTL = Math.min(lastK("to", 3) || Infinity, lastK("ld", 3) || Infinity), okTL = nTO >= 3 && nLD >= 3;
+  const row = (label, v, need, ok) => `<div class="cv2-rr ${ok ? "ok" : "bad"}"><i></i><span>${label}</span><b class="num">${v}<small> / ${need}</small></b></div>`;
+  const grp = (title, rows, until, cls = "") => `<div class="cv2-rg ${cls}"><div class="cv2-rgt">${title}</div>${rows.join("")}<em>${until}</em></div>`;
+  const u30 = till(30, 1), u90 = till(90, 3), u90f = till(90, 1), short = n => `${n} more needed`;
+  const g = [grp("30 days", [row("Flights", d30.length, 1, d30.length >= 1)], d30.length ? `Current till ${dd(u30)}` : short(1)),
+    grp("90 days", [row("Take-offs", nTO, 3, nTO >= 3), row("Landings", nLD, 3, nLD >= 3), row("Flights", d90.length, 1, d90.length >= 1)],
+      okTL && isFinite(uTL) ? `Current till ${dd(uTL)}` : short(Math.max(3 - nTO, 3 - nLD)))];
+  if (trainer) g.push(grp("Trainers · 90 days", [row("PIC hours", hm(pic90), "10:00", pic90 >= 600)], pic90 >= 600 ? "Trainer recency met" : `${hm(600 - pic90)} more needed`, "wide"));
+  return `<div class="cv2-rch"><b>Recency</b><small>to today</small></div><div class="cv2-rcs${trainer ? " trn" : ""}">${g.join("")}</div>
+   <p class="foot cv2-rcf">From your logbook and flights flown on your roster. ${ticked ? "Take-offs and landings from your T/O and LDG ticks in Logbook." : `Take-offs and landings count every sector operated: tick <a href="#logbook">T/O and LDG</a> on your sectors in Logbook to count them exactly.`} Your logbook and company records are what count.</p>`;
 }
 
 // ---------- Flight tab: the next operating flight ----------
