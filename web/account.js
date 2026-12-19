@@ -129,7 +129,7 @@ let lastCheck = 0;
 async function check(){
   if (!signedIn() || busy || Date.now() - lastCheck < 30000) return; lastCheck = Date.now();
   try {
-    const me = await api("GET", "/acct/me"); st.family = me.family || []; st.friendsN = me.friends || 0; st.sessions = me.sessions || []; st.phone = me.phone || null; st.pname = me.name || ""; st.err = ""; save();
+    const me = await api("GET", "/acct/me"); st.family = me.family || []; st.friendsN = me.friends || 0; st.sessions = me.sessions || []; st.phone = me.phone || null; st.pname = me.name || ""; st.egca = me.egca || null; st.err = ""; save();
     const server = me.data && me.data.updatedAt;
     if (server && server !== st.base){ if (st.dirty) await conflict({updatedAt: server, device: me.data.device}); else await pull(); }
     else if (st.dirty) await push();
@@ -270,6 +270,7 @@ function render(){
     return;
   }
   if (pf) return phoneForm(box);
+  if (ef) return egcaForm(box);
   const fam = st.family || [];
   const backup = st.dirty ? "Changes waiting to be backed up" : st.saved ? "Backed up " + fmt(st.saved) : st.base ? "Backed up" : "Not backed up yet";
   box.innerHTML = `
@@ -285,6 +286,14 @@ function render(){
       : `<button type="button" class="row link accent" id="ph-add"><span class="row-main">Add phone number</span></button>`}
     </div>
     <p class="foot">${st.phone ? "Pilots rostered on the same flight as you, who have shared their number too, see it on the flight's details. Nobody else does: not family, friends or other pilots." : "Share your number with the pilots you fly with, and see theirs on each flight. Only pilots rostered on the same flight see it."}</p>
+    <h3 class="acct-h" id="acct-egca">eGCA ID and licence <small>optional</small></h3>
+    <div class="list">
+      ${st.egca ? `<div class="row"><span class="row-main"><span>${esc(st.egca.id)}</span><small>Shared with ${esc(egcaWho(st.egca))} · since ${esc(fmt(st.egca.at))}</small></span><button type="button" class="pill danger" id="eg-rm">Remove</button></div>
+      <button type="button" class="row link" id="eg-chg"><span class="row-main">Change who sees it</span></button>`
+      : `<button type="button" class="row link accent" id="eg-add"><span class="row-main">${get("cv-egca-own") ? "Share my eGCA ID" : "Add eGCA ID and licence number"}</span></button>`}
+      ${get("cv-licence") ? `<div class="row"><span class="row-main"><span>${esc(get("cv-licence"))}</span><small>Your licence number · kept in your own backup, never shown to other pilots</small></span></div>` : ""}
+    </div>
+    <p class="foot">${st.egca ? "Pilots who shared their own eGCA ID get yours filled in for the eGCA e-Logbook" + (st.egca.search ? ", on your flights and when they search your name." : ", only on flights you flew together.") : "Share your eGCA ID so the pilots you fly with get it filled in for the eGCA e-Logbook, and see theirs. Your licence number stays yours."}</p>
     <h3 class="acct-h" id="acct-fam">Family view <small>${fam.length} of ${MAX_FAMILY}</small></h3>
     <div class="list">
       ${fam.map(f => `<div class="row"><span class="row-main"><span>${esc(f.label)}</span><small>Added ${esc(fmt(f.created))} · ${f.seen ? "viewed " + esc(fmt(f.seen)) : "not opened yet"}</small></span><button type="button" class="pill danger" data-rm="${esc(f.id)}">Remove</button></div>`).join("")}
@@ -298,6 +307,9 @@ function render(){
   if ($("ph-add")) $("ph-add").onclick = () => { pf = {stage: "form"}; render(); };
   if ($("ph-rm")) $("ph-rm").onclick = removePhone;
   if ($("ph-rec")) $("ph-rec").onclick = consentRecord;
+  if ($("eg-add")) $("eg-add").onclick = () => { ef = {}; render(); };
+  if ($("eg-chg")) $("eg-chg").onclick = () => { ef = {}; render(); };
+  if ($("eg-rm")) $("eg-rm").onclick = removeEgca;
   $("acct-now-btn").onclick = () => push().then(() => toast(st.err ? st.err : "Backed up."));
   if ($("acct-add")) $("acct-add").onclick = addFamily;
   qa("[data-rm]", box).forEach(b => b.onclick = () => removeFamily(b.dataset.rm));
@@ -413,8 +425,73 @@ async function removePhone(){
 async function consentRecord(){
   let r; try { r = await api("GET", "/acct/consents"); } catch(e){ return toast(e.message); }
   const when = t => new Date(t).toLocaleString("en-IN", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
-  const text = r.records.map(x => x.action === "given" ? `${when(x.at)}: consent given\n${x.name} · ${x.email} · ${prettyPhone(x.phone)} · checked by ${x.via === "whatsapp" ? "WhatsApp" : "SMS"}\n"${x.text}"` : `${when(x.at)}: consent withdrawn, number removed (${prettyPhone(x.phone)})`).join("\n\n");
+  const egT = x => x.action === "egca-given" ? `${when(x.at)}: consent given to share eGCA ID\n${x.name} · ${x.email} · ${x.egca} · ${x.flights ? "pilots on my flights" : ""}${x.flights && x.search ? " and " : ""}${x.search ? "search by name" : ""}\n"${x.text}"` : `${when(x.at)}: consent withdrawn, eGCA ID removed (${x.egca})`;
+  const text = r.records.map(x => /^egca/.test(x.action || "") ? egT(x) : x.action === "given" ? `${when(x.at)}: consent given\n${x.name} · ${x.email} · ${prettyPhone(x.phone)} · checked by ${x.via === "whatsapp" ? "WhatsApp" : "SMS"}\n"${x.text}"` : `${when(x.at)}: consent withdrawn, number removed (${prettyPhone(x.phone)})`).join("\n\n");
   dlg({title: "Your consent record", text: text || "No record yet.", buttons: [{label: "Done", value: null, cls: "pri"}]});
+}
+// ---------- eGCA ID (optional) and licence number ----------
+// The licence number is kept on this phone and in the encrypted backup only. The eGCA ID is shared only with consent:
+// with pilots rostered on the same flight, and if chosen, with signed-in pilots who search the name. Only pilots who
+// shared their own eGCA ID see others'.
+let ef = null, ecfg = null, egCache = null;
+const egcaWho = e => e.flights && e.search ? "pilots on your flights, and by name search" : e.search ? "pilots who search your name" : "pilots on your flights";
+const EGID = /^[A-Z]{4,6}\d{8,12}$/;
+async function egcaForm(box){
+  if (!ecfg){ box.innerHTML = `<p class="foot">Loading…</p>`; try { ecfg = await api("GET", "/acct/egca/config"); } catch(e){ ecfg = {consent: null, err: e.message}; } }
+  if (!ef) return render();
+  const cur = st.egca || {flights: true, search: false};
+  box.innerHTML = `
+    <h3 class="acct-h">Your eGCA ID and licence</h3>
+    <div class="list fields">
+      <div class="field"><label for="ef-id">eGCA ID</label><div class="ctl"><input id="ef-id" autocomplete="off" autocapitalize="characters" placeholder="e.g. IPLTM2020012345" value="${esc(st.egca ? st.egca.id : get("cv-egca-own") || "")}"></div></div>
+      <div class="field"><label for="ef-name">Name on the roster</label><div class="ctl"><input id="ef-name" autocomplete="name" placeholder="Capt First Last" value="${esc(st.ename || defaultName())}"></div></div>
+      <div class="field"><label for="ef-lic">ATPL / CPL number</label><div class="ctl"><input id="ef-lic" autocomplete="off" autocapitalize="characters" placeholder="Kept private" value="${esc(get("cv-licence") || "")}"></div></div>
+    </div>
+    <p class="foot">Your licence number is kept on this phone and in your own encrypted backup. It is never shown to other pilots.</p>
+    <h3 class="acct-h">Who can see your eGCA ID</h3>
+    <div class="list">
+      <label class="row"><span class="row-main"><span>Pilots on my flights</span><small>Filled in for pilots rostered on the same flight as you</small></span><input type="checkbox" id="ef-fl"${cur.flights ? " checked" : ""}></label>
+      <label class="row"><span class="row-main"><span>Pilots who search my name</span><small>Signed-in CrewVault pilots who've shared their own eGCA ID</small></span><input type="checkbox" id="ef-se"${cur.search ? " checked" : ""}></label>
+    </div>
+    ${ecfg.consent ? `<label class="row acct-consent"><input type="checkbox" id="ef-ok"> <span class="foot">${esc(ecfg.consent.text)}</span></label>` : `<p class="foot">${esc(ecfg.err || "Sharing isn't available right now.")}</p>`}
+    <div class="imp-actions set-link"><button type="button" class="btn-tinted" id="ef-x">Cancel</button><button type="button" class="btn-primary" id="ef-save">Save</button></div>
+    <p class="foot acct-msg" id="acct-msg" hidden></p>`;
+  $("ef-x").onclick = () => { ef = null; render(); };
+  $("ef-save").onclick = saveEgca;
+}
+async function saveEgca(){
+  const id = $("ef-id").value.replace(/\s+/g, "").toUpperCase(), name = $("ef-name").value.trim(), lic = $("ef-lic").value.trim().toUpperCase().slice(0, 20);
+  const flights = $("ef-fl").checked, search = $("ef-se").checked;
+  if (lic) set("cv-licence", lic); else try { ls().removeItem("cv-licence"); } catch(e){}
+  if (id && !EGID.test(id)) return msg("An eGCA ID looks like IPLTM2020012345: letters, then numbers.");
+  if (id) set("cv-egca-own", id);
+  if (!id || (!flights && !search)){ // kept on this phone only
+    if (st.egca){ try { await api("DELETE", "/acct/egca"); } catch(e){ return msg(e.message); } st.egca = null; save(); }
+    ef = null; render(); return toast(id ? "Saved on this phone. It isn't shared with other pilots." : "Saved."); }
+  if (!ecfg || !ecfg.consent) return msg("Sharing isn't available right now. Your details are saved on this phone.");
+  if (!$("ef-ok").checked) return msg("Tick the consent to share your eGCA ID, or untick both choices to keep it on this phone.");
+  ui("busy", "Saving…");
+  try {
+    const r = await api("PUT", "/acct/egca", {id, name, flights, search, consent: true, v: ecfg.consent.v});
+    st.egca = r.egca; st.ename = r.name; save(); ef = null; egCache = null; render(); toast("Your eGCA ID is shared. Pilots on your flights who've shared theirs get it filled in.");
+    publishRoster(true).catch(() => {});
+  } catch(e){ render(); msg(e.message); }
+}
+async function removeEgca(){
+  const ok = await dlg({title: "Stop sharing your eGCA ID?", text: "Other pilots stop getting it straight away, and you stop getting theirs. Your eGCA ID and licence number stay on this phone. A record that you withdrew your consent is kept with your account.", buttons: [{label: "Cancel", value: null}, {label: "Stop sharing", value: true, cls: "pri danger"}]});
+  if (!ok) return;
+  try { await api("DELETE", "/acct/egca"); st.egca = null; save(); egCache = null; render(); toast("Your eGCA ID is no longer shared."); } catch(e){ toast(e.message); }
+}
+// The eGCA IDs of pilots on my flights (last 6 months), for the eGCA upload in the Logbook.
+async function crewEgca(){
+  if (!signedIn() || !st.egca) return {list: [], note: signedIn() ? "Share your own eGCA ID in Settings, CrewVault account, to get the eGCA IDs of pilots on your flights." : ""};
+  try { if (!egCache || Date.now() - egCache.at > 10 * 60e3){ await publishRoster(); egCache = {at: Date.now(), list: (await api("GET", "/acct/crewegca")).pilots || []}; } }
+  catch(err){ return {list: [], note: err.offline ? "eGCA IDs from CrewVault need an internet connection." : err.message}; }
+  return {list: egCache.list};
+}
+async function searchEgca(q){
+  if (!signedIn() || !st.egca) throw new Error("Share your own eGCA ID in Settings, CrewVault account, to search for other pilots' eGCA IDs.");
+  return (await api("GET", "/acct/egca/search?q=" + encodeURIComponent(q))).results || [];
 }
 // The numbers of pilots on a flight in this phone's roster (for the flight's details on the Roster tab).
 let crewCache = null;
@@ -446,6 +523,6 @@ function openFamily(){
     if (!signedIn()) msg("Sign in to share your roster with family. Each family member gets their own link to a read-only view.", true); }, 150);
 }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#rv-family, #h-family")) openFamily(); });
-window.__cvAccount = {openFamily, soon: isSoon, state: () => st, snapshot, push, check, publish: () => publishRoster().catch(() => {}), crewPhones};
+window.__cvAccount = {openFamily, soon: isSoon, state: () => st, snapshot, push, check, publish: () => publishRoster().catch(() => {}), crewPhones, crewEgca, searchEgca, signedIn: () => signedIn()};
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
