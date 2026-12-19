@@ -26,6 +26,13 @@
 // GET  /acct/consents                      your own consent record
 // DELETE /acct/phone                        withdraws consent and removes the number (the record of both is kept, encrypted)
 // GET  /acct/crewphones                     numbers of pilots on my flights (2 days back to 32 ahead)
+// eGCA ID (optional, with consent), for the eGCA e-Logbook's other-pilot field:
+// GET  /acct/egca/config                    the consent wording
+// PUT  /acct/egca {id, flights, search, name, consent, v}   saves it; flights: pilots on the same flight get it;
+//                                           search: signed-in pilots who shared theirs can find it by name
+// DELETE /acct/egca                         withdraws consent and removes it (the record of both is kept, encrypted)
+// GET  /acct/crewegca                       eGCA IDs of pilots on my flights (183 days back to 2 ahead) who chose flights
+// GET  /acct/egca/search?q=…                eGCA IDs of pilots who chose search, by name (only if you shared yours)
 //
 // Settings (Cloudflare: Workers > roster-relay > Settings > Variables and Secrets):
 //   RESEND_API_KEY  secret: sends the code emails (resend.com)
@@ -55,6 +62,9 @@ const okPhone = p => /^\+[1-9]\d{7,14}$/.test(p);
 const normPhone = s => { const d = String(s || "").replace(/[^\d+]/g, ""); return d.startsWith("+") ? "+" + d.slice(1).replace(/\+/g, "") : /^[6-9]\d{9}$/.test(d) ? "+91" + d : "+" + d; };
 // The consent a pilot ticks before adding a phone number. A new wording gets a new number; the record keeps the exact text agreed to.
 const CONSENT = { v: 1, text: "I agree that CrewVault keeps my verified phone number and shows it only to pilots rostered on the same flight as me, so we can contact each other about that flight. A record of this consent is kept with my name, email address and phone number. I can withdraw it any time in Settings, which removes my number." };
+// The consent a pilot ticks before sharing their eGCA ID. The record keeps the exact text agreed to.
+const EGCA_CONSENT = { v: 1, text: "I agree that CrewVault keeps my eGCA ID and shares it, as I choose, with pilots rostered on the same flight as me and, if I turn it on, with signed-in CrewVault pilots who search for me by name and have shared their own eGCA ID, so they can fill it in their eGCA e-Logbook. A record of this consent is kept with my name, email address and eGCA ID. I can change or withdraw it any time in Settings, which removes my eGCA ID." };
+const okEgca = s => /^[A-Z]{4,6}\d{8,12}$/.test(s);
 // Pilots are matched by name: "LAST, FIRST" in a roster and "Capt First Last" in CrewVault are the same person.
 const TITLES = new Set(["CAPT", "CAPTAIN", "CPT", "FO", "SFO", "FIRST", "OFFICER", "MR", "MRS", "MS", "DR", "CP", "PIC"]);
 const nameToks = n => [...new Set(String(n || "").toUpperCase().replace(/[^A-Z]+/g, " ").split(" ").filter(w => w.length > 1 && !TITLES.has(w)))];
@@ -144,7 +154,7 @@ export async function accounts(req, env, path, cors) {
   if (path === "/acct/me" && req.method === "GET") {
     const meta = await call(v, "/meta");
     return json({ email, created: who.json.created, family: who.json.family, sessions: who.json.sessions, data: meta.json.data, roster: meta.json.roster,
-      profile: who.json.profile, friends: who.json.friends, requests: who.json.requests, phone: who.json.phone, name: who.json.name });
+      profile: who.json.profile, friends: who.json.friends, requests: who.json.requests, phone: who.json.phone, name: who.json.name, egca: who.json.egca });
   }
   if (path === "/acct/data" && req.method === "GET") {
     const r = await call(v, "/get", { what: "data" });
@@ -168,6 +178,7 @@ export async function accounts(req, env, path, cors) {
     if (text.length > MAX_ROSTER) return json({ error: "The roster is too big." }, 413);
     const r = await call(v, "/put", { what: "roster", force: true, name: String(body.name || "").slice(0, 40), box: await seal(env, acct, "roster", text), size: text.length });
     if (r.status === 200 && who.json.phone) await call(gate(env), "/fx-set", { acct, keys: await flightKeys(roster) });
+    if (r.status === 200 && who.json.egca && who.json.egca.flights) await call(gate(env), "/gx-set", { acct, keys: await flightKeys(roster, 183) });
     return json(r.json, r.status);
   }
   if (path === "/acct/family" && req.method === "POST") {
@@ -255,6 +266,48 @@ export async function accounts(req, env, path, cors) {
     return json({ pilots: r.json.found.map(f => ({ flight: items[f.i].flight, day: items[f.i].day, crewName: f.crewName, name: f.name, phone: f.phone })) });
   }
 
+  // ---------- eGCA ID (optional, with consent) ----------
+  if (path === "/acct/egca/config" && req.method === "GET") return json({ consent: EGCA_CONSENT });
+  if (path === "/acct/egca" && req.method === "PUT") {
+    const id = String(body.id || "").replace(/\s+/g, "").toUpperCase(), name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!okEgca(id)) return json({ error: "An eGCA ID looks like IPLTM2020012345: letters, then numbers." }, 400);
+    if (name.length < 3) return json({ error: "Enter your name as it shows on the roster." }, 400);
+    if (body.consent !== true || +body.v !== EGCA_CONSENT.v) return json({ error: "Tick the consent to share your eGCA ID." }, 400);
+    const flights = body.flights !== false, search = !!body.search;
+    if (!flights && !search) return json({ error: "Choose who can see your eGCA ID, or remove it." }, 400);
+    const egca = { id, flights, search, at: Date.now(), v: EGCA_CONSENT.v };
+    const r = await call(gate(env), "/egca-set", { acct, egca, name }); if (r.status !== 200) return json(r.json, r.status);
+    await call(v, "/log", { box: await seal(env, acct, "consent", JSON.stringify({ action: "egca-given", at: Date.now(), v: EGCA_CONSENT.v, text: EGCA_CONSENT.text, name, email, egca: id, flights, search })) });
+    const old = await call(v, "/get", { what: "roster" });
+    await call(gate(env), "/gx-set", { acct, keys: flights && old.json.box ? await flightKeys(readRoster(await open(env, acct, "roster", old.json.box)).list, 183) : [] });
+    return json({ ok: true, egca, name });
+  }
+  if (path === "/acct/egca" && req.method === "DELETE") {
+    const r = await call(gate(env), "/egca-del", { acct });
+    if (r.json.egca) await call(v, "/log", { box: await seal(env, acct, "consent", JSON.stringify({ action: "egca-withdrawn", at: Date.now(), v: r.json.egca.v, name: r.json.name || "", email, egca: r.json.egca.id })) });
+    return json({ ok: true });
+  }
+  // eGCA IDs of the pilots on my flights: same matching as phone numbers (the flight in both rosters, the name on it in mine),
+  // over the last 6 months. Only pilots who shared their own eGCA ID can see others'.
+  if (path === "/acct/crewegca" && req.method === "GET") {
+    if (!who.json.egca) return json({ error: "Share your own eGCA ID to see the eGCA IDs of pilots on your flights." }, 403);
+    const old = await call(v, "/get", { what: "roster" }); if (!old.json.box) return json({ pilots: [] });
+    const from = Date.now() - 183 * 864e5, to = Date.now() + 2 * 864e5, items = [];
+    for (const e of readRoster(await open(env, acct, "roster", old.json.box)).list) {
+      const t = Date.parse(e.start || e.date); if (e.kind !== "flight" || !(t >= from && t <= to) || !(e.pilots || []).length) continue;
+      const key = await flightKey(e); if (key) items.push({ key, flight: e.name, day: istDay(t), crew: e.pilots.map(p => p.name) });
+    }
+    const r = await call(gate(env), "/gx-find", { acct, items: items.slice(-600).map(i => ({ key: i.key, crew: i.crew })) });
+    if (r.status !== 200) return json(r.json, r.status);
+    const it = items.slice(-600);
+    return json({ pilots: r.json.found.map(f => ({ flight: it[f.i].flight, day: it[f.i].day, crewName: f.crewName, name: f.name, egca: f.egca })) });
+  }
+  if (path === "/acct/egca/search" && req.method === "GET") {
+    if (!who.json.egca) return json({ error: "Share your own eGCA ID to search for other pilots' eGCA IDs." }, 403);
+    const q = String(new URL(req.url).searchParams.get("q") || "").slice(0, 60);
+    const r = await call(gate(env), "/egca-search", { acct, q }); return json(r.json, r.status);
+  }
+
   // ---------- Friends ----------
   const G = (p, b) => call(gate(env), p, { acct, ...b });
   if (path === "/acct/profile" && req.method === "PUT") {
@@ -326,10 +379,10 @@ function cleanDuty(e) {
     pilots: e.crew && Array.isArray(e.crew.cockpit) ? e.crew.cockpit.slice(0, 5).map(c => ({ pos: s(c && c.pos, 8), name: s(c && c.name, 60) })).filter(c => c.name) : [] };
 }
 
-async function flightKeys(list) {
-  const from = Date.now() - 3 * 864e5, keys = new Set();
+async function flightKeys(list, days = 3) {
+  const from = Date.now() - days * 864e5, keys = new Set();
   for (const e of list) { const t = Date.parse(e.start || e.date); if (e.kind === "flight" && t >= from) { const k = await flightKey(e); if (k) keys.add(k); } }
-  return [...keys].slice(0, 200);
+  return [...keys].slice(0, days > 3 ? 900 : 200);
 }
 // WhatsApp Cloud API: an approved "authentication" template with the code in the text and on its copy-code button.
 async function sendWhatsApp(env, phone, code) {
@@ -415,7 +468,7 @@ export class AccountGate {
       return out({ acct: s.acct, email: a.email, created: a.created, sessions: a.sessions.map(x => ({ device: x.device, at: x.at })),
         family: a.family.map(f => ({ id: f.id, label: f.label, created: f.created, seen: f.seen || 0 })),
         profile: a.profile || null, friends: (a.friends || []).length, requests: (a.reqIn || []).length,
-        phone: a.phone || null, name: a.name || "" });
+        phone: a.phone || null, name: a.name || "", egca: a.egca || null });
     }
     if (p === "/family-add") {
       const a = await this.st.get("a:" + b.acct);
@@ -458,6 +511,7 @@ export class AccountGate {
         }
         if (a.pid) await this.st.delete("p:" + a.pid);
         if (a.phone) { await this.fxSet(b.acct, a, []); await this.st.delete("ph:" + a.phoneH); }
+        if (a.egca) { await this.gxSet(b.acct, a, []); await this.gdirSet(b.acct, null); }
         await this.st.delete("pc:" + b.acct);
         if (a.inviteH) await this.st.delete("i:" + a.inviteH);
         await this.dirSet(a.pid, null);
@@ -515,6 +569,48 @@ export class AccountGate {
         }
       }
       return out({ found });
+    }
+
+    // ---------- eGCA IDs ----------
+    if (p === "/egca-set") {
+      const a = await this.st.get("a:" + b.acct); if (!a) return out({ error: "signed out" }, 401);
+      a.egca = b.egca; if (!a.name) a.name = b.name; a.egcaName = b.name; await this.st.put("a:" + b.acct, a);
+      await this.gdirSet(b.acct, b.egca.search ? { name: b.name, airline: a.profile ? a.profile.airline : "", id: b.egca.id } : null);
+      return out({ ok: true });
+    }
+    if (p === "/egca-del") {
+      const a = await this.st.get("a:" + b.acct); if (!a || !a.egca) return out({ ok: true });
+      const was = { egca: a.egca, name: a.egcaName || a.name };
+      await this.gxSet(b.acct, a, []); await this.gdirSet(b.acct, null);
+      delete a.egca; delete a.egcaName; await this.st.put("a:" + b.acct, a);
+      return out({ ok: true, ...was });
+    }
+    if (p === "/gx-set") {
+      const a = await this.st.get("a:" + b.acct); if (!a) return out({ ok: true });
+      await this.gxSet(b.acct, a, a.egca && a.egca.flights ? b.keys || [] : []); await this.st.put("a:" + b.acct, a); return out({ ok: true });
+    }
+    if (p === "/gx-find") {
+      if (!(await bump(`r:gx:${b.acct}:${hour}`, 60))) return out({ error: "Too many lookups. Try again in an hour." }, 429);
+      const found = [], seen = new Map();
+      for (let i = 0; i < (b.items || []).length; i++) {
+        const it = b.items[i];
+        for (const other of (await this.st.get("gx:" + it.key)) || []) {
+          if (other === b.acct) continue;
+          if (!seen.has(other)) seen.set(other, await this.st.get("a:" + other));
+          const o = seen.get(other); if (!o || !o.egca || !o.egca.flights) continue;
+          const nm = o.egcaName || o.name, c = (it.crew || []).find(n => sameName(nm, n));
+          if (c) found.push({ i, crewName: c, name: nm, egca: o.egca.id });
+        }
+      }
+      return out({ found });
+    }
+    if (p === "/egca-search") {
+      if (!(await bump(`r:gs:${b.acct}:${hour}`, 60))) return out({ error: "Too many searches. Try again in an hour." }, 429);
+      const words = String(b.q || "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+      if (!words.length || words.join("").length < 3) return out({ results: [] });
+      const dir = (await this.st.get("gdir")) || [];
+      const hits = dir.filter(x => x.acct !== b.acct && words.every(w => x.name.toLowerCase().split(/[^a-z]+/).some(n => n.startsWith(w)))).slice(0, 10);
+      return out({ results: hits.map(x => ({ name: x.name, airline: x.airline || "", egca: x.id })) });
     }
 
     // ---------- Friends ----------
@@ -616,6 +712,19 @@ export class AccountGate {
     for (const k of old) if (!now.has(k)) { const l = ((await this.st.get("fx:" + k)) || []).filter(x => x !== acct); if (l.length) await this.st.put("fx:" + k, l); else await this.st.delete("fx:" + k); }
     for (const k of now) if (!old.has(k)) { const l = (await this.st.get("fx:" + k)) || []; if (!l.includes(acct)) { l.push(acct); await this.st.put("fx:" + k, l); } }
     a.fx = [...now];
+  }
+  // The eGCA flight index: "gx:<flight key>" lists the accounts with that flight who chose to share their eGCA ID on their flights.
+  async gxSet(acct, a, keys) {
+    const old = new Set(a.gx || []), now = new Set(keys);
+    for (const k of old) if (!now.has(k)) { const l = ((await this.st.get("gx:" + k)) || []).filter(x => x !== acct); if (l.length) await this.st.put("gx:" + k, l); else await this.st.delete("gx:" + k); }
+    for (const k of now) if (!old.has(k)) { const l = (await this.st.get("gx:" + k)) || []; if (!l.includes(acct)) { l.push(acct); await this.st.put("gx:" + k, l); } }
+    a.gx = [...now];
+  }
+  // The eGCA IDs that can be found by name (only of pilots who chose that).
+  async gdirSet(acct, entry) {
+    const dir = ((await this.st.get("gdir")) || []).filter(x => x.acct !== acct);
+    if (entry) dir.push({ acct, ...entry });
+    await this.st.put("gdir", dir);
   }
   async tidy(hour) { // old rate counters and expired codes
     const old = [...(await this.st.list({ prefix: "r:", limit: 1000 })).keys()].filter(k => +k.split(":").pop() < hour);
